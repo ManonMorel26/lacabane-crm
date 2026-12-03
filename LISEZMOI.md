@@ -16,7 +16,7 @@ Web app indépendante de Claude : hébergée sur GitHub Pages, données dans Sup
 
 ### 3. Google (Gmail et Agenda)
 1. https://console.cloud.google.com → nouveau projet « La Cabane CRM ».
-2. **API et services → Bibliothèque** : activer **Gmail API** et **Google Calendar API**.
+2. **API et services → Bibliothèque** : activer **Gmail API**, **Google Calendar API** et **People API** (contacts).
 3. **Écran de consentement OAuth** : type Externe, nom « La Cabane CRM », ajouter vos adresses Google en « utilisateurs test ».
 4. **Identifiants → Créer → ID client OAuth → Application Web** : origine JavaScript autorisée = l'adresse de la web app (ex. `https://manonmorel26.github.io`).
 5. Copier l'identifiant (`…apps.googleusercontent.com`) dans le CRM : **Paramètres → Web app → Connexion Google**.

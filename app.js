@@ -388,7 +388,7 @@ function listBlock(c,opt={}){
   const fl=L.filters.map(k=>{const fd=E[c].fields.find(f=>f.k===k);const lab=FLABEL[k]||(fd?fd.l:k);return fSelect(c,k,lab,inHead.includes(k)?'mf':'')}).join('');
   return`<div class="filters"><input type="search" data-q="${c}" placeholder="Rechercher…" value="${esc(ui.q[c]||'')}" aria-label="Rechercher">${fl}
    <span style="flex:1"></span><button class="ghost sm" data-xls="${c}">${ico('xls')} Excel</button><button class="ghost sm" data-pdf="${c}">${ico('pdf')} PDF</button>
-   ${opt.imp&&canWrite?`<button class="ghost sm" data-imp="${c}">${ico('up')} Importer</button>`:''}</div>
+   ${opt.imp&&canWrite?`<button class="ghost sm" data-imp="${c}">${ico('up')} Importer</button>`:''}${c==='contacts'&&canWrite&&window.__gContacts?`<button class="ghost sm" data-gimp="1">${ico('up')} Google Contacts</button>`:''}</div>
    <div class="tw" id="t_${c}">${tableHTML(c,rowsOf(c))}</div>`}
 function pageHead(title,sub,btns=''){return`<div class="ph"><div class="t"><h1>${title}</h1>${sub?`<p>${sub}</p>`:''}</div><div class="acts">${btns}</div></div>`}
 const addBtn=(c,label)=>canWrite?`<button class="pri" data-new="${c}">${ico('plus')} ${label||'Ajouter '+E[c].un}</button>`:'';
@@ -806,7 +806,7 @@ function vParametres(){
     <div class="seg" style="width:max-content">${AG.map(g=>`<button data-iam="${g}" aria-pressed="${me===g}">${av(g,'sm')}Je suis ${g}</button>`).join('')}</div>
     <p class="sub" style="margin-top:14px"><b>Accès de Nathalie :</b> partagez l'outil depuis le menu Partager de claude.ai, au niveau <b>Contributeur</b> (fiches et fichiers) ou <b>Éditeur</b>. Les personnes sans accès ne voient aucune donnée.</p></div>`}
    <div class="card"><h3>Google</h3><p class="sub">Demandes du site (Gmail) : <span id="webStatus">${esc(webStatus||(mcp?'en attente':'indisponible ici'))}</span></p>${mcp&&canWrite?'<button class="ghost sm" data-web="1">Vérifier Gmail maintenant</button>':''}<p class="sub">Google Agenda : les rendez-vous, visites et estimations cochés « Ajouter à mon Google Agenda » y sont créés, et vos événements Google s'affichent dans l'Agenda.</p></div>
-   <div class="card"><h3>Importer des contacts et des biens</h3><p class="sub"><b>Contacts du téléphone :</b> exportez une fiche vCard (.vcf) depuis l'app Contacts du Mac (sélectionnez tout, puis Fichier → Exporter → Exporter la vCard) ou depuis iCloud.com, puis « Importer des contacts ».</p><p class="sub">Excel : fichier .xlsx ou .csv avec une ligne d'en-têtes (Nom, Prénom, Téléphone, E-mail, Adresse, Code postal, Ville, Catégorie, Origine… / pour les biens : Adresse, Ville, Type, Prix, Surface, Pièces…). Les doublons sont ignorés.</p>${canWrite?`<div class="acts"><button class="ghost" data-imp="contacts">${ico('up')} Importer des contacts</button><button class="ghost" data-imp="biens">${ico('up')} Importer des biens</button></div>`:''}</div>
+   <div class="card"><h3>Importer des contacts et des biens</h3><p class="sub"><b>Contacts du téléphone :</b> exportez une fiche vCard (.vcf) depuis l'app Contacts du Mac (sélectionnez tout, puis Fichier → Exporter → Exporter la vCard) ou depuis iCloud.com, puis « Importer des contacts ».</p><p class="sub">Excel : fichier .xlsx ou .csv avec une ligne d'en-têtes (Nom, Prénom, Téléphone, E-mail, Adresse, Code postal, Ville, Catégorie, Origine… / pour les biens : Adresse, Ville, Type, Prix, Surface, Pièces…). Les doublons sont ignorés.</p>${canWrite?`<div class="acts"><button class="ghost" data-imp="contacts">${ico('up')} Importer des contacts</button><button class="ghost" data-imp="biens">${ico('up')} Importer des biens</button>${window.__gContacts?`<button class="ghost" data-gimp="1">${ico('up')} Importer depuis Google Contacts</button>`:''}</div>`:''}</div>
    <div class="card"><h3>Exporter et sauvegarder</h3><p class="sub">${esc(counts)}</p><div class="acts"><button class="ghost" data-xlsall="1">${ico('xls')} Tout exporter en Excel</button><button class="ghost" data-backup="1">Sauvegarde complète (JSON)</button></div></div>
    <div class="card"><h3>Données personnelles (RGPD)</h3><p class="sub">${window.__WEB?'Les données sont hébergées chez Supabase (base privée) et accessibles uniquement aux comptes autorisés de Manon et Nathalie.':'Les données sont hébergées par Anthropic (claude.ai) et accessibles uniquement aux comptes autorisés.'} Depuis une fiche contact : <b>Exporter ses données</b> (droit d'accès) ou <b>Supprimer</b> (droit à l'effacement). Pensez à supprimer les prospects sans échange depuis 3 ans.</p>${(()=>{const old=S.contacts.filter(c=>String(c.categorie||'').startsWith('Prospect')&&String(c.dernierContact||c.creeLe||'')<addDays(-1095)&&(c.dernierContact||c.creeLe));return old.length?`<p class="late">${old.length} prospect${old.length>1?'s':''} sans échange depuis plus de 3 ans.</p>`:'<p class="sub">Aucun prospect inactif depuis plus de 3 ans.</p>'})()}</div>
    ${window.__WEB?`<div class="card"><h3>Installer l'application</h3><p class="sub">Sur ordinateur (Chrome ou Edge) : icône « Installer » dans la barre d'adresse. Sur iPhone : Safari → Partager → « Sur l'écran d'accueil ». Le CRM s'ouvre alors comme une application, avec son icône.</p></div>`:''}${window.__WEB?'':`<div class="card"><h3>Application de bureau</h3><p class="sub">Depuis l'application Claude pour ordinateur, installez le CRM avec sa propre fenêtre et son icône.</p>${desk&&desk.window?'<p class="sub">Vous utilisez déjà l\'application de bureau.</p><button class="ghost sm" data-notif="1">Activer les rappels en notification</button>':desk&&desk.install?'<button class="ghost sm" data-install="1">Installer sur le bureau</button>':'<p class="sub">Disponible dans l\'application Claude pour ordinateur.</p>'}</div>`}
@@ -1111,10 +1111,33 @@ function parseVcf(txt){
 async function importVcf(file){
   let recs;try{recs=parseVcf(await file.text())}catch(_){return toast('Fichier illisible')}
   if(!recs.length)return ask('<h2>Aucun contact trouvé</h2><p>Le fichier ne contient pas de fiche vCard lisible.</p>','OK',false,'');
+  return importRecs(recs,'du téléphone')}
+async function importGoogle(){
+  if(!window.__gContacts)return toast('Disponible dans la web app');
+  let r;toast('Lecture de Google Contacts…');
+  try{r=await window.__gContacts()}catch(e){return ask('<h2>Google Contacts indisponible</h2><p>'+(e&&e.code==='no_client'?'La connexion Google n\'est pas encore configurée (Paramètres → Web app).':'Connectez votre compte Google (Paramètres → Web app → Se connecter à Google), puis réessayez.')+'</p>','OK',false,'')}
+  const ppl=r.people||[];if(!ppl.length)return ask('<h2>Aucun contact Google</h2><p>Votre carnet Google Contacts est vide.</p>','OK',false,'');
+  const grs=(r.groups||[]).filter(g=>g.groupType==='USER_CONTACT_GROUP'&&g.memberCount);
+  let grp='';
+  if(grs.length){const ok=await ask(`<h2>Importer depuis Google Contacts</h2><p>${ppl.length} contacts dans votre carnet Google. Pour ne pas importer vos contacts personnels, vous pouvez choisir un libellé.</p>
+    <label class="form" style="display:block"><span class="sub">Contacts à importer</span><select id="gGrp"><option value="">Tous les contacts (${ppl.length})</option>${grs.map(g=>`<option value="${esc(g.resourceName)}">Libellé « ${esc(g.formattedName||g.name)} » (${g.memberCount})</option>`).join('')}</select></label>`,'Continuer',false,'Annuler');
+    if(!ok)return;grp=($('#gGrp')||{}).value||''}
+  const v=a=>(a&&a[0])||{};
+  const recs=ppl.filter(p=>!grp||(p.memberships||[]).some(m=>m.contactGroupMembership&&m.contactGroupMembership.contactGroupResourceName===grp)).map(p=>{
+    const n=v(p.names),ad=v(p.addresses),org=v(p.organizations),tels=p.phoneNumbers||[];
+    const t=tels.find(x=>/mobile/i.test(x.type||''))||tels[0];
+    const o={nom:n.familyName||'',prenom:n.givenName||'',suffixe:n.honorificSuffix||'',tel:t?t.value:'',email:v(p.emailAddresses).value||'',
+      adresse:[ad.streetAddress,ad.extendedAddress].filter(Boolean).join(' '),cp:ad.postalCode||'',ville:ad.city||'',notes:[org.name,v(p.biographies).value].filter(Boolean).join('\n')};
+    if(!o.nom&&!o.prenom&&n.displayName){const ps=n.displayName.split(/\s+/);o.prenom=ps.length>1?ps[0]:'';o.nom=ps.length>1?ps.slice(1).join(' '):ps[0]}
+    if(!o.nom&&!o.prenom&&org.name)o.nom=org.name;if(!o.nom&&o.prenom){o.nom=o.prenom;o.prenom=''}
+    for(const k of Object.keys(o))if(!o[k])delete o[k];return o}).filter(o=>o.nom);
+  if(!recs.length)return ask('<h2>Aucun contact à importer</h2><p>Aucun contact avec un nom dans cette sélection.</p>','OK',false,'');
+  return importRecs(recs,'de Google Contacts')}
+async function importRecs(recs,src){
   const findDup=o=>S.contacts.find(x=>(telN(o.tel).length>=9&&telN(x.tel)===telN(o.tel))||(o.email&&norm(x.email)===norm(o.email))||norm((x.prenom||'')+' '+x.nom)===norm((o.prenom||'')+' '+o.nom));const isDup=o=>!!findDup(o);
   const upd=recs.map(o=>[findDup(o),o]).filter(([x,o])=>x&&o.suffixe&&x.suffixe!==o.suffixe);
   const seen=new Set();const fresh=recs.filter(o=>{const k=norm((o.prenom||'')+' '+o.nom)+'|'+telN(o.tel);if(isDup(o)||seen.has(k))return false;seen.add(k);return true});
-  const ok=await ask(`<h2>Importer ${fresh.length} contact${fresh.length>1?'s':''} du téléphone ?</h2><p>${recs.length} fiche${recs.length>1?'s':''} lue${recs.length>1?'s':''}, ${recs.length-fresh.length} déjà dans le CRM ou en double.</p>
+  const ok=await ask(`<h2>Importer ${fresh.length} contact${fresh.length>1?'s':''} ${src} ?</h2><p>${recs.length} fiche${recs.length>1?'s':''} lue${recs.length>1?'s':''}, ${recs.length-fresh.length} déjà dans le CRM ou en double.</p>
     <label class="form" style="display:block"><span class="sub">Catégorie à leur donner</span><select id="impCat">${CAT_CONTACT.map(c=>`<option ${c==='Prospect vendeur'?'selected':''}>${esc(c)}</option>`).join('')}</select></label>
     <p class="sub">Vous pourrez changer la catégorie de chaque contact ensuite.</p>${upd.length?`<p class="sub">Le suffixe de ${upd.length} contact${upd.length>1?'s':''} déjà présent${upd.length>1?'s':''} sera aussi mis à jour.</p>`:''}`,fresh.length||upd.length?'Importer':'OK',false,fresh.length||upd.length?'Annuler':'');
   const cat=($('#impCat')||{}).value||'Prospect vendeur';
@@ -1122,7 +1145,7 @@ async function importVcf(file){
   let k=0;toast('Import en cours…');
   for(const[x,o]of upd){try{await put('contacts',x.id,{suffixe:o.suffixe},{log:false})}catch(_){}await new Promise(r=>setTimeout(r,60))}
   for(const o of fresh){o.categorie=cat;o.origine='Apport (réseau perso)';o.agent=defAgent();try{await put('contacts',null,o,{log:false});k++}catch(_){break}await new Promise(r=>setTimeout(r,60))}
-  logAct('a importé','contacts','',k+' contacts du téléphone');toast(k+' contact'+(k>1?'s':'')+' importé'+(k>1?'s':'')+(upd.length?', '+upd.length+' suffixe'+(upd.length>1?'s':'')+' mis à jour':''))}
+  logAct('a importé','contacts','',k+' contacts '+src);toast(k+' contact'+(k>1?'s':'')+' importé'+(k>1?'s':'')+(upd.length?', '+upd.length+' suffixe'+(upd.length>1?'s':'')+' mis à jour':''))}
 function vcardOf(c){
   const e=v=>String(v||'').replace(/\\/g,'\\\\').replace(/\n/g,'\\n').replace(/,/g,'\\,').replace(/;/g,'\;');
   return['BEGIN:VCARD','VERSION:3.0',`N:${e(c.nom)};${e(c.prenom)};;;${e(c.suffixe)}`,`FN:${e(cName(c))}`,c.tel?`TEL;TYPE=CELL:${String(c.tel).replace(/[^\d+]/g,'')}`:'',c.email?`EMAIL:${e(c.email)}`:'',c.adresse||c.ville?`ADR;TYPE=HOME:;;${e(c.adresse)};${e(c.ville)};;${e(c.cp)};France`:'',c.categorie?`NOTE:${e(c.categorie+' – La Cabane Immobilière')}`:'','END:VCARD'].filter(Boolean).join('\r\n')}
@@ -2170,6 +2193,7 @@ document.addEventListener('click',async e=>{
   if(ds.tdone){const x=byId('taches',ds.tdone);if(x&&canWrite){await put('taches',x.id,{statut:'Terminé'});toast('Tâche terminée')}return}
   if(ds.xls){exportXLS(ds.xls);return}if(ds.pdf){exportPDF(ds.pdf);return}if(ds.xlsall){exportAll();return}
   if(ds.backup){const o={};COLS.forEach(c=>o[c]=S[c]);o.config=CFG;saveFile(`la-cabane-sauvegarde-${today()}.json`,JSON.stringify(o,null,1));return}
+  if(ds.gimp){importGoogle();return}
   if(ds.imp){const f=await pickFiles(ds.imp==='contacts'?'.xlsx,.xls,.csv,.vcf,text/vcard,text/x-vcard':'.xlsx,.xls,.csv',false);if(f[0]){if(/\.vcf$/i.test(f[0].name)||/vcard/i.test(f[0].type))importVcf(f[0]);else importFile(ds.imp,f[0])}return}
   if(ds.fiche){if(ds.fiche==='new'){openFiche(null,{});return}if(D&&D.c==='mandats'){const id=D.id;closeRec();openFiche(id);return}if(D&&D.c==='biens'){const id=D.id,m=S.mandats.find(x=>x.bienId===id);closeRec();openFiche(m?m.id:null,{bienId:id});return}return}
   if(ds.mpdf){const pr={};if(D&&D.c==='biens')pr.bienId=D.id;if(D&&D.c==='mandats'){const m=byId('mandats',D.id);pr.bienId=m&&m.bienId;pr.mandatId=D.id}importMandatPdf(pr);return}

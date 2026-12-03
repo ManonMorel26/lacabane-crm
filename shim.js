@@ -43,7 +43,7 @@ const downloads={async save({filename,data}){const b=data instanceof Blob?data:n
 /* ---------- Google (Gmail, Agenda) ---------- */
 let tok=JSON.parse(sessionStorage.getItem('crm_gtok')||'null'),tc=null;
 const gClient=()=>(typeof CFG!=='undefined'&&CFG.reglages&&CFG.reglages.commun&&CFG.reglages.commun.googleClientId)||CF.googleClientId||localStorage.getItem('crm_gclient')||'';
-const SCOPES='https://www.googleapis.com/auth/gmail.readonly https://www.googleapis.com/auth/calendar.events';
+const SCOPES='https://www.googleapis.com/auth/gmail.readonly https://www.googleapis.com/auth/calendar.events https://www.googleapis.com/auth/contacts.readonly';
 function loadGis(){return window.google&&google.accounts?Promise.resolve():new Promise((res,rej)=>{const s=document.createElement('script');s.src='https://accounts.google.com/gsi/client';s.onload=res;s.onerror=rej;document.head.appendChild(s)})}
 window.__gConnect=async function(){const id=gClient();if(!id)throw Object.assign(new Error('client'),{code:'no_client'});await loadGis();
   return new Promise((res,rej)=>{tc=google.accounts.oauth2.initTokenClient({client_id:id,scope:SCOPES,callback:r=>{if(r.error)return rej(Object.assign(new Error(r.error),{code:'needs_reauth'}));tok={t:r.access_token,exp:Date.now()+(r.expires_in-60)*1000};sessionStorage.setItem('crm_gtok',JSON.stringify(tok));localStorage.setItem('crm_gok','1');res(true)}});
@@ -56,6 +56,10 @@ const b64=s=>{try{return decodeURIComponent(escape(atob(String(s).replace(/-/g,'
 function plain(p){if(!p)return'';if(p.mimeType==='text/plain'&&p.body&&p.body.data)return b64(p.body.data);for(const q of p.parts||[]){const t=plain(q);if(t)return t}if(p.mimeType==='text/html'&&p.body&&p.body.data)return b64(p.body.data).replace(/<br\s*\/?>/gi,'\n').replace(/<\/(p|div|tr)>/gi,'\n').replace(/<[^>]+>/g,'').replace(/&nbsp;/g,' ').replace(/&amp;/g,'&');return''}
 const isoLocal=s=>new Date(s).toISOString();
 const G='https://www.googleapis.com/';
+/* Google Contacts (lecture seule) : tout le carnet + libellés */
+window.__gContacts=async function(){if(!tok||tok.exp<Date.now())await window.__gConnect();const P='https://people.googleapis.com/v1/';let people=[],pt='';
+  do{const j=await gfetch(P+'people/me/connections?pageSize=1000&personFields=names,phoneNumbers,emailAddresses,addresses,organizations,biographies,memberships'+(pt?'&pageToken='+encodeURIComponent(pt):''));people=people.concat(j.connections||[]);pt=j.nextPageToken||''}while(pt);
+  let groups=[];try{groups=(await gfetch(P+'contactGroups?pageSize=200')).contactGroups||[]}catch(_){}return{people,groups}};
 const mcp={async callTool(server,tool,a={}){
   if(server==='Gmail'&&tool==='search_threads'){const j=await gfetch(G+`gmail/v1/users/me/threads?q=${encodeURIComponent(a.query||'')}&maxResults=${a.pageSize||20}`);return{payload:{threads:(j.threads||[]).map(t=>({id:t.id,snippet:t.snippet}))}}}
   if(server==='Gmail'&&tool==='get_thread'){const j=await gfetch(G+`gmail/v1/users/me/threads/${encodeURIComponent(a.threadId)}?format=full`);
