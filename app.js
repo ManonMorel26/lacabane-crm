@@ -1590,7 +1590,7 @@ function pvParty(c){return c?[pvCiv(c),c.tel,c.email,[c.adresse,c.cp,c.ville].fi
 function pvInit(b){const T=S.transactions.filter(t=>t.bienId===b.id).sort((x,y)=>String(y.dateOffre||y.creeLe||'').localeCompare(String(x.dateOffre||x.creeLe||'')))[0]||{};
   const N=notairesDe(Object.assign({bienId:b.id},T));const sv=b.promesse||{};const prix=n(T.prixAccepte)||n(T.prixOffre)||n(b.prix);const hono=n(T.honoraires)||honoBien(Object.assign({},b,{prix}));
   return Object.assign({not:N[0]?N[0].id:'',notAutre:'',notAcq:T.notaireAcquereur||'',notVend:T.notaireVendeur||'',acq1:T.acquereurId||'',acq2:'',prix:prix||'',hono:hono||'',honoCharge:'acquéreur',
-    depot:prix?Math.round(prix*0.05):'',financement:'Prêt',pret:'',duree:'',taux:'',apport:'',datePret:'',dateOffre:T.dateOffre||'',datePromesse:'',dateActe:T.dateSignature||'',mobilier:'',valMobilier:'',autresCond:T.conditions||'',obs:''},sv,{docs:null})}
+    depot:'',financement:'Prêt',pret:'',duree:'',taux:'',apport:'',datePret:'',dateOffre:T.dateOffre||'',datePromesse:'',dateActe:T.dateSignature||'',mobilier:'',valMobilier:'',autresCond:T.conditions||'',obs:''},sv,{docs:null})}
 function pvMail(b){const p=PV,ag=b.agent||defAgent();const V=(b.vendeurs||[]).map(id=>byId('contacts',id)).filter(Boolean),A=[p.acq1,p.acq2].filter(Boolean).map(id=>byId('contacts',id)).filter(Boolean);
   const nt=byId('contacts',p.not);const adr=[b.adresse,[b.cp,b.ville].filter(Boolean).join(' ')].filter(Boolean).join(', ')||'[adresse du bien]';
   const prix=n(p.prix),hono=n(p.hono),net=p.honoCharge==='acquéreur'?prix-hono:prix;const e=v=>v?eur(v):'[à compléter]';const d=v=>v?dfr(v):'[à compléter]';
@@ -1599,56 +1599,32 @@ function pvMail(b){const p=PV,ag=b.agent||defAgent();const V=(b.vendeurs||[]).ma
   const docs=[...(p.docs||[])].map(id=>byId('documents',id)).filter(Boolean);
   const fin=p.financement==='Comptant'?'Achat comptant, sans recours à un prêt (l\'acquéreur le reconnaîtra par une mention manuscrite).':`Condition suspensive d'obtention d'un prêt de ${e(n(p.pret))}${p.duree?' sur '+p.duree+' ans':''}${p.taux?' au taux maximum de '+String(p.taux).replace('.',',')+' % (hors assurance)':''}${p.apport?', avec un apport personnel de '+e(n(p.apport)):''}. Date limite d'obtention du prêt : ${d(p.datePret)}.`;
   const sujet=`Préparation de la promesse de vente – ${V.map(c=>c.nom).filter(Boolean).join(' / ')||'vendeur'} / ${A.map(c=>c.nom).filter(Boolean).join(' / ')||'acquéreur'} – ${adr}`;
-  const L=[`Bonjour Maître${nt&&nt.nom?' '+nt.nom:''},`,'',
-   `Une offre d'achat ayant été acceptée${p.dateOffre?' le '+dfr(p.dateOffre):''}, je vous remercie de bien vouloir préparer la promesse de vente (compromis) concernant le bien suivant :`,'',
-   'LE BIEN',`- ${desc||'[type et surface]'}`,`- Adresse : ${adr}`,ref?`- Référence de l'annonce : ${ref}`:'',mandat&&mandat.numero?`- Mandat de vente n° ${mandat.numero}${mandat.type?' ('+mandat.type.toLowerCase()+')':''}${mandat.dateSignature?' signé le '+dfr(mandat.dateSignature):''}`:'',b.dpe?`- DPE : classe ${b.dpe}${b.ges?', GES '+b.ges:''}`:'',b.copro!==false&&(b.copro||b.type==='Appartement')?'- Bien en copropriété':'','',
-   `VENDEUR${V.length>1?'S':''}`,...(V.length?V.map(c=>'- '+pvParty(c)):['- [à compléter]']),p.notVend?`- Notaire du vendeur : ${p.notVend}`:'','',
-   `ACQUÉREUR${A.length>1?'S':''}`,...(A.length?A.map(c=>'- '+pvParty(c)):['- [à compléter]']),p.notAcq?`- Notaire de l'acquéreur : ${p.notAcq}`:'','',
+  const L=[`Bonjour Maître${nt&&nt.nom?' '+nt.nom:''},`,'§',
+   `Une offre d'achat ayant été acceptée${p.dateOffre?' le '+dfr(p.dateOffre):''}, je vous remercie de bien vouloir préparer la promesse de vente (compromis) concernant le bien suivant :`,'§',
+   'LE BIEN',`- ${desc||'[type et surface]'}`,`- Adresse : ${adr}`,ref?`- Référence de l'annonce : ${ref}`:'',mandat&&mandat.numero?`- Mandat de vente n° ${mandat.numero}${mandat.type?' ('+mandat.type.toLowerCase()+')':''}${mandat.dateSignature?' signé le '+dfr(mandat.dateSignature):''}`:'',b.dpe?`- DPE : classe ${b.dpe}${b.ges?', GES '+b.ges:''}`:'',b.copro!==false&&(b.copro||b.type==='Appartement')?'- Bien en copropriété':'','§',
+   `VENDEUR${V.length>1?'S':''}`,...(V.length?V.map(c=>'- '+pvParty(c)):['- [à compléter]']),p.notVend?`- Notaire du vendeur : ${p.notVend}`:'','§',
+   `ACQUÉREUR${A.length>1?'S':''}`,...(A.length?A.map(c=>'- '+pvParty(c)):['- [à compléter]']),p.notAcq?`- Notaire de l'acquéreur : ${p.notAcq}`:'','§',
    'CONDITIONS FINANCIÈRES',`- Prix de vente : ${e(prix)}${hono?(p.honoCharge==='acquéreur'?` honoraires de négociation inclus, soit ${e(net)} net vendeur`:' net vendeur'):''}`,
    hono?`- Honoraires de négociation : ${e(hono)} TTC à la charge ${p.honoCharge==='acquéreur'?'de l\'acquéreur':'du vendeur'}, payables le jour de l'acte authentique`:'',
-   p.depot?`- Dépôt de garantie / séquestre : ${e(n(p.depot))}`:'',p.mobilier?`- Mobilier inclus : ${p.mobilier}${p.valMobilier?' (valeur estimée '+e(n(p.valMobilier))+')':''}`:'','',
-   'FINANCEMENT ET CONDITIONS SUSPENSIVES',`- ${fin}`,p.autresCond?`- Autres conditions : ${p.autresCond}`:'','',
-   'CALENDRIER SOUHAITÉ',`- Signature de la promesse : ${p.datePromesse?'le '+dfr(p.datePromesse)+' ou dès que possible':'dès que possible'}`,`- Signature de l'acte authentique : ${p.dateActe?'vers le '+dfr(p.dateActe):'[à convenir]'}`,'',
-   docs.length?'PIÈCES JOINTES':'',...docs.map(x=>'- '+(x.nom||x.fichier)),docs.length?'':'',
-   p.obs?`Observations : ${p.obs}`:'',p.obs?'':'',
-   'Je reste à votre disposition pour vous transmettre tout document complémentaire (titre de propriété, diagnostics, documents de copropriété, pièces d\'identité) et pour convenir d\'une date de signature.','',
-   'Bien cordialement,','',sigTxt(ag)];
-  const corps=L.filter((x,i)=>!(x===''&&L[i-1]==='')).filter((x,i,a)=>x!==''||a[i-1]!==undefined).join('\n').replace(/\n{3,}/g,'\n\n');
+   `- Dépôt de garantie / séquestre : ${e(n(p.depot))}`,p.mobilier?`- Mobilier inclus : ${p.mobilier}${p.valMobilier?' (valeur estimée '+e(n(p.valMobilier))+')':''}`:'','§',
+   'FINANCEMENT ET CONDITIONS SUSPENSIVES',`- ${fin}`,p.autresCond?`- Autres conditions : ${p.autresCond}`:'','§',
+   'CALENDRIER SOUHAITÉ',`- Signature de la promesse : ${p.datePromesse?'le '+dfr(p.datePromesse)+' ou dès que possible':'dès que possible'}`,`- Signature de l'acte authentique : ${p.dateActe?'vers le '+dfr(p.dateActe):'[à convenir]'}`,'§',
+   docs.length?'PIÈCES JOINTES':'',...docs.map(x=>'- '+(x.nom||x.fichier)),docs.length?'§':'',
+   p.obs?`Observations : ${p.obs}`:'',p.obs?'§':'',
+   'Je reste à votre disposition pour vous transmettre tout document complémentaire (titre de propriété, diagnostics, documents de copropriété, pièces d\'identité) et pour convenir d\'une date de signature.','§',
+   'Bien cordialement,','§',sigTxt(ag)];
+  const corps=L.filter(x=>x!=='').map(x=>x==='§'?'':x).join('\n').replace(/\n{3,}/g,'\n\n');
   return{sujet,corps,to:nt&&nt.email||p.notAutre||''}}
 async function openPromesse(b){PV=pvInit(b);PV.bienId=b.id;
-  const NT=S.contacts.filter(c=>c.categorie==='Notaires').sort((x,y)=>cName(x).localeCompare(cName(y)));
-  const AC=S.contacts.filter(c=>/acqu/i.test(c.categorie||'')).sort((x,y)=>cName(x).localeCompare(cName(y)));
-  const ids=new Set([...(b.vendeurs||[]),PV.acq1].filter(Boolean));const D=S.documents.filter(d=>(d.bienId&&d.bienId===b.id)||(d.contactId&&ids.has(d.contactId))||(d.transactionId&&S.transactions.some(t=>t.id===d.transactionId&&t.bienId===b.id)));
-  PV.docs=new Set(D.map(d=>d.id));
-  const opt=(L,v)=>`<option value="">—</option>${L.map(c=>`<option value="${esc(c.id)}" ${c.id===v?'selected':''}>${esc(cName(c))}${c.email?' · '+esc(c.email):''}</option>`).join('')}`;
-  const inp=(k,l,t='text',x='')=>`<label>${l}<input data-pv="${k}" type="${t}" value="${esc(PV[k]??'')}" ${x}></label>`;
-  const draw=()=>{if(!PV||!$('#pvSujet'))return;const m=pvMail(b);$('#pvSujet').value=m.sujet;$('#pvCorps').value=m.corps;PV.to=m.to};PV.draw=draw;setTimeout(draw,30);
-  await ask(`<h2>Mail au notaire – promesse de vente</h2><div style="margin:-4px 0 10px">${bTag(b.id,true)}</div>
-   <div class="form">
-    <label>Notaire destinataire<select data-pv="not">${opt(NT,PV.not)}</select></label>${inp('notAutre','E-mail du notaire (s\'il n\'est pas dans les contacts)','email')}
-    ${inp('notVend','Notaire du vendeur')}${inp('notAcq','Notaire de l\'acquéreur')}
-    <label>Acquéreur<select data-pv="acq1">${opt(AC,PV.acq1)}</select></label><label>Second acquéreur<select data-pv="acq2">${opt(AC,PV.acq2)}</select></label>
-    ${inp('prix','Prix de vente accepté (€)','number')}${inp('hono','Honoraires TTC (€)','number')}
-    <label>Honoraires à la charge<select data-pv="honoCharge">${['acquéreur','vendeur'].map(x=>`<option ${PV.honoCharge===x?'selected':''}>${x}</option>`).join('')}</select></label>${inp('depot','Dépôt de garantie (€)','number')}
-    ${inp('dateOffre','Offre acceptée le','date')}<label>Financement<select data-pv="financement">${['Prêt','Comptant'].map(x=>`<option ${PV.financement===x?'selected':''}>${x}</option>`).join('')}</select></label>
-    ${inp('pret','Montant du prêt (€)','number')}${inp('duree','Durée (ans)','number')}${inp('taux','Taux maximum (%)','number','step="0.01"')}${inp('apport','Apport (€)','number')}
-    ${inp('datePret','Date limite d\'obtention du prêt','date')}${inp('datePromesse','Signature de la promesse souhaitée','date')}${inp('dateActe','Acte authentique souhaité vers','date')}
-    ${inp('mobilier','Mobilier inclus')}${inp('valMobilier','Valeur du mobilier (€)','number')}
-    <label class="w">Autres conditions suspensives<input data-pv="autresCond" value="${esc(PV.autresCond)}"></label><label class="w">Observations<input data-pv="obs" value="${esc(PV.obs)}"></label></div>
-   ${D.length?`<div class="sub" style="font-weight:600;margin:10px 0 4px">Pièces jointes à mentionner</div><div style="max-height:120px;overflow:auto">${D.map(d=>`<label style="display:flex;gap:8px;align-items:center;font-size:13px;margin:3px 0"><input type="checkbox" data-pvdoc="${esc(d.id)}" checked style="width:auto;min-height:0"> ${esc(d.nom||d.fichier)} <span class="sub">${esc(d.categorie||'')}</span></label>`).join('')}</div>`:''}
-   <label class="sub" style="display:block;margin-top:10px">Objet<input id="pvSujet" style="width:100%"></label>
-   <label class="sub" style="display:block;margin-top:8px">Message (modifiable)<textarea id="pvCorps" style="width:100%;min-height:300px;font:inherit;line-height:1.45"></textarea></label>
-   <div class="acts" style="gap:8px;margin-top:10px"><button class="pri sm" data-pvgo="mail">Ouvrir dans la messagerie</button><button class="ghost sm" data-pvgo="gmail">Ouvrir dans Gmail</button><button class="ghost sm" data-pvgo="copy">Copier le message</button>${canWrite?'<button class="ghost sm" data-pvgo="save">Enregistrer les informations</button>':''}</div>
-   <p class="sub">Relisez le message avant l'envoi. Les pièces jointes sont à ajouter dans la messagerie (téléchargez-les depuis Documents).</p>`,'Fermer',false,'');
+  const ids=new Set([...(b.vendeurs||[]),PV.acq1].filter(Boolean));PV.docs=new Set();
+  const m=pvMail(b);const txt='Objet : '+m.sujet+'\n\n'+m.corps;
+  await ask(`<h2>Mail au notaire – promesse de vente</h2><textarea id="pvTout" style="width:100%;min-height:440px;font:inherit;line-height:1.45">${esc(txt)}</textarea>
+   <div class="acts" style="margin-top:10px"><button class="pri" data-pvgo="copy">Copier le mail</button></div>`,'Fermer',false,'');
   PV=null}
 document.addEventListener('input',e=>{if(!PV)return;const t=e.target;if(t.dataset&&t.dataset.pv){PV[t.dataset.pv]=t.value;PV.draw&&PV.draw()}});
 document.addEventListener('change',e=>{if(!PV)return;const t=e.target;if(t.dataset&&t.dataset.pv){PV[t.dataset.pv]=t.value;PV.draw&&PV.draw()}if(t.dataset&&t.dataset.pvdoc){t.checked?PV.docs.add(t.dataset.pvdoc):PV.docs.delete(t.dataset.pvdoc);PV.draw&&PV.draw()}});
-document.addEventListener('click',async e=>{const x=e.target.closest('[data-pvgo]');if(!x||!PV)return;e.stopPropagation();const s=$('#pvSujet').value,c=$('#pvCorps').value,k=x.dataset.pvgo;
-  if(k==='copy'){try{await navigator.clipboard.writeText('Objet : '+s+'\n\n'+c);toast('Message copié')}catch(_){toast('Copie refusée')}return}
-  if(k==='save'){const b=PV.bienId&&byId('biens',PV.bienId);const keep={};for(const f of ['not','notAutre','notAcq','notVend','acq1','acq2','prix','hono','honoCharge','depot','financement','pret','duree','taux','apport','datePret','dateOffre','datePromesse','dateActe','mobilier','valMobilier','autresCond','obs'])keep[f]=PV[f];
-    if(b){await put('biens',b.id,{promesse:keep},{log:false});toast('Informations enregistrées sur la fiche du bien')}return}
-  const url=k==='gmail'?`https://mail.google.com/mail/?view=cm&fs=1&to=${encodeURIComponent(PV.to||'')}&su=${encodeURIComponent(s)}&body=${encodeURIComponent(c)}`:`mailto:${encodeURIComponent(PV.to||'')}?subject=${encodeURIComponent(s)}&body=${encodeURIComponent(c)}`;
-  const a=document.createElement('a');a.href=url;if(k==='gmail'){a.target='_blank';a.rel='noopener'}document.body.appendChild(a);a.click();a.remove()},true);
+document.addEventListener('click',async e=>{const x=e.target.closest('[data-pvgo]');if(!x||!PV)return;e.stopPropagation();const k=x.dataset.pvgo;
+  if(k==='copy'){const t=$('#pvTout');try{await navigator.clipboard.writeText(t?t.value:'');toast('Mail copié')}catch(_){if(t){t.select()}toast('Copie refusée : le texte est sélectionné, faites Cmd + C')}return}},true);
 
 let MN=null;
 function notairesDe(t){const P=[...(t.partenaires||[]),...((byId('biens',t.bienId)||{}).partenaires||[])].map(id=>byId('contacts',id)).filter(c=>c&&c.categorie==='Notaires');
