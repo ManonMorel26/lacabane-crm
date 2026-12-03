@@ -9,8 +9,8 @@ create table if not exists public.crm_membres (
   agent text not null check (agent in ('Manon','Nathalie'))
 );
 insert into public.crm_membres (email, agent) values
-  ('EMAIL_DE_MANON', 'Manon'),
-  ('EMAIL_DE_NATHALIE', 'Nathalie')
+  ('manon.morel02@gmail.com', 'Manon'),
+  ('nathaliechaudetmorel@gmail.com', 'Nathalie')
 on conflict (email) do update set agent = excluded.agent;
 
 create or replace function public.crm_est_membre() returns boolean
