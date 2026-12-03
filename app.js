@@ -820,6 +820,22 @@ async function anAction(ds){
 
 /* ---------- statistiques ---------- */
 function period(){const p=ui.stat.p,t=today();if(p==='mois')return[t.slice(0,8)+'01',t];if(p==='trim')return[addDays(-90),t];if(p==='annee')return[t.slice(0,4)+'-01-01',t];if(p==='12m')return[addDays(-365),t];return['0000','9999']}
+
+function vuesBiens(){const t=today();
+  const B=S.biens.filter(mine).filter(b=>SUIVI_VENDEUR.includes(b.statut)||n(b.g3vues)||S.posts.some(p=>p.bienId===b.id));
+  const rows=B.map(b=>{const P=S.posts.filter(p=>p.bienId===b.id);const rs=P.reduce((s,p)=>s+n(p.vues),0);const d=n(b.g3vues);const tot=d+rs;
+    const j=b.dateEnLigne?Math.max(1,Math.round((Date.parse(t)-Date.parse(b.dateEnLigne))/864e5)):0;
+    const H=b.g3vuesHist||{};const ks=Object.keys(H).sort();let prog='';if(ks.length>1){const a=H[ks[ks.length-2]],z=H[ks[ks.length-1]];if(z>a)prog='+'+nf.format(z-a)+' depuis le '+dfr(ks[ks.length-2])}
+    return{b,d,rs,tot,j,prog,ig:P.filter(p=>p.reseau==='Instagram').reduce((s,p)=>s+n(p.vues),0),fb:P.filter(p=>p.reseau==='Facebook').reduce((s,p)=>s+n(p.vues),0)}}).sort((x,y)=>y.tot-x.tot);
+  const T={d:0,rs:0,tot:0};rows.forEach(r=>{T.d+=r.d;T.rs+=r.rs;T.tot+=r.tot});
+  const maj=S.biens.map(b=>b.g3vuesMaj).filter(Boolean).sort().pop();const mx=Math.max(1,...rows.map(r=>r.tot));
+  return`<div class="card" style="margin-bottom:22px"><h3>Vues des annonces par bien</h3>
+   <p class="sub" style="margin:-4px 0 10px">Sites de diffusion : nombre de visites relevé dans 3G (Passerelles)${maj?', le '+dfr(maj):''}. Réseaux sociaux : vues Instagram et Facebook des publications du bien.</p>
+   <div class="kpis" style="margin-bottom:12px"><div class="kpi"><b>${nf.format(T.d)}</b><span>Vues sites de diffusion</span></div><div class="kpi"><b>${nf.format(T.rs)}</b><span>Vues réseaux sociaux</span></div><div class="kpi"><b>${nf.format(T.tot)}</b><span>Total</span></div></div>
+   <div class="scroll"><table class="stack"><thead><tr><th>Bien</th><th class="num">Sites de diffusion</th><th class="num">Réseaux sociaux</th><th class="num">Total</th><th class="num">Vues / jour</th><th style="min-width:120px"></th></tr></thead><tbody>
+   ${rows.map(r=>`<tr data-open="biens" data-id="${esc(r.b.id)}"><td>${bTag(r.b.id)}${r.b.statut!=='En commercialisation'?` <span class="sub">· ${esc(r.b.statut)}</span>`:''}</td><td class="num">${r.d?nf.format(r.d):'<span class="sub">–</span>'}${r.prog?`<div class="sub" style="color:#2e7d32">${esc(r.prog)}</div>`:''}</td><td class="num">${r.rs?nf.format(r.rs):'<span class="sub">–</span>'}${r.rs?`<div class="sub">${r.ig?'Insta '+nf.format(r.ig):''}${r.ig&&r.fb?' · ':''}${r.fb?'FB '+nf.format(r.fb):''}</div>`:''}</td><td class="num"><b>${nf.format(r.tot)}</b></td><td class="num">${r.j&&r.d?String(Math.round(r.d/r.j*10)/10).replace('.',','):'–'}</td><td><div class="meter" style="margin:0"><i style="width:${r.tot/mx*100}%"></i></div></td></tr>`).join('')||'<tr><td colspan="6" class="sub">Aucune donnée.</td></tr>'}
+   </tbody>${rows.length?`<tfoot><tr><td><b>Total</b></td><td class="num"><b>${nf.format(T.d)}</b></td><td class="num"><b>${nf.format(T.rs)}</b></td><td class="num"><b>${nf.format(T.tot)}</b></td><td></td><td></td></tr></tfoot>`:''}</table></div>
+   <p class="sub" style="margin-top:8px">« Vues / jour » : visites sur les sites de diffusion divisées par le nombre de jours en ligne. Un bien très vu mais sans visite ni offre mérite souvent un point prix avec le vendeur.</p></div>`}
 function vStatistiques(){
   const[a,b]=period();const inP=d=>d&&d>=a&&d<=b;
   const T=S.transactions.filter(mine),Es=S.estimations.filter(mine),M=S.mandats.filter(mine),V=S.visites.filter(mine);
@@ -840,7 +856,7 @@ function vStatistiques(){
   const fun=[['Estimations réalisées',estR.length],['Mandats signés',mand.length],['Offres reçues',offres.length],['Ventes réalisées',vend.length]];const mxF=Math.max(1,...fun.map(x=>x[1]));
   const sel=`<select id="statP" style="width:auto" aria-label="Période">${[['mois','Ce mois-ci'],['trim','3 derniers mois'],['annee','Année en cours'],['12m','12 derniers mois'],['tout','Depuis le début']].map(([k,l])=>`<option value="${k}" ${ui.stat.p===k?'selected':''}>${l}</option>`).join('')}</select>`;
   return pageHead('Statistiques','Calculées automatiquement à partir des données du CRM'+(ui.agent!=='Tout'?' · '+esc(ui.agent):' · Manon et Nathalie')+'.',sel)
-  +`<div style="margin-bottom:22px">${objCard()}</div>`+`<div class="kpis">${[['Estimations',estR.length],['Mandats signés',mand.length],['Taux de transformation',taux+' %'],['Biens vendus',vend.length],['Délai moyen de vente',delai!=null?delai+' j':'–'],['Offres reçues',offres.length],['Prix moyen de vente',prixMoy?eur(prixMoy):'–'],['CA net de la période',eur(ca)],['CA net annuel '+y,eur(caY)]].map(x=>`<div class="kpi"><b>${x[1]}</b><span>${x[0]}</span></div>`).join('')}</div>
+  +vuesBiens()+`<div style="margin-bottom:22px">${objCard()}</div>`+`<div class="kpis">${[['Estimations',estR.length],['Mandats signés',mand.length],['Taux de transformation',taux+' %'],['Biens vendus',vend.length],['Délai moyen de vente',delai!=null?delai+' j':'–'],['Offres reçues',offres.length],['Prix moyen de vente',prixMoy?eur(prixMoy):'–'],['CA net de la période',eur(ca)],['CA net annuel '+y,eur(caY)]].map(x=>`<div class="kpi"><b>${x[1]}</b><span>${x[0]}</span></div>`).join('')}</div>
   <div class="grid g2">
    <div class="card"><h3>Chiffre d'affaires net mensuel (12 mois)</h3><div class="cols">${caM.map((v,i)=>`<div title="${esc(months[i])} : ${eur(v)}"><i style="height:${v/mx*100}%"></i>${MOIS[+months[i].slice(5)-1]}</div>`).join('')}</div></div>
    <div class="card"><h3>De l'estimation à la vente</h3><div class="bars">${fun.map(([l,v])=>`<div class="r"><span>${l}</span><i style="width:${v/mxF*100}%"></i><span class="num">${v}</span></div>`).join('')}</div><p class="sub">Taux de transformation estimation → mandat : <b>${taux} %</b></p></div>
