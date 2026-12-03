@@ -67,6 +67,7 @@ const ICON={
  agenda:'<rect x="3.5" y="5" width="17" height="15" rx="2"/><path d="M3.5 10h17M8 3v4M16 3v4"/>',
  taches:'<path d="m4.5 7 2 2 3.5-4M4.5 15l2 2 3.5-4M13 8h7M13 16h7"/>',
  documents:'<path d="M4 6.5h6l2 2h8V19H4z"/>',
+annonces:'<path d="M5 4.5h10l4 4V19.5H5z"/><path d="M15 4.5v4h4M8 12h8M8 15.5h8M8 8.5h4"/>',
 reseaux:'<rect x="3.5" y="3.5" width="17" height="17" rx="5"/><circle cx="12" cy="12" r="4"/><circle cx="17" cy="7" r="0.8"/>',
  prospection:'<path d="M4 15V9l12-5v16L4 15z"/><path d="M7 15.5 8.5 20"/><path d="M19 9.5a3 3 0 0 1 0 5"/>',
  statistiques:'<path d="M4 20V4M4 20h16"/><path d="m7 15 4-4 3 3 5-6"/>',
@@ -302,7 +303,7 @@ async function afterSave(c,id,d,old){
 /* =========================================================
    3. Interface : menu, listes, fiches, formulaires
    ========================================================= */
-const PAGES=[['tableau','Tableau de bord'],['contacts','Contacts'],['biens','Biens immobiliers'],['acquereurs','Prospects acquéreurs'],['estimations','Estimations'],['mandats','Mandats'],['visites','Visites'],['agenda','Agenda'],['taches','Tâches et relances'],['documents','Documents'],['prospection','Prospection'],['argumentaires','Argumentaires'],['reseaux','Réseaux sociaux'],null,['statistiques','Statistiques'],['finances','Finances'],['parametres','Paramètres']];
+const PAGES=[['tableau','Tableau de bord'],['contacts','Contacts'],['biens','Biens immobiliers'],['annonces','Annonces'],['acquereurs','Prospects acquéreurs'],['estimations','Estimations'],['mandats','Mandats'],['visites','Visites'],['agenda','Agenda'],['taches','Tâches et relances'],['documents','Documents'],['prospection','Prospection'],['argumentaires','Argumentaires'],['reseaux','Réseaux sociaux'],null,['statistiques','Statistiques'],['finances','Finances'],['parametres','Paramètres']];
 const PAGE_COL={contacts:'contacts',biens:'biens',acquereurs:'recherches',estimations:'estimations',mandats:'mandats',visites:'visites',ventes:'transactions',agenda:'rdv',taches:'taches',documents:'documents',prospection:'actions'};
 const page=()=>{const h=(location.hash||'').slice(1);return PAGES.some(p=>p&&p[0]===h)?h:'tableau'};
 function urgentCount(){const t=today();return S.taches.filter(mine).filter(x=>x.statut!=='Terminé'&&x.echeance&&x.echeance<=t).length+S.contacts.filter(mine).filter(c=>c.relance&&c.relance<=t).length+S.visites.filter(mine).filter(v=>v.relance&&v.relance<=t).length+S.actions.filter(mine).filter(a=>a.relance&&a.relance<=t&&a.resultat==='À relancer').length+S.biens.filter(mine).filter(b=>SUIVI_VENDEUR.includes(b.statut)&&nextPoint(b)&&nextPoint(b)<=t).length}
@@ -710,6 +711,86 @@ function vAgenda(){
     body=`<div class="week" style="${c.mode==='jour'?'grid-template-columns:1fr':''}">${days.map(d=>{const E2=ev.filter(e=>e.date===d);return`<div class="wd ${d===t?'today':''}" data-day="${d}"><h4 style="text-transform:capitalize">${esc(new Date(d+'T12:00:00').toLocaleDateString('fr-FR',{weekday:'short',day:'numeric',month:'short'}))}</h4>${E2.map(e=>evHTML(e)+(c.mode==='jour'&&e.sub?`<div class="sub" style="margin:-2px 0 8px 8px">${esc(e.sub)}${e.agent?' · '+esc(e.agent):''}</div>`:'')).join('')||'<div class="sub">—</div>'}</div>`}).join('')}</div>`}
   return pageHead('Agenda','Rendez-vous, visites, estimations, compromis et actes. Cliquez sur un jour pour ajouter un rendez-vous.',addBtn('rdv','Nouveau rendez-vous'))+bar+body}
 
+/* ---------- annonces (rédaction pour les sites de diffusion) ---------- */
+const AN={bienId:'',titre:'',texte:'',lbcTitre:'',lbcTexte:'',lots:'',eMin:'',eMax:'',eAnnee:'',proc:false,dirty:false};
+const AN_SITES=[['lacabane','lacabane-immo.com (site 3G)'],['seloger','SeLoger'],['logicimmo','Logic-Immo'],['bienici','Bien\'ici'],['figaro','Figaro Immobilier'],['ouestfrance','Ouest-France Immo'],['paruvendu','ParuVendu'],['superimmo','Superimmo'],['greenacres','Green-Acres'],['avendrealouer','À vendre à louer'],['lbc','Le Bon Coin']];
+const anEur=v=>nf.format(Math.round(n(v))).replace(/ | /g,' ')+' €';
+function anTypeCourt(b){const t=b.type||'Bien';return t+(b.pieces?(b.type==='Appartement'?' T'+b.pieces:' '+b.pieces+' pièces'):'')}
+function anAgent(b){const ag=b.agent||meAgent()||'Manon';return ag==='Nathalie'?'Nathalie Chaudet-Morel':'Manon Morel'}
+function anLegal(b,lbc){
+  const prix=n(b.prix),hono=honoBien(b),net=prix-hono,pct=prix&&hono?Math.round(hono/net*10000)/100:0,L=[];
+  if(prix)L.push(hono?`Prix : ${anEur(prix)} honoraires inclus, dont ${String(pct).replace('.',',')} % TTC d'honoraires à la charge de l'acquéreur (soit ${anEur(net)} hors honoraires).`:`Prix : ${anEur(prix)}, honoraires à la charge du vendeur.`);
+  if(b.dpe||b.ges)L.push(`CLASSE ÉNERGIE : ${b.dpe||'[à compléter]'} – CLASSE CLIMAT : ${b.ges||'[à compléter]'}.`);else L.push('CLASSE ÉNERGIE : [à compléter] – CLASSE CLIMAT : [à compléter].');
+  if(['F','G'].includes(b.dpe))L.push('Logement à consommation énergétique excessive : classe '+b.dpe+'.');
+  if(AN.eMin||AN.eMax)L.push(`Montant estimé des dépenses annuelles d'énergie pour un usage standard : entre ${anEur(AN.eMin)} et ${anEur(AN.eMax)} par an${AN.eAnnee?' (prix moyens des énergies indexés sur l\'année '+AN.eAnnee+')':''}.`);
+  else if(b.dpe&&b.dpe!=='')L.push("Montant estimé des dépenses annuelles d'énergie pour un usage standard : entre [min] € et [max] € par an (prix moyens des énergies indexés sur l'année [année]).");
+  if(b.type==='Appartement'||AN.lots||n(b.charges))L.push(`Bien soumis au statut de la copropriété : ${AN.lots||'[nombre]'} lots, charges annuelles moyennes de ${n(b.charges)?anEur(b.charges):'[montant] €'}.${AN.proc?' Le syndicat des copropriétaires fait l\'objet d\'une procédure (art. 29-1 A et suivants de la loi du 10 juillet 1965).':' Pas de procédure en cours contre le syndicat des copropriétaires.'}`);
+  L.push('Les informations sur les risques auxquels ce bien est exposé sont disponibles sur le site Géorisques : www.georisques.gouv.fr');
+  const ref=String(b.g3mandat||(b.ref||'').replace(/^3G-/,'')||'');if(ref)L.push('Réf. '+ref+'.');
+  L.push(`${anAgent(b)}, agent commerciale indépendante du réseau 3G Immobilier – La Cabane Immobilière.`+(lbc?'':' Barème des honoraires sur lacabane-immo.com.'));
+  return L.join('\n')}
+function anPoints(b,puce){const p=puce||'– ',X=[];
+  if(b.surface)X.push(`Surface habitable : ${b.surface} m²`);if(b.terrain)X.push(`Terrain : ${nf.format(b.terrain)} m²`);
+  if(b.pieces)X.push(`${b.pieces} pièce${b.pieces>1?'s':''}${b.chambres?' dont '+b.chambres+' chambre'+(b.chambres>1?'s':''):''}`);else if(b.chambres)X.push(b.chambres+' chambre'+(b.chambres>1?'s':''));
+  if(b.sdb)X.push(b.sdb+' salle'+(b.sdb>1?'s':'')+' de bains');if(b.annee)X.push('Construction : '+b.annee);if(b.etatBien)X.push('État : '+String(b.etatBien).toLowerCase());
+  (b.equipements||[]).forEach(e=>X.push(e));if(n(b.taxeFonciere))X.push('Taxe foncière : '+anEur(b.taxeFonciere)+' / an');
+  return X.map(x=>p+x).join('\n')}
+function anTitre(b){return[anTypeCourt(b),b.surface?b.surface+' m²':'',b.ville||''].filter(Boolean).join(' – ')}
+function anTexte(b){const desc=String(b.description||'').trim()||'[Présentez le bien en 3 ou 4 phrases : situation, ambiance, points forts, pour qui il est idéal.]';
+  return`${anTypeCourt(b).toUpperCase()}${b.ville?' – '+b.ville.toUpperCase():''}\n\n${desc}\n\nLes points clés :\n${anPoints(b)}\n\nPour organiser une visite ou obtenir plus d'informations, contactez ${anAgent(b).split(' ')[0]}.\n\n${anLegal(b,false)}`}
+function anLbcTitre(b){return[anTypeCourt(b),b.surface?b.surface+' m²':'',b.terrain?'terrain '+nf.format(b.terrain)+' m²':''].filter(Boolean).join(' ')}
+function anLbcTexte(b){const desc=String(b.description||'').trim()||'[2 ou 3 phrases d\'accroche : le point fort du bien, le quartier, pour qui il est idéal.]';
+  return`${desc}\n\n${anPoints(b,'✔️ ')}\n\n📍 ${b.ville||'[ville]'}${b.cp?' ('+b.cp+')':''}\n\n📩 Pour une visite, écrivez-moi via la messagerie leboncoin : je vous réponds rapidement.\n\n${anLegal(b,true)}`}
+function anCheck(t,lbc){const W=[];if(/\[[^\]]+\]/.test(t))W.push('des éléments [entre crochets] restent à compléter');
+  if(lbc){if(/(?:\+33|0)\s*[1-9](?:[\s.-]*\d{2}){4}/.test(t))W.push('un numéro de téléphone (interdit sur leboncoin)');if(/[\w.+-]+@[\w-]+\.[\w.]+/.test(t))W.push('une adresse e-mail (interdite sur leboncoin)');if(/https?:\/\/|www\.(?!georisques)|\.(com|fr|net)\b(?<!georisques\.gouv\.fr)/i.test(t.replace(/www\.georisques\.gouv\.fr/g,'')))W.push('un lien vers un autre site (interdit sur leboncoin)')}
+  if(!/CLASSE ÉNERGIE/.test(t))W.push('la classe énergie et la classe climat (obligatoires)');if(!/georisques/i.test(t))W.push('la mention Géorisques (obligatoire)');
+  return W}
+function anLoad(id){const b=byId('biens',id);AN.bienId=id;AN.dirty=false;if(!b)return;const a=b.annonce||{};
+  Object.assign(AN,{lots:a.lots||'',eMin:a.eMin||'',eMax:a.eMax||'',eAnnee:a.eAnnee||'',proc:!!a.proc});
+  AN.titre=a.titre||anTitre(b);AN.texte=a.texte||anTexte(b);AN.lbcTitre=a.lbcTitre||anLbcTitre(b);AN.lbcTexte=a.lbcTexte||anLbcTexte(b)}
+function anRelegal(){const b=byId('biens',AN.bienId);if(!b)return;
+  for(const[k,lbc]of[['texte',false],['lbcTexte',true]]){const t=AN[k]||'';const i=t.lastIndexOf('\nPrix : ');if(i<0)continue;AN[k]=t.slice(0,i+1)+anLegal(b,lbc);const ta=document.querySelector(`[data-an="${k}"]`);if(ta)ta.value=AN[k]}
+  const pw=$('#anWarnP'),lw=$('#anWarnL');for(const[box,k,lbc]of[[pw,'texte',false],[lw,'lbcTexte',true]])if(box){const W=anCheck(AN[k],lbc);box.innerHTML=W.length?`<p class="late" style="margin:6px 0 0">À vérifier : ${esc(W.join(' ; '))}.</p>`:'<p class="sub" style="margin:6px 0 0;color:#2e7d32">Mentions obligatoires présentes.</p>'}}
+function vAnnonces(){
+  const biens=S.biens.filter(mine).filter(x=>!['Vendu','Retiré de la vente','Mandat expiré'].includes(x.statut)).sort((x,y)=>String(x.ville||'').localeCompare(String(y.ville||'')));
+  if(AN.bienId&&!byId('biens',AN.bienId))AN.bienId='';
+  const b=byId('biens',AN.bienId);const sites=(b&&b.annonce&&b.annonce.sites)||{};
+  const cnt=(id,v,max)=>`<span class="sub" id="${id}">${String(v||'').length}${max?' / '+max:''} caractères</span>`;
+  const warn=(t,lbc)=>{const W=anCheck(t,lbc);return W.length?`<p class="late" style="margin:6px 0 0">À vérifier : ${esc(W.join(' ; '))}.</p>`:'<p class="sub" style="margin:6px 0 0;color:#2e7d32">Mentions obligatoires présentes.</p>'};
+  const head=pageHead('Annonces','Rédigez le texte de vos annonces pour les sites de diffusion, avec les mentions obligatoires, et un texte à part pour Le Bon Coin.');
+  const pick=`<div class="card"><div class="form"><label class="w">Bien<select id="anBien"><option value="">— Choisir un bien —</option>${biens.map(x=>`<option value="${esc(x.id)}" ${x.id===AN.bienId?'selected':''}>${esc(lbl('biens',x.id))}</option>`).join('')}</select></label></div>
+   ${b?`<div class="form" style="margin-top:8px"><label>Nombre de lots (copropriété)<input data-an="lots" type="number" value="${esc(AN.lots)}"></label><label>Dépenses d'énergie min (€/an)<input data-an="eMin" type="number" value="${esc(AN.eMin)}"></label><label>Dépenses d'énergie max (€/an)<input data-an="eMax" type="number" value="${esc(AN.eMax)}"></label><label>Année de référence des prix<input data-an="eAnnee" type="number" value="${esc(AN.eAnnee)}" placeholder="2025"></label><label class="ck w"><input type="checkbox" data-an="proc" ${AN.proc?'checked':''}> Procédure en cours contre le syndicat des copropriétaires</label></div>
+   <p class="sub">Ces informations viennent du DPE et du dossier de copropriété ; elles se mettent à jour dans les deux textes. Le reste (prix, honoraires, DPE, surface, description…) vient de la fiche du bien.</p>
+   <div class="acts"><button class="ghost" data-anregen="1">Régénérer les textes depuis la fiche</button>${canWrite?'<button class="pri" data-ansave="1">Enregistrer les textes sur la fiche</button>':''}<span class="sub" id="anMsg">${AN.dirty?'Modifications non enregistrées':''}</span></div>`:''}</div>`;
+  if(!b)return head+pick;
+  const portails=`<div class="card"><h3>Sites de diffusion</h3><p class="sub">Un même texte pour tous les portails (SeLoger, Logic-Immo, Bien'ici, Figaro Immobilier, Ouest-France Immo, ParuVendu, Superimmo, Green-Acres, À vendre à louer et votre site). Copiez-le dans votre interface 3G ou dans l'espace pro de chaque site.</p>
+   <div class="form"><label class="w">Titre ${cnt('anTitreN',AN.titre)}<input data-an="titre" value="${esc(AN.titre)}"></label><label class="w">Texte de l'annonce ${cnt('anTexteN',AN.texte)}<textarea data-an="texte" style="min-height:420px;line-height:1.5">${esc(AN.texte)}</textarea></label></div>
+   <div id="anWarnP">${warn(AN.texte,false)}</div>
+   <div class="acts" style="margin-top:10px"><button class="ghost" data-ancopy="titre">Copier le titre</button><button class="pri" data-ancopy="texte">Copier le texte</button></div></div>`;
+  const lbc=`<div class="card" style="border-top:4px solid #EC5A13"><h3>Le Bon Coin</h3><p class="sub">Texte à part, plus direct, avec des puces. Leboncoin refuse les numéros de téléphone, les adresses e-mail et les liens vers d'autres sites dans le titre et la description. Le prix, la surface, les pièces et le DPE se saisissent aussi dans les critères du formulaire.</p>
+   <div class="form"><label class="w">Titre ${cnt('anLbcTitreN',AN.lbcTitre)}<input data-an="lbcTitre" value="${esc(AN.lbcTitre)}"></label><label class="w">Description ${cnt('anLbcTexteN',AN.lbcTexte)}<textarea data-an="lbcTexte" style="min-height:420px;line-height:1.5">${esc(AN.lbcTexte)}</textarea></label></div>
+   <div id="anWarnL">${warn(AN.lbcTexte,true)}</div>
+   <div class="acts" style="margin-top:10px"><button class="ghost" data-ancopy="lbcTitre">Copier le titre</button><button class="pri" data-ancopy="lbcTexte">Copier la description</button></div>
+   <h4 style="margin:16px 0 6px">Critères du formulaire leboncoin</h4><div class="list">${[['Type de bien',b.type],['Surface habitable',b.surface?b.surface+' m²':''],['Surface du terrain',b.terrain?b.terrain+' m²':''],['Nombre de pièces',b.pieces],['Prix (honoraires inclus)',n(b.prix)?anEur(b.prix):''],['Classe énergie',b.dpe],['GES',b.ges],['Ville / code postal',[b.ville,b.cp].filter(Boolean).join(' ')]].map(([k,v])=>`<div class="row" style="display:flex;justify-content:space-between;gap:10px;padding:6px 0;border-bottom:1px solid var(--line)"><span>${esc(k)}</span><b>${v?esc(String(v)):'<span class="late">à compléter sur la fiche</span>'}</b></div>`).join('')}</div></div>`;
+  const suivi=`<div class="card"><h3>Où l'annonce est publiée</h3><p class="sub">Cochez les sites au fur et à mesure : la date est enregistrée sur la fiche du bien.</p><div class="form">${AN_SITES.map(([k,l])=>`<label class="ck w" style="padding:6px 0;border-bottom:1px solid var(--line)"><input type="checkbox" style="width:20px;min-height:20px;flex:none" data-ansite="${k}" ${sites[k]?'checked':''} ${canWrite?'':'disabled'}><span style="flex:1">${esc(l)}</span><span class="sub">${sites[k]?'depuis le '+dfr(sites[k]):''}</span></label>`).join('')}</div></div>`;
+  return head+pick+`<div class="grid g2">${portails}${lbc}</div>`+suivi}
+document.addEventListener('input',e=>{const t=e.target;if(!t.dataset||!t.dataset.an)return;const k=t.dataset.an;AN[k]=t.type==='checkbox'?t.checked:t.value;AN.dirty=true;
+  const m=$('#anMsg');if(m)m.textContent='Modifications non enregistrées';
+  if(['lots','eMin','eMax','eAnnee','proc'].includes(k))anRelegal();
+  const ids={titre:'anTitreN',texte:'anTexteN',lbcTitre:'anLbcTitreN',lbcTexte:'anLbcTexteN'};if(ids[k]){const c=$('#'+ids[k]);if(c)c.textContent=String(t.value).length+' caractères'}
+  if(k==='texte'||k==='lbcTexte'){const box=$(k==='texte'?'#anWarnP':'#anWarnL');if(box){const W=anCheck(t.value,k==='lbcTexte');box.innerHTML=W.length?`<p class="late" style="margin:6px 0 0">À vérifier : ${esc(W.join(' ; '))}.</p>`:'<p class="sub" style="margin:6px 0 0;color:#2e7d32">Mentions obligatoires présentes.</p>'}}});
+document.addEventListener('change',e=>{const t=e.target;
+  if(t.id==='anBien'){const v=t.value;if(AN.dirty){t.value=AN.bienId;ask('<h2>Changer de bien ?</h2><p>Les textes modifiés de ce bien ne sont pas enregistrés et seront perdus.</p>','Changer quand même',true,'Rester').then(ok=>{if(ok){anLoad(v);render()}});return}anLoad(v);render();return}
+  if(t.dataset&&t.dataset.an==='proc'){AN.proc=t.checked;AN.dirty=true;anRelegal()}
+  if(t.dataset&&t.dataset.ansite){const b=byId('biens',AN.bienId);if(!b)return;const a=Object.assign({},b.annonce||{});a.sites=Object.assign({},a.sites||{});if(t.checked)a.sites[t.dataset.ansite]=today();else delete a.sites[t.dataset.ansite];put('biens',b.id,{annonce:a},{log:false}).then(()=>toast(t.checked?'Publication notée':'Publication retirée')).catch(()=>{})}});
+async function anAction(ds){
+  if(ds.ancopy){const v=AN[ds.ancopy]||'';try{await navigator.clipboard.writeText(v);toast('Copié')}catch(_){toast('Copie refusée : sélectionnez le texte et copiez-le')}return true}
+  if(ds.anregen){const b=byId('biens',AN.bienId);if(!b)return true;if(AN.dirty||(b.annonce&&b.annonce.texte)){if(!await ask('<h2>Régénérer les textes ?</h2><p>Les textes actuels (portails et Le Bon Coin) seront remplacés par une nouvelle version construite depuis la fiche du bien.</p>','Régénérer',false,'Annuler'))return true}
+    AN.titre=anTitre(b);AN.texte=anTexte(b);AN.lbcTitre=anLbcTitre(b);AN.lbcTexte=anLbcTexte(b);AN.dirty=true;render();return true}
+  if(ds.ansave){const b=byId('biens',AN.bienId);if(!b)return true;const a=Object.assign({},b.annonce||{},{titre:AN.titre,texte:AN.texte,lbcTitre:AN.lbcTitre,lbcTexte:AN.lbcTexte,lots:AN.lots,eMin:AN.eMin,eMax:AN.eMax,eAnnee:AN.eAnnee,proc:AN.proc,maj:today()});
+    try{await put('biens',b.id,{annonce:a});AN.dirty=false;toast('Textes enregistrés sur la fiche du bien')}catch(_){}return true}
+  return false}
+
 /* ---------- statistiques ---------- */
 function period(){const p=ui.stat.p,t=today();if(p==='mois')return[t.slice(0,8)+'01',t];if(p==='trim')return[addDays(-90),t];if(p==='annee')return[t.slice(0,4)+'-01-01',t];if(p==='12m')return[addDays(-365),t];return['0000','9999']}
 function vStatistiques(){
@@ -829,7 +910,7 @@ function render(){
    acquereurs:()=>vList('recherches','Prospects acquéreurs','Recherches en cours et rapprochement automatique avec les biens.'),
    estimations:()=>vList('estimations','Estimations','De la demande à l\'avis de valeur et au mandat.'),mandats:vMandats,
    visites:()=>vList('visites','Visites','Comptes rendus et relances après visite.'),ventes:vVentes,agenda:vAgenda,taches:vTaches,documents:vDocuments,prospection:vProspectionReg,partenaires:vPartenaires,argumentaires:vArgumentaires,
-   statistiques:vStatistiques,finances:vFinances,parametres:vParametres,reseaux:vReseaux}[p]();
+   statistiques:vStatistiques,finances:vFinances,parametres:vParametres,reseaux:vReseaux,annonces:vAnnonces}[p]();
   v.innerHTML=warn+html;
   if(qa){const e=v.querySelector(`[data-q="${qa}"]`);if(e){e.focus();try{e.setSelectionRange(pos,pos)}catch(_){}}}
   if(p==='reseaux')drawRS();
@@ -2197,6 +2278,7 @@ document.addEventListener('click',async e=>{
   if(ds.xls){exportXLS(ds.xls);return}if(ds.pdf){exportPDF(ds.pdf);return}if(ds.xlsall){exportAll();return}
   if(ds.backup){const o={};COLS.forEach(c=>o[c]=S[c]);o.config=CFG;saveFile(`la-cabane-sauvegarde-${today()}.json`,JSON.stringify(o,null,1));return}
   if(ds.gimp){importGoogle();return}
+  if((ds.ancopy||ds.anregen||ds.ansave)&&await anAction(ds))return;
   if(ds.gcal){setGcal(ds.gcal,el.getAttribute('aria-pressed')!=='true');render();return}
   if(ds.imp){const f=await pickFiles(ds.imp==='contacts'?'.xlsx,.xls,.csv,.vcf,text/vcard,text/x-vcard':'.xlsx,.xls,.csv',false);if(f[0]){if(/\.vcf$/i.test(f[0].name)||/vcard/i.test(f[0].type))importVcf(f[0]);else importFile(ds.imp,f[0])}return}
   if(ds.fiche){if(ds.fiche==='new'){openFiche(null,{});return}if(D&&D.c==='mandats'){const id=D.id;closeRec();openFiche(id);return}if(D&&D.c==='biens'){const id=D.id,m=S.mandats.find(x=>x.bienId===id);closeRec();openFiche(m?m.id:null,{bienId:id});return}return}
