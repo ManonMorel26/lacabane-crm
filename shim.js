@@ -4,7 +4,7 @@
    et par les API Google (Gmail, Agenda) avec la connexion Google de l'utilisateur.
    ========================================================= */
 (function(){
-const CF=window.CRM_CONFIG;window.__WEB=true;
+const CF=window.CRM_CONFIG;window.__WEB=true;const NEWPW=/type=(recovery|invite|signup|magiclink)/.test(location.hash);
 const sb=window.supabase.createClient(CF.supabaseUrl,CF.supabaseKey,{auth:{persistSession:true,autoRefreshToken:true}});window.__sb=sb;
 let ME=null;
 /* ---------- base de données (sous-ensemble de l'API utilisée par le CRM) ---------- */
@@ -74,11 +74,13 @@ function startApp(){window.claude={use:async n=>{if(caps[n])return caps[n];throw
 const box=document.getElementById('login');
 function showLogin(msg,mode){box.hidden=false;box.innerHTML=`<form class="lg" autocomplete="on"><img src="logo.png" alt="La Cabane Immobilière"><h1>CRM</h1>
   ${mode==='new'?`<p>Choisissez votre nouveau mot de passe.</p><input type="password" name="p" placeholder="Nouveau mot de passe" minlength="8" required autocomplete="new-password"><button>Enregistrer</button>`:
-  `<input type="email" name="e" placeholder="E-mail" required autocomplete="username"><input type="password" name="p" placeholder="Mot de passe" required autocomplete="current-password"><button>Se connecter</button><a href="#" data-forgot>Mot de passe oublié ?</a>`}
+  `<input type="email" name="e" placeholder="E-mail" required autocomplete="username"><input type="password" name="p" placeholder="Mot de passe" required autocomplete="current-password"><button>Se connecter</button><a href="#" data-forgot>Mot de passe oublié ?</a><a href="#" data-first>Première connexion : recevoir mon lien</a>`}
   <p class="msg">${msg||''}</p></form>`;
   const f=box.querySelector('form');f.onsubmit=async ev=>{ev.preventDefault();const m=f.querySelector('.msg');m.textContent='…';
     if(mode==='new'){const{error}=await sb.auth.updateUser({password:f.p.value});if(error){m.textContent=error.message;return}location.hash='';return check()}
     const{error}=await sb.auth.signInWithPassword({email:f.e.value.trim(),password:f.p.value});if(error){m.textContent='E-mail ou mot de passe incorrect.';return}check()};
+  const fs=box.querySelector('[data-first]');if(fs)fs.onclick=async ev=>{ev.preventDefault();const e=f.e.value.trim().toLowerCase();const m=f.querySelector('.msg');if(!e){m.textContent='Saisissez d\'abord votre e-mail.';return}
+    const{error}=await sb.auth.signInWithOtp({email:e,options:{emailRedirectTo:location.origin+location.pathname,shouldCreateUser:true}});m.textContent=error?error.message:'Un lien de connexion vient d\'être envoyé à '+e+'. Ouvrez-le, puis choisissez votre mot de passe.'};
   const fg=box.querySelector('[data-forgot]');if(fg)fg.onclick=async ev=>{ev.preventDefault();const e=f.e.value.trim();if(!e){f.querySelector('.msg').textContent='Saisissez d\'abord votre e-mail.';return}
     await sb.auth.resetPasswordForEmail(e,{redirectTo:location.origin+location.pathname});f.querySelector('.msg').textContent='Si ce compte existe, un lien vient d\'être envoyé par e-mail.'}}
 let started=false;
@@ -87,5 +89,5 @@ async function check(){const{data:{session}}=await sb.auth.getSession();if(!sess
   if(error||!data){await sb.auth.signOut();return showLogin('Ce compte n\'a pas accès au CRM.')}ME.agent=data.agent;box.hidden=true;if(!started){started=true;startApp()}}
 window.__logout=async()=>{await sb.auth.signOut();sessionStorage.clear();location.reload()};window.__me=()=>ME;
 sb.auth.onAuthStateChange((ev)=>{if(ev==='PASSWORD_RECOVERY')showLogin('','new')});
-if(/type=recovery/.test(location.hash))showLogin('','new');else check();
+if(NEWPW)showLogin('Bienvenue ! ','new');else check();
 })();
