@@ -1,0 +1,2261 @@
+'use strict';
+/* =========================================================
+   La Cabane Immobilière – CRM
+   1. Constantes, outils, schémas des rubriques
+   ========================================================= */
+const AG=['Manon','Nathalie'];
+const CAT_CONTACT=['Vendeur','Acquéreur','Vendeur et acquéreur','Prospect vendeur','Prospect acquéreur','Estimation','Ancien client','3G IMMO','Notaires','Courtiers','Diagnostiqueurs','Syndics','Artisans','Confrères','Archivé'];
+const ORIGINES=['Site web','Recommandation','Pige DPE','Apport (réseau perso)','Panneau','Portail immobilier','Appel entrant','Prospection téléphonique','Boîtage','Réseau / Dynabuy','Notaire','Réseaux sociaux','Autre'];
+const TYPES_BIEN=['Maison','Appartement','Villa','Longère','Terrain','Immeuble','Local commercial','Autre'];
+const STATUTS_BIEN=['À estimer','Estimé','Mandat à signer','En commercialisation','Sous offre','Compromis signé','Acte authentique prévu','Vendu','Retiré de la vente','Mandat expiré'];
+const HORS_PORTEFEUILLE=['Vendu','Retiré de la vente','Mandat expiré'];
+const A_VENDRE=['En commercialisation','Mandat à signer'];
+const SUIVI_VENDEUR=['En commercialisation','Sous offre','Compromis signé','Acte authentique prévu'];
+const LETTRES=['','A','B','C','D','E','F','G'];
+const EQUIP=['Jardin','Terrasse','Balcon','Piscine','Garage','Parking','Cave','Ascenseur','Vue mer','Proche plage','Plain-pied','Cheminée','Climatisation','Dépendance'];
+const ETAPES=['Bien en commercialisation','Offre reçue','Offre en négociation','Offre acceptée','Compromis en préparation','Compromis signé','Conditions suspensives en cours','Acte authentique programmé','Vente réalisée'];
+const ETAPES_ALL=[...ETAPES,'Annulée'];
+const OFFRES_EN_COURS=['Offre reçue','Offre en négociation','Offre acceptée'];
+const EST_STATUTS=['Demande reçue','Rendez-vous programmé','Estimation réalisée','Avis de valeur à transmettre','Avis de valeur transmis','En attente de décision','Mandat obtenu','Sans suite'];
+const INTERETS=['','Très intéressé','Intéressé','À revoir','Pas intéressé'];
+const RDV_TYPES=['Estimation','Rendez-vous vendeur','Signature de mandat','Visite','Contre-visite','Rendez-vous notaire','Signature compromis','Signature acte authentique','Prospection','Autre'];
+const T_STATUTS=['À faire','En cours','Terminé'];
+const PRIOS=['Haute','Normale','Basse'];
+const DOC_CATS=['Mandats','Diagnostics','Copropriété','Plans','Fiches générées','Titres de propriété','Avis de valeur','Comptes rendus de visite','Offres d\'achat','Compromis','Documents notariés','Documents acquéreurs','Documents vendeurs','Autre'];
+const ACT_TYPES=['Appel entrant','Prospection téléphonique','Demande d\'estimation','Recommandation','Panneau','Portail immobilier','Site web','Pige DPE','Boîtage','Réseau / Dynabuy','Porte-à-porte','Autre'];
+const ACT_RES=['À relancer','Rendez-vous obtenu','Estimation obtenue','Mandat obtenu','Pas intéressé','Sans réponse'];
+const CIVILITES=['','Monsieur','Madame','Monsieur et Madame','Madame et Monsieur','Mesdames','Messieurs'];
+const ECHANGES=['Appel','E-mail','SMS','Rendez-vous','Visite','Courrier','Note'];
+const DEF_REG={sigNom:'',sigTel:'',sigEmail:'contact@lacabane-immo.com',lienGoogle:'',lienImmodvisor:'',depart:'',objMandats:0,objVentes:0,objEstimations:0,regime:'micro',part3g:0,tauxTva:20,cv:5,taux:25.6,seuil:83600,tva:37500,objectif:0,mention:''};
+const DEF_AG={Manon:{regime:'micro',part3g:20,sigNom:'Manon Morel',sigTel:'06 44 16 80 54',cv:5},Nathalie:{regime:'reel',part3g:8,sigNom:'Nathalie Chaudet-Morel',sigTel:'06 48 38 43 75',cv:8}};
+const STR_REG=new Set(['mention','regime','sigNom','sigTel','sigEmail','lienGoogle','lienImmodvisor','depart']);
+const DEF_MENTION={Manon:"Manon MOREL – Agent commercial - EI, du réseau 3G IMMO, immatriculé sous le n°131 051 831 au RSAC de Saint-Nazaire, agissant pour le compte de la SAS 3G IMMO-CONSULTANT – 4 bis avenue d’Aléry – 74000 ANNECY – au capital de 10 000 € – RCS ANNECY 491 726 915 – Carte professionnelle CPI 7401 2016 000 012 709 délivrée par la CCI de Haute-Savoie",Nathalie:"Nathalie CHAUDET MOREL – Agent commercial - EI, du réseau 3G IMMO, agissant pour le compte de la SAS 3G IMMO-CONSULTANT – 4 bis avenue d’Aléry – 74000 ANNECY – RCS ANNECY 491 726 915 – Carte professionnelle CPI 7401 2016 000 012 709 délivrée par la CCI de Haute-Savoie"};
+const BAREME={3:[[.529,0],[.316,1065],[.37,0]],4:[[.606,0],[.34,1330],[.407,0]],5:[[.636,0],[.357,1395],[.427,0]],6:[[.665,0],[.374,1457],[.447,0]],7:[[.697,0],[.394,1515],[.47,0]]};
+
+/* ---------- outils ---------- */
+const $=s=>document.querySelector(s);
+const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const nf=new Intl.NumberFormat('fr-FR',{maximumFractionDigits:0});
+const eur=v=>(v===''||v==null)?'':nf.format(+v||0)+' €';
+const n=v=>+v||0;
+const pad=x=>String(x).padStart(2,'0');
+const ymd=d=>d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate());
+const today=()=>ymd(new Date());
+const addTo=(d,k)=>{const x=new Date(d+'T12:00:00');x.setDate(x.getDate()+k);return ymd(x)};
+const addDays=k=>addTo(today(),k);
+const ecart=(a,b)=>Math.round((Date.parse(b+'T12:00:00')-Date.parse(a+'T12:00:00'))/864e5);
+const dfr=d=>d?String(d).slice(8,10)+'/'+String(d).slice(5,7)+'/'+String(d).slice(0,4):'';
+const dcourt=d=>d?String(d).slice(8,10)+'/'+String(d).slice(5,7):'';
+const enJ=d=>{if(!d)return'';const k=ecart(today(),d);return k===0?'aujourd\'hui':k===1?'demain':k===-1?'hier':k>0?'dans '+k+' j':'il y a '+(-k)+' j'};
+const norm=s=>String(s??'').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,'').replace(/\s+/g,' ').trim();
+const telN=s=>String(s||'').replace(/\D/g,'').replace(/^33/,'0');
+const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,8);
+const jourLong=d=>new Date(d+'T12:00:00').toLocaleDateString('fr-FR',{weekday:'long',day:'numeric',month:'long'});
+const MOIS=['janv.','févr.','mars','avr.','mai','juin','juil.','août','sept.','oct.','nov.','déc.'];
+function toast(t,ms=2600){const e=$('#toast');e.textContent=t;e.classList.add('on');clearTimeout(toast.t);toast.t=setTimeout(()=>e.classList.remove('on'),ms)}
+const ICON={
+ tableau:'<path d="M4 13h6V4H4zM14 20h6v-9h-6zM4 20h6v-4H4zM14 4v4h6V4z"/>',
+ argumentaires:'<path d="M4 5h16v10H9l-5 4z"/><path d="M8 9h8M8 12h5"/>',
+ partenaires:'<path d="M3 12.5 7.5 8l3 2.5L14 7l7 5.5"/><path d="M7.5 13.5 10 16l2-1.5 2.5 2 2.5-2"/><path d="M3 12.5V18M21 12.5V18"/>',
+ contacts:'<circle cx="9" cy="8" r="3.2"/><path d="M3.5 19c.6-3.2 2.8-5 5.5-5s4.9 1.8 5.5 5"/><path d="M16 5.2a3 3 0 0 1 0 5.6M18 14.4c1.4.8 2.2 2.4 2.5 4.6"/>',
+ biens:'<path d="M3.5 11 12 4l8.5 7"/><path d="M5.5 9.5V20h13V9.5"/><path d="M10 20v-5h4v5"/>',
+ acquereurs:'<circle cx="10.5" cy="10.5" r="5.5"/><path d="m15 15 5 5"/><path d="M8 10.5h5M10.5 8v5"/>',
+ estimations:'<path d="M5 20h14M7 16l3-4 3 2 4-6"/><circle cx="17" cy="8" r="1.4"/>',
+ mandats:'<path d="M7 3.5h7l4 4V20H7z"/><path d="M14 3.5V8h4M9.5 12h6M9.5 15.5h6"/>',
+ visites:'<path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z"/><circle cx="12" cy="12" r="2.8"/>',
+ ventes:'<path d="M4 6h4v12H4zM10 10h4v8h-4zM16 4h4v14h-4z"/>',
+ agenda:'<rect x="3.5" y="5" width="17" height="15" rx="2"/><path d="M3.5 10h17M8 3v4M16 3v4"/>',
+ taches:'<path d="m4.5 7 2 2 3.5-4M4.5 15l2 2 3.5-4M13 8h7M13 16h7"/>',
+ documents:'<path d="M4 6.5h6l2 2h8V19H4z"/>',
+reseaux:'<rect x="3.5" y="3.5" width="17" height="17" rx="5"/><circle cx="12" cy="12" r="4"/><circle cx="17" cy="7" r="0.8"/>',
+ prospection:'<path d="M4 15V9l12-5v16L4 15z"/><path d="M7 15.5 8.5 20"/><path d="M19 9.5a3 3 0 0 1 0 5"/>',
+ statistiques:'<path d="M4 20V4M4 20h16"/><path d="m7 15 4-4 3 3 5-6"/>',
+ finances:'<circle cx="12" cy="12" r="8.5"/><path d="M15 8.8c-.7-.8-1.7-1.3-3-1.3-2 0-3.3 1-3.3 2.3 0 3.2 6.6 1.6 6.6 4.6 0 1.3-1.4 2.3-3.3 2.3-1.4 0-2.6-.5-3.3-1.4M12 5.5v13"/>',
+ parametres:'<circle cx="12" cy="12" r="3"/><path d="M12 2.8v2.4M12 18.8v2.4M2.8 12h2.4M18.8 12h2.4M5.5 5.5l1.7 1.7M16.8 16.8l1.7 1.7M5.5 18.5l1.7-1.7M16.8 7.2l1.7-1.7"/>',
+ plus:'<path d="M12 5v14M5 12h14"/>',x:'<path d="M6 6l12 12M18 6 6 18"/>',xls:'<path d="M6 3.5h8l4 4V20.5H6z"/><path d="m9 11 5 6M14 11l-5 6"/>',pdf:'<path d="M6 3.5h8l4 4V20.5H6z"/><path d="M9 14h6M9 17h4"/>',up:'<path d="M12 16V4M7 9l5-5 5 5M5 20h14"/>',mail:'<rect x="3.5" y="5.5" width="17" height="13" rx="2"/><path d="m4 7 8 6 8-6"/>',phone:'<path d="M6.5 3.5h3l1.5 4-2 1.3a10 10 0 0 0 6.2 6.2l1.3-2 4 1.5v3a2 2 0 0 1-2.2 2A16.5 16.5 0 0 1 4.5 5.7a2 2 0 0 1 2-2.2z"/>'
+};
+const AV={Manon:'manon.jpg',Nathalie:'nathalie.jpg'};
+const av=(g,c='')=>AV[g]?`<img class="av ${c}" src="${AV[g]}" alt="${esc(g)}">`:'';
+const ico=k=>`<svg viewBox="0 0 24 24" aria-hidden="true">${ICON[k]||''}</svg>`;
+
+/* ---------- schémas ---------- */
+const F=(k,l,t='text',o,x={})=>Object.assign({k,l,t,o},x);
+const SEP=l=>({t:'sep',l});
+const ETATS_BIEN_=['','Neuf','Très bon état','Bon état','À rafraîchir','À rénover'];
+const E={
+ contacts:{one:'contact',un:'un contact',title:'Contacts',icon:'contacts',
+  fields:[SEP('Identité'),F('civilite','Civilité','select',CIVILITES),F('nom','Nom','text',null,{req:1}),F('prenom','Prénom'),F('suffixe','Suffixe'),F('categorie','Catégorie','select',CAT_CONTACT),F('agent','Agent responsable','select',AG),F('specialite','Spécialité (partenaires)'),F('secteur','Secteur (partenaires)'),
+   F('tel','Téléphone','tel'),F('email','E-mail','email'),F('adresse','Adresse postale','text',null,{w:1}),F('cp','Code postal'),F('ville','Ville'),
+   SEP('Suivi'),F('origine','Origine du contact','select',['',...ORIGINES]),F('recommandePar','Recommandé par (apporteur ou partenaire)','ref','contacts'),F('partenaires','Partenaires du dossier (notaire, courtier…)','refs','contacts',{w:1}),F('relance','Prochaine relance','date'),F('dernierContact','Dernier contact','date'),F('creeLe','Date de création','date',null,{ro:1}),
+   SEP('Avis clients'),F('avisDemande','Demande d\'avis envoyée le','date'),F('avisLaisse','Avis laissé','bool'),F('rgpd','A accepté d\'être recontacté (RGPD)','bool',null,{w:1}),F('notes','Notes et commentaires','textarea')]},
+ biens:{one:'bien',un:'un bien',title:'Biens immobiliers',icon:'biens',
+  fields:[SEP('Le bien'),F('ref','Référence','text',null,{ro:1}),F('statut','Statut','select',STATUTS_BIEN),F('type','Type de bien','select',TYPES_BIEN),F('agent','Agent responsable','select',AG),
+   F('adresse','Adresse complète','text',null,{w:1,req:1}),F('cp','Code postal'),F('ville','Ville'),F('prix','Prix de vente honoraires inclus (€)','number'),F('honoPct','Honoraires (% du site 3G, 4 par défaut)','number'),F('honoraires','Honoraires TTC (€, calculés si vide)','number'),
+   F('vendeurs','Vendeur(s)','refs','contacts',{w:1}),F('partenaires','Partenaires du dossier (notaire, diagnostiqueur, artisan…)','refs','contacts',{w:1}),
+   SEP('Vente et partage des honoraires'),F('dateVente','Date de vente (acte signé)','date'),F('partage','Honoraires partagés entre Manon et Nathalie','bool',null,{w:1}),F('partPct','Part de l\'agent responsable (%)','number'),
+   SEP('Caractéristiques'),F('surface','Surface habitable (m²)','number'),F('terrain','Surface du terrain (m²)','number'),F('pieces','Pièces','number'),F('chambres','Chambres','number'),F('sdb','Salles de bains','number'),F('annee','Année de construction','number'),
+   F('etatBien','État du bien','select',ETATS_BIEN_),F('renoCoef','Rénovation : part à refaire (%)','number'),F('dpe','DPE','select',LETTRES),F('ges','GES','select',LETTRES),F('taxeFonciere','Taxe foncière (€/an)','number'),F('charges','Charges de copropriété (€/an)','number'),
+   F('equipements','Équipements et prestations','tags',EQUIP,{w:1}),F('description','Description commerciale','textarea'),
+   SEP('Commercialisation et suivi vendeur'),F('dateEnLigne','Annonce en ligne depuis le','date'),F('freqPoint','Point vendeur tous les','select',['15 jours','7 jours','21 jours','30 jours']),F('dernierPoint','Dernier point vendeur','date'),F('journal','Journal des échanges avec le vendeur','textarea')]},
+ recherches:{one:'prospect acquéreur',un:'un prospect acquéreur',title:'Prospects acquéreurs',icon:'acquereurs',
+  fields:[SEP('Acquéreur'),F('contactId','Contact acquéreur','ref','contacts',{req:1}),F('statut','Statut','select',['Actif','En pause','A acheté','Abandonné']),F('agent','Agent responsable','select',AG),
+   SEP('Budget et secteur'),F('budgetMin','Budget minimum (€)','number'),F('budgetMax','Budget maximum (€)','number'),F('villes','Villes souhaitées (séparées par des virgules)','text',null,{w:1}),F('secteurs','Secteurs géographiques','text',null,{w:1}),
+   SEP('Le bien recherché'),F('types','Type(s) de bien','tags',TYPES_BIEN,{w:1}),F('surfaceMin','Surface minimale (m²)','number'),F('piecesMin','Pièces minimum','number'),F('chambresMin','Chambres minimum','number'),
+   F('terrain','Terrain souhaité','select',['Indifférent','Oui']),F('terrainMin','Terrain minimum (m²)','number'),F('exterieur','Extérieur souhaité','select',['Indifférent','Jardin','Terrasse ou balcon','Jardin ou terrasse']),
+   F('garage','Garage','select',['Indifférent','Oui']),F('stationnement','Stationnement','select',['Indifférent','Oui']),
+   F('indispensables','Critères indispensables','textarea'),F('secondaires','Critères secondaires','textarea'),
+   SEP('Projet'),F('delai','Délai d\'acquisition','select',['','Immédiat','Moins de 3 mois','3 à 6 mois','6 à 12 mois','Plus d\'un an']),
+   F('financement','Type(s) de financement','tags',['Comptant','Apport personnel','Prêt immobilier','Prêt – accord de principe','Prêt en cours','Prêt relais','PTZ','Vente à réaliser avant','À vérifier'],{w:1}),
+   F('avancement','État d\'avancement','select',['Découverte','Recherche active','Visites en cours','Offre faite','Financement validé']),F('notes','Notes','textarea')]},
+ estimations:{one:'estimation',un:'une estimation',title:'Estimations',icon:'estimations',
+  fields:[SEP('Rendez-vous'),F('contactId','Contact vendeur','ref','contacts',{req:1}),F('bienId','Bien concerné','ref','biens'),F('adresse','Adresse','text',null,{w:1}),F('ville','Ville'),F('type','Type de bien (si pas de fiche bien)','select',['',...TYPES_BIEN]),F('surface','Surface (m², si pas de fiche bien)','number'),F('statut','Statut','select',EST_STATUTS),
+   F('dateRdv','Date du rendez-vous','date'),F('heureRdv','Heure','time'),F('agent','Agent responsable','select',AG),F('gcal','Ajouter à mon Google Agenda','bool'),
+   SEP('Résultat'),F('prixMin','Prix estimé minimum (€)','number'),F('prixMax','Prix estimé maximum (€)','number'),F('prixConseille','Prix de commercialisation conseillé (€)','number'),F('dateAvis','Avis de valeur envoyé le','date'),
+   F('commentaires','Commentaires','textarea'),F('suite','Suite donnée','textarea')]},
+ mandats:{one:'mandat',un:'un mandat',title:'Mandats',icon:'mandats',
+  fields:[SEP('Mandat'),F('numero','Numéro de mandat'),F('type','Type de mandat','select',['Exclusif','Semi-exclusif','Simple']),F('etat','État','select',['À signer','Signé','Terminé','Résilié']),F('agent','Agent responsable','select',AG),
+   F('bienId','Bien associé','ref','biens',{req:1}),F('vendeurId','Vendeur associé','ref','contacts'),F('mandants','Mandant(s)','refs','contacts',{w:1}),F('recommandePar','Recommandé par (apporteur d\'affaires)','ref','contacts'),
+   SEP('Dates et conditions'),F('dateSignature','Date de signature','date'),F('dateDebut','Date de début','date'),F('dateFin','Date de fin','date'),F('prix','Prix de vente (€)','number'),F('honoraires','Honoraires (€)','number'),F('notes','Notes','textarea')]},
+ visites:{one:'visite',un:'une visite',title:'Visites',icon:'visites',
+  fields:[SEP('Visite'),F('bienId','Bien visité','ref','biens',{req:1}),F('acquereurId','Acquéreur','ref','contacts'),F('adresseBien','Adresse du bien (lieu de la visite)','text',null,{w:1}),F('date','Date','date',null,{req:1}),F('heure','Heure','time'),F('agent','Agent responsable','select',AG),F('type','Type','select',['Visite','Contre-visite']),
+   F('gcal','Ajouter à mon Google Agenda','bool'),
+   SEP('Visiteur et pièce d\'identité'),F('email','E-mail du visiteur','email'),F('tel','Téléphone du visiteur','tel'),F('adresseVisiteur','Adresse du visiteur','text',null,{w:1}),
+   F('pieceRecue','Pièce d\'identité reçue','bool'),F('pieceType','Pièce d\'identité','select',['','Carte nationale d\'identité','Passeport','Permis de conduire','Titre de séjour']),F('pieceNumero','N° de la pièce'),F('pieceDate','Délivrée le','date'),F('coVisiteurs','Autre(s) visiteur(s)','text'),
+   SEP('Compte rendu'),F('interet','Intérêt de l\'acquéreur (chaud = très intéressé, tiède = intéressé, froid = pas intéressé)','select',INTERETS),F('prixEvoque','Prix évoqué (€)','number'),F('relance','Relance prévue le','date'),F('positifs','Points positifs','textarea'),F('negatifs','Points négatifs','textarea'),F('commentaires','Commentaires','textarea'),F('suite','Suite à donner','text',null,{w:1}),F('dictee','Compte rendu dicté (texte brut)','textarea')]},
+ transactions:{one:'transaction',un:'une offre / vente',title:'Offres et ventes',icon:'ventes',
+  fields:[SEP('Transaction'),F('bienId','Bien concerné','ref','biens',{req:1}),F('etape','Étape','select',ETAPES_ALL),F('vendeurId','Vendeur','ref','contacts'),F('acquereurId','Acquéreur','ref','contacts'),F('agent','Agent responsable','select',AG),
+   SEP('Prix et honoraires'),F('prixAffiche','Prix affiché (€)','number'),F('prixOffre','Prix de l\'offre (€)','number'),F('prixAccepte','Prix de vente accepté (€)','number'),F('honoraires','Honoraires de la vente (€)','number'),F('part3gPct','Part 3G Immo (%)','number',null,{ro:1}),F('part3g','Part reversée au réseau 3G Immo (€)','number',null,{ro:1}),F('commission','Commission nette de l\'agent (€)','number',null,{ro:1}),
+   SEP('Dates'),F('dateOffre','Date de l\'offre','date'),F('dateCompromis','Date du compromis','date'),F('finConditions','Fin des conditions suspensives','date'),F('dateSignature','Signature prévisionnelle de l\'acte','date'),F('dateActe','Acte signé le','date'),
+   SEP('Notaires et conditions'),F('notaireVendeur','Notaire vendeur'),F('notaireAcquereur','Notaire acquéreur'),F('conditions','Conditions suspensives','textarea'),F('commentaires','Commentaires','textarea'),F('partenaires','Partenaires du dossier (notaires, courtier…)','refs','contacts',{w:1}),
+   SEP('Commission de recommandation (apporteur)'),F('commRecoA','Apporteur','ref','contacts'),F('commRecoMontant','Montant (€)','number'),F('commRecoStatut','Statut','select',['','À verser','Versée']),F('commRecoDate','Versée le','date')]},
+ rdv:{one:'rendez-vous',un:'un rendez-vous',title:'Agenda',icon:'agenda',
+  fields:[F('titre','Titre','text',null,{w:1,req:1}),F('type','Type','select',RDV_TYPES),F('agent','Agent responsable','select',AG),F('date','Date','date',null,{req:1}),F('heure','Heure','time'),
+   F('duree','Durée','select',['1 h','30 min','1 h 30','2 h','Journée']),F('rappel','Rappel','select',['1 h avant','15 min avant','La veille','Aucun']),
+   F('contactId','Contact','ref','contacts'),F('bienId','Bien','ref','biens'),F('lieu','Lieu','text',null,{w:1}),F('gcal','Ajouter à mon Google Agenda','bool',null,{w:1}),F('notes','Notes','textarea')]},
+ taches:{one:'tâche',un:'une tâche',title:'Tâches et relances',icon:'taches',
+  fields:[F('titre','Titre','text',null,{w:1,req:1}),F('statut','Statut','select',T_STATUTS),F('priorite','Priorité','select',['Normale','Haute','Basse']),F('echeance','Échéance','date'),F('agent','Agent responsable','select',AG),
+   F('contactId','Contact associé','ref','contacts'),F('bienId','Bien associé','ref','biens'),F('description','Description','textarea')]},
+ documents:{one:'document',un:'un document',title:'Documents',icon:'documents',
+  fields:[F('nom','Nom du document','text',null,{w:1,req:1}),F('categorie','Catégorie','select',DOC_CATS),F('agent','Déposé par','select',AG),
+   F('contactId','Contact','ref','contacts'),F('bienId','Bien','ref','biens'),F('transactionId','Transaction','ref','transactions'),F('notes','Notes','textarea')]},
+ actions:{one:'action',un:'une action de prospection',title:'Prospection',icon:'prospection',
+  fields:[F('date','Date','date',null,{req:1}),F('type','Type d\'action','select',ACT_TYPES),F('contactId','Contact','ref','contacts'),F('agent','Agent','select',AG),
+   F('resultat','Résultat','select',ACT_RES),F('relance','Relance programmée','date'),F('adresse','Adresse / secteur','text',null,{w:1}),F('notes','Notes','textarea')]},
+ posts:{one:'publication',un:'une publication',title:'Publications',icon:'reseaux',
+  fields:[F('date','Date','date',null,{req:1}),F('reseau','Réseau','select',['Instagram','Facebook','TikTok','LinkedIn']),F('type','Type','select',['','Nouveau bien','Vendu','Sous compromis','Conseil','Coulisses','Témoignage','Autre']),F('bienId','Bien concerné','ref','biens'),F('agent','Agent','select',AG),F('lien','Lien de la publication','text',null,{w:1}),
+   SEP('Statistiques'),F('vues','Vues','number'),F('likes','J\'aime','number'),F('commentaires','Commentaires','number'),F('partages','Partages / envois','number'),F('notes','Notes','textarea')]},
+ adresses:{one:'adresse',un:'une adresse',title:'Registre d\'adresses',icon:'prospection',
+  fields:[SEP('Adresse'),F('adresse','Adresse','text',null,{w:1,req:1}),F('cp','Code postal'),F('ville','Ville'),F('origine','Origine','select',['Adresse donnée','Démarche (porte-à-porte, repérage)','DPE (ADEME)']),F('donneePar','Donnée par','select',['','Client','Voisin','Commerçant','Partenaire','Autre']),F('donneeParId','Qui (contact ou partenaire)','ref','contacts'),
+   F('proprietaire','Propriétaire (si connu)'),F('typeBien','Type de bien','select',['',...TYPES_BIEN]),F('dpe','Classe énergie','select',LETTRES),F('ges','Classe GES','select',LETTRES),F('dpeDate','Date du DPE','date'),F('date','Date','date'),F('agent','Agent','select',AG),
+   SEP('Suivi'),F('statut','Statut','select',['À contacter','Courrier envoyé','Relancé','Rendez-vous obtenu','Mandat obtenu','Sans suite']),F('campagne','Campagne'),F('dateEnvoi','Courrier envoyé le','date'),F('retour','Retour','select',['','Pas de réponse','Appel','E-mail','SMS','Rencontre','Courrier']),F('resultat','Résultat','select',['','Rendez-vous','Estimation','Mandat','Pas intéressé']),F('opposition','Opposition (RGPD) : ne plus contacter','bool',null,{w:1}),F('notes','Notes','textarea')]},
+ depenses:{one:'dépense',un:'une dépense',title:'Dépenses',icon:'finances',
+  fields:[F('date','Date','date',null,{req:1}),F('agent','Agent','select',AG),F('libelle','Libellé','text',null,{w:1}),F('montant','Montant (€)','number'),
+   F('categorie','Catégorie','select',['Publicité','Abonnements / logiciels','Réseau 3G','Téléphone / internet','Véhicule / carburant','Formation','Fournitures','Repas pro','Assurance','Autre']),F('notes','Notes','textarea')]},
+ trajets:{one:'trajet',un:'un trajet',title:'Kilomètres',icon:'finances',
+  fields:[F('date','Date','date',null,{req:1}),F('agent','Agent','select',AG),F('motif','Motif','text',null,{w:1}),F('km','Kilomètres','number'),F('depart','Départ'),F('arrivee','Arrivée'),F('ar','Aller-retour (compte double)','bool'),F('corrige','Corrigé à la main (ne plus recalculer depuis l\'agenda)','bool',null,{w:1})]}
+};
+const COLS=Object.keys(E).concat(['activite']);
+/* =========================================================
+   2. État, base de données, liens entre rubriques
+   ========================================================= */
+const S={};COLS.forEach(c=>S[c]=[]);
+const CFG={reglages:{},users:{},webImport:null,meta:null,sync3g:null,argumentaires:null};
+let db=null,userCap=null,mcp=null,assets=null,downloads=null,desk=null;
+let canWrite=true,loaded=false,meId=null;
+const ui={sel:{},agent:'Tout',f:{},q:{},cal:{mode:'mois',d:today()},stat:{p:'annee'},fin:{y:String(new Date().getFullYear()),tab:'depenses'},pv:{}};
+try{const a=localStorage.getItem('lc_agent');if(a)ui.agent=a}catch(e){}
+const byId=(c,id)=>id?S[c].find(r=>r.id===id):null;
+const mine=r=>ui.agent==='Tout'||!r.agent||r.agent===ui.agent;
+const meAgent=()=>CFG.users[meId]||null;
+const defAgent=()=>ui.agent!=='Tout'?ui.agent:(meAgent()||'Manon');
+const rg=a=>{const st=Object.assign({},(CFG.reglages||{})[a]||{});Object.keys(st).forEach(k=>{if(st[k]===''||st[k]==null)delete st[k]});const r=Object.assign({},DEF_REG,DEF_AG[a]||{},st);if(!r.mention)r.mention=DEF_MENTION[a]||'';return r};
+
+/* ---------- libellés ---------- */
+const adrBien=id=>{const b=byId('biens',id);if(!b)return'';const a=String(b.adresse||'');return[a,[b.cp,b.ville].filter(x=>x&&!a.includes(x)).join(' ')].filter(Boolean).join(', ')};
+const honoCalc=(prix,pct,net)=>{prix=n(prix);if(!prix)return 0;net=n(net);if(net>0&&net<prix)return Math.round(prix-net);const p=n(pct)||4;return Math.round(prix-prix/(1+p/100))};
+const honoBien=(b,prix)=>!b?0:(n(b.honoraires)&&!b.honoAuto)?n(b.honoraires):honoCalc(prix||b.prix,b.honoPct,prix&&n(prix)!==n(b.prix)?0:b.prixNet);
+const autreAg=g=>AG.find(x=>x!==g)||g;
+function sharesOf(b,ag){ag=ag||(b&&b.agent)||defAgent();if(!b||!b.partage)return[[ag,100]];const p=b.partPct===''||b.partPct==null?50:Math.min(100,Math.max(0,n(b.partPct)));return[[ag,p],[autreAg(ag),100-p]].filter(x=>x[1]>0)}
+const shareOf=(bienId,g)=>{const b=byId('biens',bienId);if(!b||!b.partage)return 100;const sh=sharesOf(b,b.agent);const f=sh.find(x=>x[0]===g);return f?f[1]:0};
+const isReel=g=>rg(g).regime==='reel';
+const pct3g=x=>x&&x.part3gPct!=null&&x.part3gPct!==''?n(x.part3gPct):n(rg(x&&x.agent||defAgent()).part3g);
+const r2=v=>Math.round(v*100)/100;
+const honAg=x=>n(x.honoraires)*(x.bienId?shareOf(x.bienId,x.agent||defAgent()):100)/100;
+const part3gOf=x=>n(x.honoraires)?r2(honAg(x)*pct3g(x)/100):0;
+const netOf=x=>n(x.honoraires)?r2(honAg(x)-part3gOf(x)):n(x.commission);
+/* affaires : biens vendus, sous compromis, sous offre (montants par agent, partage compris) */
+const ET_COMP=['Compromis signé','Conditions suspensives en cours','Acte authentique programmé'],ET_OFFRE=['Offre reçue','Offre en négociation','Offre acceptée','Compromis en préparation'];
+function affaires(){const out=[],done=new Set();
+  const trOf=id=>S.transactions.filter(t=>t.bienId===id&&t.etape!=='Annulée').sort((a,b)=>ETAPES.indexOf(b.etape)-ETAPES.indexOf(a.etape))[0];
+  const push=(b,t,etat,date)=>{const hon=n(t&&t.honoraires)||honoBien(b,n(t&&t.prixAccepte));const ag=(b&&b.agent)||(t&&t.agent)||defAgent();
+    for(const[g,p]of(b?sharesOf(b,ag):[[ag,100]])){const h=r2(hon*p/100);const pc=t&&t.agent===g&&t.part3gPct!=null&&t.part3gPct!==''?n(t.part3gPct):n(rg(g).part3g);const p3=r2(h*pc/100);
+      out.push({bienId:b?b.id:(t&&t.bienId),trId:t&&t.id,etat,date:date||'',agent:g,pct:p,honTot:hon,hon:h,pc,p3,net:r2(h-p3),partage:!!(b&&b.partage)})}};
+  for(const b of S.biens){const t=trOf(b.id);let etat='';
+    if(b.statut==='Vendu'||(t&&t.etape==='Vente réalisée'))etat='Vendu';else if(['Compromis signé','Acte authentique prévu'].includes(b.statut)||(t&&ET_COMP.includes(t.etape)))etat='Compromis';else if(b.statut==='Sous offre'||(t&&ET_OFFRE.includes(t.etape)))etat='Sous offre';
+    if(!etat)continue;done.add(b.id);
+    push(b,t,etat,etat==='Vendu'?(t&&t.dateActe)||b.dateVente||(t&&t.dateSignature)||'':(t&&(t.dateSignature||t.dateCompromis||t.dateOffre))||'')}
+  for(const t of S.transactions){if(done.has(t.bienId)||t.etape==='Annulée')continue;const etat=t.etape==='Vente réalisée'?'Vendu':ET_COMP.includes(t.etape)?'Compromis':ET_OFFRE.includes(t.etape)?'Sous offre':'';if(!etat)continue;done.add(t.bienId);
+    push(byId('biens',t.bienId),t,etat,etat==='Vendu'?t.dateActe||t.dateSignature:t.dateSignature||t.dateCompromis||t.dateOffre)}
+  return out}
+const agOk=g=>ui.agent==='Tout'||ui.agent===g;
+const cName=c=>c?[c.nom,c.prenom,c.suffixe].filter(Boolean).join(' ')||'Sans nom':'';
+function nomsBien(b){let ids=(b.vendeurs||[]).filter(Boolean);if(!ids.length){const m=S.mandats.find(x=>x.bienId===b.id);if(m)ids=(m.mandants&&m.mandants.length?m.mandants:[m.vendeurId]).filter(Boolean)}
+  return[...new Set(ids.map(id=>{const c=byId('contacts',id);return c&&c.nom?String(c.nom).toUpperCase():''}).filter(Boolean))].join(' / ')}
+const LBL={
+ contacts:r=>cName(r),
+ biens:r=>[r.ref,nomsBien(r),r.adresse||r.ville].filter(Boolean).join(' · ')||'Bien sans adresse',
+ recherches:r=>{const c=byId('contacts',r.contactId);return(c?cName(c):'Acquéreur')+(r.budgetMax?' · '+eur(r.budgetMax):'')},
+ estimations:r=>'Estimation '+(r.adresse||cName(byId('contacts',r.contactId))||''),
+ mandats:r=>'Mandat '+(r.numero||'')+' · '+(lbl('biens',r.bienId)||''),
+ visites:r=>'Visite '+dfr(r.date)+' · '+(lbl('biens',r.bienId)||''),
+ transactions:r=>(lbl('biens',r.bienId)||'Vente')+' · '+(cName(byId('contacts',r.acquereurId))||''),
+ rdv:r=>r.titre||r.type||'Rendez-vous',taches:r=>r.titre||'Tâche',documents:r=>r.nom||'Document',
+ actions:r=>(r.type||'Action')+' · '+(cName(byId('contacts',r.contactId))||dfr(r.date)),
+ depenses:r=>r.libelle||'Dépense',trajets:r=>r.motif||'Trajet'};
+function lbl(c,id){if(!id)return'';const r=byId(c,id);return r?LBL[c](r):'(supprimé)'}
+
+/* ---------- écriture ---------- */
+async function logAct(verbe,c,id,label,who){
+  const a={t:new Date().toISOString(),agent:who||meAgent()||'',verbe,col:c,refId:id||'',label:String(label||'').slice(0,140)};
+  if(!db){S.activite.unshift(Object.assign({id:uid()},a));return}
+  try{await db.collection('activite').doc().set(a)}catch(_){}
+  if(S.activite.length>1500){const old=[...S.activite].sort((x,y)=>String(x.t).localeCompare(y.t)).slice(0,60);for(const o of old){try{await db.collection('activite').doc(o.id).delete()}catch(_){}}}
+}
+async function put(c,id,data,opt={}){
+  const old=id?byId(c,id):null;
+  const d=Object.assign({},old||{},data);delete d.id;
+  const now=new Date().toISOString();
+  if(!old){d.creeLe=d.creeLe||today();d.creePar=meAgent()||''}
+  d.maj=now;d.majPar=meAgent()||'';
+  const newId=id||(opt.id)||uid();
+  if(!db){const i=S[c].findIndex(r=>r.id===newId);const rec=Object.assign({id:newId},d);if(i>=0)S[c][i]=rec;else S[c].push(rec);rerender()}
+  else{try{await db.collection(c).doc(newId).set(d)}catch(e){toast(e&&e.code==='quota_exceeded'?'Base pleine : supprimez d\'anciens éléments.':'Enregistrement impossible. Réessayez.');if(e&&e.code==='invalid_argument'){canWrite=false;rerender()}throw e}}
+  if(opt.log!==false)logAct(old?'a modifié':'a ajouté',c,newId,LBL[c]?LBL[c](Object.assign({id:newId},d)):'');
+  return newId}
+async function removeRec(c,id){
+  if(c==='visites'){for(const t of ['vprev-'+id,'vret-'+id,'vveil-'+id,'vpiece-'+id,'vrel-'+id,'avis-v-'+id])if(byId('taches',t)){try{if(db)await db.collection('taches').doc(t).delete();else S.taches=S.taches.filter(x=>x.id!==t)}catch(_){}}}
+  const r=byId(c,id);const label=r&&LBL[c]?LBL[c](r):'';
+  if(!db){S[c]=S[c].filter(x=>x.id!==id);rerender()}else await db.collection(c).doc(id).delete();
+  logAct('a supprimé',c,id,label)}
+
+/* ---------- rapprochement acquéreurs ↔ biens ---------- */
+function matchInfo(a,b){
+  const ok=[],ko=[],uk=[];const eq=b.equipements||[];
+  const crit=(name,cond,known=true)=>{if(!known)uk.push(name);else(cond?ok:ko).push(name)};
+  if(n(a.budgetMax)||n(a.budgetMin)){const p=n(b.prix);crit('Budget',(!n(a.budgetMax)||p<=n(a.budgetMax)*1.05)&&(!n(a.budgetMin)||p>=n(a.budgetMin)*0.85),!!p)}
+  const villes=String(a.villes||'').split(/[,;\/]/).map(norm).filter(Boolean);
+  if(villes.length){const v=norm(b.ville),cp=String(b.cp||'');crit('Ville',villes.some(s=>(v&&(v.includes(s)||s.includes(v)))||(cp&&s===cp)),!!(v||cp))}
+  if((a.types||[]).length)crit('Type',a.types.includes(b.type),!!b.type);
+  if(n(a.surfaceMin))crit('Surface',n(b.surface)>=n(a.surfaceMin),!!n(b.surface));
+  if(n(a.piecesMin))crit('Pièces',n(b.pieces)>=n(a.piecesMin),!!n(b.pieces));
+  if(n(a.chambresMin))crit('Chambres',n(b.chambres)>=n(a.chambresMin),!!n(b.chambres));
+  if(a.terrain==='Oui')crit('Terrain',n(b.terrain)>=Math.max(1,n(a.terrainMin)),b.terrain!==''&&b.terrain!=null);
+  if(a.exterieur&&a.exterieur!=='Indifférent'){const need=a.exterieur==='Jardin'?['Jardin']:a.exterieur==='Terrasse ou balcon'?['Terrasse','Balcon']:['Jardin','Terrasse','Balcon'];crit('Extérieur',need.some(x=>eq.includes(x)),eq.length>0)}
+  if(a.garage==='Oui')crit('Garage',eq.includes('Garage'),eq.length>0);
+  if(a.stationnement==='Oui')crit('Stationnement',eq.includes('Garage')||eq.includes('Parking'),eq.length>0);
+  const tot=ok.length+ko.length;const score=tot?Math.round(ok.length/tot*100):(uk.length?50:0);
+  return{score,ok,ko,uk,budgetKo:ko.includes('Budget')}}
+const finTxt=r=>Array.isArray(r.financement)?r.financement.join(', '):(r.financement||'');
+const actifR=a=>!a.statut||a.statut==='Actif';
+function matchesForBien(b,min=60){if(!A_VENDRE.includes(b.statut))return[];return S.recherches.filter(actifR).map(a=>({a,m:matchInfo(a,b)})).filter(x=>x.m.score>=min&&!x.m.budgetKo).sort((x,y)=>y.m.score-x.m.score)}
+function matchesForRech(a,min=60){if(!actifR(a))return[];return S.biens.filter(b=>A_VENDRE.includes(b.statut)).map(b=>({b,m:matchInfo(a,b)})).filter(x=>x.m.score>=min&&!x.m.budgetKo).sort((x,y)=>y.m.score-x.m.score)}
+function matchHTML(m){return`<span class="match"><b>${m.score} %</b> · ${m.ok.map(x=>`<span class="ok">✓ ${esc(x)}</span>`).join(' ')} ${m.ko.map(x=>`<span class="ko">✗ ${esc(x)}</span>`).join(' ')} ${m.uk.map(x=>`<span class="uk">? ${esc(x)}</span>`).join(' ')}</span>`}
+
+/* ---------- états calculés ---------- */
+function mandatEtat(m){if(m.etat==='Signé'||!m.etat&&m.dateSignature){if(m.dateFin&&m.dateFin<today())return'Expiré';if(m.dateFin&&m.dateFin<=addDays(30))return'Expire bientôt';return'Actif'}return m.etat||'À signer'}
+const tacheLate=t=>t.statut!=='Terminé'&&t.echeance&&t.echeance<today();
+const tacheStatut=t=>tacheLate(t)?'En retard':(t.statut||'À faire');
+const dureeDepuis=d=>{if(!d)return'';const t=today();const k=ecart(d,t);if(k<0)return'';if(k<30)return k+' j';
+  const a=new Date(d+'T12:00:00'),b=new Date(t+'T12:00:00');let m=(b.getFullYear()-a.getFullYear())*12+(b.getMonth()-a.getMonth());if(b.getDate()<a.getDate())m--;
+  const x=new Date(a);x.setMonth(x.getMonth()+m);const j=ecart(ymd(x),t);return m+' mois'+(j?' '+j+' j':'')};
+const nextPoint=b=>{const m=S.mandats.find(x=>x.bienId===b.id);const base=b.dernierPoint||b.dateEnLigne||(m&&(m.dateSignature||m.dateDebut))||b.creeLe;return base?addTo(base,parseInt(b.freqPoint)||15):''};
+function tagCls(s){
+  if(['Actif','Signé','En commercialisation','Mandat obtenu','Vente réalisée','Vendu','Très intéressé','Terminé','Rendez-vous obtenu','Estimation obtenue','Avis de valeur transmis'].includes(s))return'ok';
+  if(['Expiré','Expire bientôt','En retard','Haute','Opposition','Avis de valeur à transmettre','Pas intéressé','Annulée','Mandat expiré'].includes(s))return'al';
+  if(['Archivé','Retiré de la vente','Résilié','Sans suite','Abandonné','A acheté','En pause','Basse','Sans réponse'].includes(s))return'off';
+  return''}
+const tag=s=>s?`<span class="tag ${tagCls(s)}">${esc(s)}</span>`:'';
+const photoUrl=id=>!id?'':/^https:\/\//.test(id)?id:window.__assetUrl?window.__assetUrl(id):/^[A-Za-z0-9_-]{8,64}$/.test(id)?'/_blob/'+id:'';
+
+/* ---------- automatismes entre rubriques ---------- */
+const ETAPE_TO_BIEN={'Offre reçue':'Sous offre','Offre en négociation':'Sous offre','Offre acceptée':'Sous offre','Compromis en préparation':'Sous offre','Compromis signé':'Compromis signé','Conditions suspensives en cours':'Compromis signé','Acte authentique programmé':'Acte authentique prévu','Vente réalisée':'Vendu'};
+async function afterSave(c,id,d,old){
+  try{
+  if(c==='biens'&&d.statut==='Vendu'&&!d.dateVente&&!(old&&old.statut==='Vendu'))await put('biens',id,{dateVente:today()},{log:false});
+  if(c==='transactions'&&(!old||(old.dateActe||old.dateSignature)!==(d.dateActe||d.dateSignature)||!byId('taches','cad1-'+id)))await giftTasks(id,d);
+  if(c==='transactions'&&d.dateActe&&(!old||old.dateActe!==d.dateActe||!byId('taches','avis-t-'+id)))await avisTaskVente(id,d);
+  if(c==='transactions'&&d.bienId&&d.etape!==(old&&old.etape)){
+    const b=byId('biens',d.bienId);const st=ETAPE_TO_BIEN[d.etape];
+    if(b&&st&&b.statut!==st){const up={statut:st};if(st==='Vendu'&&!b.dateVente)up.dateVente=d.dateActe||today();await put('biens',b.id,up,{log:false});toast('Statut du bien mis à jour : '+st)}
+    if(b&&d.etape==='Annulée'&&['Sous offre','Compromis signé'].includes(b.statut))await put('biens',b.id,{statut:'En commercialisation'},{log:false});
+    if(d.etape==='Vente réalisée')await recoOnSale(id,d);
+    if(d.etape==='Vente réalisée'){for(const m of S.mandats.filter(m=>m.bienId===d.bienId&&m.etat==='Signé'))await put('mandats',m.id,{etat:'Terminé'},{log:false})}}
+  if(c==='mandats'&&d.etat==='Signé'&&d.bienId&&!(old&&old.etat==='Signé')){const b=byId('biens',d.bienId);if(b&&['À estimer','Estimé','Mandat à signer'].includes(b.statut)){await put('biens',b.id,{statut:'En commercialisation',prix:b.prix||d.prix,honoraires:b.honoraires||d.honoraires},{log:false});toast('Bien passé en commercialisation')}}
+  if(c==='estimations'&&d.bienId&&d.prixConseille){const b=byId('biens',d.bienId);if(b&&b.statut==='À estimer')await put('biens',b.id,{statut:'Estimé'},{log:false})}
+  if(c==='biens'&&!old){const ms=matchesForBien(Object.assign({id},d));if(ms.length)toast(ms.length+' acquéreur'+(ms.length>1?'s correspondent':' correspond')+' à ce bien',4000)}
+  if(c==='visites')await avisTaskVisite(id,d);
+  if(c==='visites'&&(!old||old.date!==d.date||old.heure!==d.heure||old.bienId!==d.bienId||old.acquereurId!==d.acquereurId||!!old.pieceRecue!==!!d.pieceRecue||(old.pieceNumero||'')!==(d.pieceNumero||'')))await visitTasks(id,d);
+  if(c==='visites'&&d.acquereurId){const ct0=byId('contacts',d.acquereurId);if(ct0&&((d.email&&!ct0.email)||(d.tel&&!ct0.tel)))await put('contacts',ct0.id,{email:ct0.email||d.email,tel:ct0.tel||d.tel},{log:false})}
+  if(c==='visites'&&d.acquereurId){const ct=byId('contacts',d.acquereurId);if(ct&&(!ct.dernierContact||ct.dernierContact<d.date)&&d.date<=today())await put('contacts',ct.id,{dernierContact:d.date},{log:false})}
+  }catch(_){}
+}
+/* =========================================================
+   3. Interface : menu, listes, fiches, formulaires
+   ========================================================= */
+const PAGES=[['tableau','Tableau de bord'],['contacts','Contacts'],['partenaires','Partenaires'],['biens','Biens immobiliers'],['acquereurs','Prospects acquéreurs'],['estimations','Estimations'],['mandats','Mandats'],['visites','Visites'],['ventes','Offres et ventes'],['agenda','Agenda'],['taches','Tâches et relances'],['documents','Documents'],['prospection','Prospection'],['argumentaires','Argumentaires'],['reseaux','Réseaux sociaux'],null,['statistiques','Statistiques'],['finances','Finances'],['parametres','Paramètres']];
+const PAGE_COL={contacts:'contacts',biens:'biens',acquereurs:'recherches',estimations:'estimations',mandats:'mandats',visites:'visites',ventes:'transactions',agenda:'rdv',taches:'taches',documents:'documents',prospection:'actions'};
+const page=()=>{const h=(location.hash||'').slice(1);return PAGES.some(p=>p&&p[0]===h)?h:'tableau'};
+function urgentCount(){const t=today();return S.taches.filter(mine).filter(x=>x.statut!=='Terminé'&&x.echeance&&x.echeance<=t).length+S.contacts.filter(mine).filter(c=>c.relance&&c.relance<=t).length+S.visites.filter(mine).filter(v=>v.relance&&v.relance<=t).length+S.actions.filter(mine).filter(a=>a.relance&&a.relance<=t&&a.resultat==='À relancer').length+S.biens.filter(mine).filter(b=>SUIVI_VENDEUR.includes(b.statut)&&nextPoint(b)&&nextPoint(b)<=t).length}
+function renderNav(){
+  const p=page(),u=urgentCount();
+  $('#nav').innerHTML=PAGES.map(x=>x?`<a href="#${x[0]}" aria-current="${p===x[0]?'page':'false'}">${ico(x[0])}<span>${x[1]}</span>${x[0]==='taches'&&u?`<span class="cnt">${u}</span>`:''}</a>`:'<div class="navsep"></div>').join('');
+  document.querySelectorAll('#agentSeg button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.a===ui.agent));
+  $('#me').innerHTML=meAgent()?av(meAgent())+'<span>'+esc(meAgent())+'</span>':'';
+}
+
+/* ---------- listes ---------- */
+const byNom=(a,b)=>String(a.nom||'').localeCompare(String(b.nom||''),'fr',{sensitivity:'base'})||String(a.prenom||'').localeCompare(String(b.prenom||''),'fr',{sensitivity:'base'});
+const nameCell=(c,extra='')=>c?`<span class="b">${esc(cName(c))}</span>${extra}`:'<span class="sub">—</span>';
+const LIST={
+ contacts:{cols:[['Contact',r=>`<span class="b">${esc(cName(r))}</span><div class="sub">${esc(r.email||'')}</div>`],['Téléphone',r=>esc(r.tel)],['Catégorie',r=>tag(r.categorie)],['Ville',r=>esc(r.ville)],['Origine',r=>esc(r.origine)],
+   ['Relance',r=>r.relance?`<span class="${r.relance<=today()?'late':''}">${dfr(r.relance)}</span>`:'','num'],['Agent',r=>`<span class="ag">${av(r.agent,'sm')} ${esc(r.agent)}</span>`]],
+   filters:['categorie','agent','origine','ville'],sort:byNom},
+ biens:{cols:[['Bien',r=>`<div class="cell">${r.photos&&r.photos[0]?`<img class="thumb" src="${photoUrl(r.photos[0])}" alt="" loading="lazy">`:'<span class="thumb"></span>'}<div><span class="b">${nomsBien(r)?esc(nomsBien(r))+' · ':''}${esc(r.adresse||'Sans adresse')}</span><div class="sub">${esc([r.ref,r.ville].filter(Boolean).join(' · '))}${r.g3id?(r.en3g===false?' <span class="tag off">plus sur 3G</span>':' <span class="tag">3G</span>'):''}</div></div></div>`],
+   ['Type',r=>esc([r.type,r.surface?r.surface+' m²':''].filter(Boolean).join(' · '))],['Prix',r=>eur(r.prix),'num'],['Statut',r=>tag(r.statut)],
+   ['Vendeur',r=>esc((r.vendeurs||[]).map(id=>lbl('contacts',id)).join(', '))],
+   ['En ligne',r=>r.dateEnLigne&&SUIVI_VENDEUR.includes(r.statut)?dureeDepuis(r.dateEnLigne):'','num'],
+   ['Point vendeur',r=>{const p=nextPoint(r);return p&&SUIVI_VENDEUR.includes(r.statut)?`<span class="${p<=today()?'late':''}">${p<=today()?'à faire':dfr(p)}</span>`:''},'num'],
+   ['Acquéreurs',r=>{const k=matchesForBien(r).length;return k?`<span class="tag al">${k}</span>`:''},'num'],['Agent',r=>`<span class="ag">${av(r.agent,'sm')} ${esc(r.agent)}</span>`]],
+   filters:['statut','type','agent','ville'],sort:(a,b)=>String(b.creeLe||'').localeCompare(a.creeLe||'')||String(b.maj).localeCompare(a.maj)},
+ recherches:{cols:[['Acquéreur',r=>{const c=byId('contacts',r.contactId);return nameCell(c,`<div class="sub">${esc(c?c.tel||c.email||'':'')}</div>`)}],
+   ['Budget',r=>(r.budgetMin?eur(r.budgetMin)+' – ':'')+eur(r.budgetMax),'num'],['Recherche',r=>esc([(r.types||[]).join('/'),r.surfaceMin?'≥ '+r.surfaceMin+' m²':'',r.villes].filter(Boolean).join(' · '))],
+   ['Financement',r=>esc(finTxt(r))],['Statut',r=>tag(r.statut||'Actif')],['Biens',r=>{const k=matchesForRech(r).length;return k?`<span class="tag al">${k}</span>`:''},'num'],['Agent',r=>`<span class="ag">${av(r.agent,'sm')} ${esc(r.agent)}</span>`]],
+   filters:['statut','financement','agent'],sort:(a,b)=>(actifR(b)-actifR(a))||String(b.maj).localeCompare(a.maj)},
+ estimations:{cols:[['Vendeur',r=>nameCell(byId('contacts',r.contactId))],['Adresse',r=>`${esc(r.adresse)}<div class="sub">${esc(r.ville)}</div>`],['Rendez-vous',r=>r.dateRdv?dfr(r.dateRdv)+(r.heureRdv?' '+esc(r.heureRdv):''):'','num'],
+   ['Fourchette',r=>r.prixMin||r.prixMax?eur(r.prixMin)+' – '+eur(r.prixMax):'','num'],['Conseillé',r=>eur(r.prixConseille),'num'],['Statut',r=>tag(r.statut)],['Agent',r=>`<span class="ag">${av(r.agent,'sm')} ${esc(r.agent)}</span>`]],
+   filters:['statut','agent'],sort:(a,b)=>String(b.dateRdv||b.creeLe).localeCompare(a.dateRdv||a.creeLe)},
+ mandats:{cols:[['N°',r=>`<span class="b">${esc(r.numero||'—')}</span>`],['Bien',r=>esc(lbl('biens',r.bienId))],['Mandant(s)',r=>esc((r.mandants&&r.mandants.length?r.mandants:[r.vendeurId].filter(Boolean)).map(id=>lbl('contacts',id)).join(', '))],['Type',r=>esc(r.type)],
+   ['Fin',r=>r.dateFin?`<span class="${['Expiré','Expire bientôt'].includes(mandatEtat(r))?'late':''}">${dfr(r.dateFin)}</span>`:'','num'],['Statut',r=>tag(mandatEtat(r))],['Prix',r=>eur(r.prix),'num'],['Agent',r=>`<span class="ag">${av(r.agent,'sm')} ${esc(r.agent)}</span>`]],
+   filters:['_etat','type','agent'],sort:(a,b)=>String(a.dateFin||'9').localeCompare(b.dateFin||'9')},
+ visites:{cols:[['Date',r=>dfr(r.date)+(r.heure?' '+esc(r.heure):''),'num'],['Bien',r=>esc(lbl('biens',r.bienId))],['Acquéreur',r=>esc(lbl('contacts',r.acquereurId))],['Intérêt',r=>tag(r.interet)],
+   ['Relance',r=>r.relance?`<span class="${r.relance<=today()?'late':''}">${dfr(r.relance)}</span>`:'','num'],['Agent',r=>`<span class="ag">${av(r.agent,'sm')} ${esc(r.agent)}</span>`]],
+   filters:['interet','agent'],sort:(a,b)=>String(b.date).localeCompare(a.date)},
+ transactions:{cols:[['Bien',r=>`<span class="b">${esc(lbl('biens',r.bienId))}</span>`],['Acquéreur',r=>esc(lbl('contacts',r.acquereurId))],['Offre',r=>eur(r.prixOffre),'num'],['Accepté',r=>eur(r.prixAccepte),'num'],['Honoraires',r=>eur(r.honoraires),'num'],['Étape',r=>tag(r.etape)],['Agent',r=>`<span class="ag">${av(r.agent,'sm')} ${esc(r.agent)}</span>`]],
+   filters:['etape','agent'],sort:(a,b)=>ETAPES_ALL.indexOf(a.etape)-ETAPES_ALL.indexOf(b.etape)},
+ taches:{cols:[['Tâche',r=>`<span class="b">${esc(r.titre)}</span><div class="sub">${esc([lbl('contacts',r.contactId),lbl('biens',r.bienId)].filter(Boolean).join(' · '))}</div>`],['Échéance',r=>r.echeance?`<span class="${tacheLate(r)?'late':''}">${dfr(r.echeance)}</span>`:'','num'],['Priorité',r=>r.priorite==='Haute'?tag('Haute'):esc(r.priorite||'Normale')],['Statut',r=>tag(tacheStatut(r))],['Agent',r=>`<span class="ag">${av(r.agent,'sm')} ${esc(r.agent)}</span>`]],
+   filters:['_tstat','priorite','agent'],sort:(a,b)=>(a.statut==='Terminé')-(b.statut==='Terminé')||String(a.echeance||'9').localeCompare(b.echeance||'9')||PRIOS.indexOf(a.priorite||'Normale')-PRIOS.indexOf(b.priorite||'Normale')},
+ documents:{cols:[['Document',r=>`<span class="b">${esc(r.nom)}</span><div class="sub">${esc(r.fichier||'')}${r.taille?' · '+Math.max(1,Math.round(r.taille/1024))+' Ko':''}</div>`],['Catégorie',r=>esc(r.categorie)],['Rattaché à',r=>esc([lbl('contacts',r.contactId),lbl('biens',r.bienId),r.transactionId?lbl('transactions',r.transactionId):''].filter(Boolean).join(' · '))],['Ajouté le',r=>dfr(r.creeLe),'num'],['',r=>photoUrl(r.assetId)?`<a href="${photoUrl(r.assetId)}" target="_blank" rel="noopener" data-stop="1">Ouvrir</a>`:'']],
+   filters:['categorie','agent'],sort:(a,b)=>String(b.maj).localeCompare(a.maj)},
+ actions:{cols:[['Date',r=>dfr(r.date),'num'],['Action',r=>`<span class="b">${esc(r.type)}</span><div class="sub">${esc(r.adresse||'')}</div>`],['Contact',r=>esc(lbl('contacts',r.contactId))],['Résultat',r=>tag(r.resultat)],['Relance',r=>r.relance?`<span class="${r.relance<=today()&&r.resultat==='À relancer'?'late':''}">${dfr(r.relance)}</span>`:'','num'],['Agent',r=>`<span class="ag">${av(r.agent,'sm')} ${esc(r.agent)}</span>`]],
+   filters:['type','resultat','agent'],sort:(a,b)=>String(b.date).localeCompare(a.date)},
+ posts:{cols:[['Date',r=>dfr(r.date),'num'],['Réseau',r=>`<span class="b">${esc(r.reseau||'')}</span><div class="sub">${esc(r.type||'')}</div>`],['Bien',r=>esc(lbl('biens',r.bienId))],['Vues',r=>nf.format(n(r.vues)),'num'],['J\'aime',r=>nf.format(n(r.likes)),'num'],['Comm.',r=>nf.format(n(r.commentaires)),'num'],['Partages',r=>nf.format(n(r.partages)),'num']],filters:['reseau','type','agent'],sort:(a,b)=>String(b.date).localeCompare(a.date)},
+ adresses:{cols:[['Adresse',r=>`<span class="b">${esc(r.adresse)}</span><div class="sub">${esc([r.cp,r.ville].filter(Boolean).join(' '))}${r.proprietaire?' · '+esc(r.proprietaire):''}</div>`],['Origine',r=>esc(String(r.origine||'').replace(/ \(.*/,''))+(r.donneePar?`<div class="sub">${esc(r.donneePar)}</div>`:'')],['DPE',r=>r.dpe?`<span class="tag ${['F','G'].includes(r.dpe)?'al':''}">${esc(r.dpe)}${r.ges?' / '+esc(r.ges):''}</span>`:''],['Statut',r=>tag(r.opposition?'Opposition':r.statut)],['Campagne',r=>esc(r.campagne||'')+(r.retour?`<div class="sub">${esc(r.retour)}${r.resultat?' · '+esc(r.resultat):''}</div>`:'')],['Agent',r=>`<span class="ag">${av(r.agent,'sm')} ${esc(r.agent||'')}</span>`]],
+   filters:['origine','statut','dpe','ville','agent'],sort:(a,b)=>String(b.date||'').localeCompare(a.date||'')},
+ depenses:{cols:[['Date',r=>dfr(r.date),'num'],['Libellé',r=>esc(r.libelle)],['Catégorie',r=>esc(r.categorie)],['Montant',r=>eur(r.montant),'num'],['Agent',r=>`<span class="ag">${av(r.agent,'sm')} ${esc(r.agent)}</span>`]],filters:['categorie','agent'],sort:(a,b)=>String(b.date).localeCompare(a.date)},
+ trajets:{cols:[['Date',r=>dfr(r.date),'num'],['Motif',r=>`${esc(r.motif)}<div class="sub">${esc([r.depart,r.arrivee].filter(Boolean).join(' → '))}</div>`],['Km',r=>nf.format(n(r.km)*(r.ar?2:1))+' km','num'],['Agent',r=>`<span class="ag">${av(r.agent,'sm')} ${esc(r.agent)}</span>`]],filters:['agent'],sort:(a,b)=>String(b.date).localeCompare(a.date)},
+ rdv:{cols:[['Date',r=>dfr(r.date)+(r.heure?' '+esc(r.heure):''),'num'],['Rendez-vous',r=>`<span class="b">${esc(r.titre)}</span>`],['Type',r=>esc(r.type)],['Contact',r=>esc(lbl('contacts',r.contactId))],['Agent',r=>`<span class="ag">${av(r.agent,'sm')} ${esc(r.agent)}</span>`]],filters:['type','agent'],sort:(a,b)=>String(a.date).localeCompare(b.date)}
+};
+const FLABEL={_etat:'Statut',_tstat:'Statut'};
+const FCOL={contacts:{'Catégorie':'categorie','Ville':'ville','Origine':'origine','Agent':'agent'},biens:{'Type':'type','Statut':'statut','Agent':'agent'},recherches:{'Financement':'financement','Statut':'statut','Agent':'agent'},
+ estimations:{'Statut':'statut','Agent':'agent'},mandats:{'Type':'type','Statut':'_etat','Agent':'agent'},visites:{'Intérêt':'interet','Agent':'agent'},transactions:{'Étape':'etape','Agent':'agent'},
+ taches:{'Priorité':'priorite','Statut':'_tstat','Agent':'agent'},documents:{'Catégorie':'categorie'},actions:{'Action':'type','Résultat':'resultat','Agent':'agent'},depenses:{'Catégorie':'categorie','Agent':'agent'},trajets:{'Agent':'agent'},rdv:{'Type':'type','Agent':'agent'}};
+function fSelect(c,k,lab,cls){const v=(ui.f[c]||{})[k]||'';return`<select class="${cls} ${v?'act':''}" data-filter="${c}" data-k="${k}" aria-label="Filtrer : ${esc(lab)}"><option value="">${esc(lab)}${cls==='hf'?'':' : tous'}</option>${fOptions(c,k).map(o=>`<option ${v===o?'selected':''} value="${esc(o)}">${esc(o)}</option>`).join('')}</select>`}
+function fOptions(c,k){
+  if(k==='_etat')return['Actif','Expire bientôt','À signer','Expiré','Terminé','Résilié'];
+  if(k==='_tstat')return['À faire','En cours','En retard','Terminé'];
+  const fd=E[c].fields.find(f=>f.k===k);
+  if(fd&&fd.o&&(fd.t==='select'||fd.t==='tags'))return fd.o.filter(Boolean);
+  return[...new Set(S[c].map(r=>r[k]).filter(Boolean))].sort((a,b)=>String(a).localeCompare(b,'fr'))}
+function fVal(c,r,k){return k==='_etat'?mandatEtat(r):k==='_tstat'?tacheStatut(r):k==='statut'&&c==='recherches'?(r.statut||'Actif'):r[k]}
+function rowsOf(c){
+  const F2=ui.f[c]||{},q=norm(ui.q[c]);
+  return S[c].filter(mine).filter(r=>Object.entries(F2).every(([k,v])=>{if(!v)return true;const x=fVal(c,r,k);return Array.isArray(x)?x.includes(v):x===v}))
+   .filter(r=>{if(!q)return true;const extra=c==='recherches'||c==='estimations'?cName(byId('contacts',r.contactId)):c==='visites'||c==='transactions'?lbl('contacts',r.acquereurId)+' '+lbl('biens',r.bienId):c==='biens'?(r.vendeurs||[]).map(id=>lbl('contacts',id)).join(' '):'';return norm(Object.values(r).filter(v=>typeof v!=='object').join(' ')+' '+extra).includes(q)})
+   .sort(LIST[c].sort)}
+function tableHTML(c,rows){
+  if(!rows.length)return`${Object.values(ui.f[c]||{}).some(Boolean)?`<div class="selbar"><span>Filtres actifs</span><button class="ghost sm" data-fclear="${c}">Effacer les filtres</button></div>`:''}<div class="empty">${S[c].filter(mine).length?'Aucun résultat pour ces filtres.':'Aucun élément pour le moment.'+(canWrite?` <br><br><button class="pri" data-new="${c}">${ico('plus')} Ajouter ${E[c].un}</button>`:'')}</div>`;
+  const L=LIST[c];const sel=ui.sel[c]||(ui.sel[c]=new Set());
+  for(const id of [...sel])if(!byId(c,id))sel.delete(id);
+  const all=rows.length&&rows.every(r=>sel.has(r.id));
+  const bar=canWrite&&sel.size?`<div class="selbar"><b>${sel.size} sélectionné${sel.size>1?'s':''}</b><button class="red sm" data-bulkdel="${c}">Supprimer la sélection</button><button class="ghost sm" data-selnone="${c}">Tout désélectionner</button></div>`:'';
+  const cb=canWrite?(r=>`<td class="cbx"><input type="checkbox" data-sel="${esc(r.id)}" data-c="${c}" ${sel.has(r.id)?'checked':''} aria-label="Sélectionner"></td>`):(()=>'');
+  const tot=S[c].filter(mine).length,pl=c==='recherches'?'prospects acquéreurs':E[c].title.toLowerCase(),one=E[c].one;
+  const cnt=`<div class="cntbar"><b>${nf.format(rows.length)}</b> ${rows.length>1?pl:one}${rows.length!==tot?` <span class="sub">sur ${nf.format(tot)}</span>`:''}</div>`;
+  return bar+cnt+`<div class="scroll"><table class="stack"><thead><tr>${canWrite?`<th class="cbx"><input type="checkbox" data-selall="${c}" ${all?'checked':''} aria-label="Tout sélectionner"></th>`:''}${L.cols.map(k=>{const fk=(FCOL[c]||{})[k[0]];return`<th class="${k[2]||''}" data-label="${esc(k[0])}">${fk&&L.filters.includes(fk)?fSelect(c,fk,k[0],'hf'):k[0]}</th>`}).join('')}</tr></thead><tbody>${rows.map(r=>`<tr data-open="${c}" data-id="${esc(r.id)}" tabindex="0" class="${sel.has(r.id)?'on':''}">${cb(r)}${L.cols.map(k=>`<td class="${k[2]||''}">${k[1](r)}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`}
+function listBlock(c,opt={}){
+  const L=LIST[c],F2=ui.f[c]||{};
+  const inHead=Object.values(FCOL[c]||{});
+  const fl=L.filters.map(k=>{const fd=E[c].fields.find(f=>f.k===k);const lab=FLABEL[k]||(fd?fd.l:k);return fSelect(c,k,lab,inHead.includes(k)?'mf':'')}).join('');
+  return`<div class="filters"><input type="search" data-q="${c}" placeholder="Rechercher…" value="${esc(ui.q[c]||'')}" aria-label="Rechercher">${fl}
+   <span style="flex:1"></span><button class="ghost sm" data-xls="${c}">${ico('xls')} Excel</button><button class="ghost sm" data-pdf="${c}">${ico('pdf')} PDF</button>
+   ${opt.imp&&canWrite?`<button class="ghost sm" data-imp="${c}">${ico('up')} Importer</button>`:''}</div>
+   <div class="tw" id="t_${c}">${tableHTML(c,rowsOf(c))}</div>`}
+function pageHead(title,sub,btns=''){return`<div class="ph"><div class="t"><h1>${title}</h1>${sub?`<p>${sub}</p>`:''}</div><div class="acts">${btns}</div></div>`}
+const addBtn=(c,label)=>canWrite?`<button class="pri" data-new="${c}">${ico('plus')} ${label||'Ajouter '+E[c].un}</button>`:'';
+
+/* ---------- formulaires ---------- */
+function refOptions(c,cur){
+  const rows=[...S[c]].sort(c==='contacts'?byNom:(a,b)=>LBL[c](a).localeCompare(LBL[c](b),'fr'));
+  return`<option value="">—</option>`+rows.map(r=>`<option value="${esc(r.id)}" ${r.id===cur?'selected':''}>${esc(LBL[c](r))}</option>`).join('')+(cur&&!byId(c,cur)?`<option value="${esc(cur)}" selected>(supprimé)</option>`:'')}
+function fieldHTML(c,f,r){
+  const v=r[f.k]??'',id='f_'+f.k,lab=`<span class="${f.req?'req':''}">${esc(f.l)}</span>`,dis=canWrite?'':'disabled';
+  const w=f.w||f.t==='textarea'?'w':'';
+  if(f.t==='bool'){if(f.k==='gcal'&&(r.gcalId||!mcp))return r.gcalId&&/^https:\/\/www\.google\.com\/calendar\//.test(r.gcalUrl||'')?`<label class="w sub">Dans Google Agenda · <a href="${esc(r.gcalUrl)}" target="_blank" rel="noopener">ouvrir l'événement</a></label>`:'';
+    return`<label class="ck ${w}"><input type="checkbox" name="${f.k}" ${v?'checked':''} ${dis}>${esc(f.l)}</label>`}
+  if(f.t==='select')return`<label class="${w}">${lab}<select name="${f.k}" id="${id}" ${dis}>${f.o.map(o=>`<option value="${esc(o)}" ${o===v?'selected':''}>${esc(o||'—')}</option>`).join('')}${v&&!f.o.includes(v)?`<option selected>${esc(v)}</option>`:''}</select></label>`;
+  if(f.t==='ref')return`<label class="${w}">${lab}<select name="${f.k}" id="${id}" ${dis}>${refOptions(f.o,v)}</select></label>`;
+  if(f.t==='refs'){const arr=Array.isArray(v)?v:[];return`<label class="w">${lab}<div class="refs" data-refs="${f.k}" data-col="${f.o}"><input type="hidden" name="${f.k}" value="${esc(JSON.stringify(arr))}">${arr.map(x=>`<span class="rc">${esc(lbl(f.o,x))}<button type="button" data-unref="${esc(x)}" aria-label="Retirer">×</button></span>`).join('')}${canWrite?`<select data-addref="${f.k}" aria-label="Ajouter">${refOptions(f.o,'').replace('<option value="">—</option>','<option value="">+ Ajouter…</option>')}</select>`:''}</div></label>`}
+  if(f.t==='tags'){const arr=Array.isArray(v)?v:(v?[v]:[]);return`<label class="w">${lab}<div class="tags" data-tags="${f.k}"><input type="hidden" name="${f.k}" value="${esc(JSON.stringify(arr))}">${f.o.map(o=>`<button type="button" data-tag="${esc(o)}" aria-pressed="${arr.includes(o)}" ${dis}>${esc(o)}</button>`).join('')}</div></label>`}
+  if(f.t==='textarea')return`<label class="w">${lab}<textarea name="${f.k}" id="${id}" ${dis}>${esc(v)}</textarea></label>`;
+  return`<label class="${w}">${lab}<input name="${f.k}" id="${id}" type="${f.t==='number'?'number':f.t}" ${f.t==='number'?'step="any" inputmode="decimal"':''} value="${esc(v)}" ${f.ro?'readonly':''} ${dis}></label>`}
+function formHTML(c,r,isNew){
+  const groups=[];let cur={l:null,fs:[]};
+  for(const f of E[c].fields){if(f.t==='sep'){if(cur.fs.length||cur.l)groups.push(cur);cur={l:f.l,fs:[]}}else cur.fs.push(f)}
+  groups.push(cur);
+  return`<form id="dForm" onsubmit="return false">${groups.map((g,i)=>g.l?`<details class="sec" ${isNew||i<2?'open':''}><summary>${esc(g.l)}</summary><div class="in"><div class="form">${g.fs.map(f=>fieldHTML(c,f,r)).join('')}</div></div></details>`:`<div class="card" style="margin-bottom:12px"><div class="form">${g.fs.map(f=>fieldHTML(c,f,r)).join('')}</div></div>`).join('')}</form>`}
+function readForm(c){
+  const fm=$('#dForm'),o={};
+  for(const f of E[c].fields){if(f.t==='sep'||f.ro)continue;const e=fm.elements[f.k];if(!e)continue;
+    if(f.t==='bool')o[f.k]=e.checked;else if(f.t==='number')o[f.k]=e.value===''?'':+e.value;else if(f.t==='refs'||f.t==='tags'){try{o[f.k]=JSON.parse(e.value)}catch(_){o[f.k]=[]}}else o[f.k]=e.value.trim()}
+  return o}
+
+/* ---------- fenêtres de confirmation ---------- */
+function ask(html,ok='Confirmer',danger=false,cancel='Annuler'){
+  return new Promise(res=>{const m=$('#modal');$('#mbox').innerHTML=html+`<div class="acts" style="justify-content:flex-end;margin-top:16px">${cancel?`<button class="ghost" data-m="0">${esc(cancel)}</button>`:''}<button class="${danger?'red':'pri'}" data-m="1">${esc(ok)}</button></div>`;
+    m.classList.add('on');const done=v=>{m.classList.remove('on');m.onclick=null;res(v)};m.onclick=e=>{const b=e.target.closest('[data-m]');if(b)done(b.dataset.m==='1');else if(e.target===m)done(false)};setTimeout(()=>{const b=$('#mbox [data-m="1"]');b&&b.focus()},20)})}
+/* =========================================================
+   4. Fiche détaillée (panneau latéral)
+   ========================================================= */
+let D=null;
+function openRec(c,id,preset){
+  let r=id?byId(c,id):Object.assign({agent:defAgent()},preset||{});
+  if(id&&!r)return toast('Élément introuvable');
+  if(c==='visites'&&r.bienId&&!r.adresseBien)r=Object.assign({},r,{adresseBien:adrBien(r.bienId)});
+  if(c==='biens'&&r.prix&&!n(r.honoraires))r=Object.assign({},r,{honoraires:honoBien(r)});
+  if(c==='transactions'){const pc=pct3g(r);r=Object.assign({},r,{part3gPct:pc,part3g:n(r.honoraires)?part3gOf(Object.assign({},r,{part3gPct:pc})):'',commission:n(r.honoraires)?netOf(Object.assign({},r,{part3gPct:pc})):(r.commission||'')})}
+  if(!id){for(const f of E[c].fields)if(f.t==='select'&&r[f.k]==null&&f.k!=='agent')r[f.k]=f.o[0];
+    if(c==='biens')r.ref=nextRef();if(c==='visites'||c==='actions'||c==='depenses'||c==='trajets')r.date=r.date||today();}
+  D={c,id:id||null,r};
+  const dr=$('#drawer');
+  dr.innerHTML=`<div class="dh"><div class="t"><div class="sub" style="margin:0 0 4px">${esc(E[c].title)}</div><h2 id="dTitle">${esc(id?LBL[c](r):'Nouveau : '+E[c].one)}</h2><div class="sub" id="dSub">${id?subLine(c,r):''}</div></div><button class="ghost" data-close="1" aria-label="Fermer">${ico('x')}</button></div>
+   <div class="db" id="dBody">${id?`<div id="dSyn">${synHTML(c,r)}</div>`:''}${formHTML(c,r,!id)}<div id="dExtra">${id?extraHTML(c,r):''}</div></div>
+   <div class="df">${id&&canWrite?`<button class="ghost" data-del="1" style="color:var(--red)">Supprimer</button>`:''}${id?footActions(c,r):''}<span class="sp"></span><button class="ghost" data-close="1">Fermer</button>${canWrite?`<button class="pri" data-save="1">Enregistrer</button>`:''}</div>`;
+  dr.classList.add('on');$('#ov').classList.add('on');document.body.style.overflow='hidden';
+  setTimeout(()=>{const f=dr.querySelector('#dForm input:not([readonly]):not([type=checkbox]),#dForm select');if(f&&!id)f.focus()},60)}
+function closeRec(){$('#drawer').classList.remove('on');$('#ov').classList.remove('on');document.body.style.overflow='';D=null}
+function refreshRec(){if(!D||!D.id)return;const r=byId(D.c,D.id);if(!r)return closeRec();D.r=r;const s=$('#dSyn');if(s)s.innerHTML=synHTML(D.c,r);const x=$('#dExtra');if(x)x.innerHTML=extraHTML(D.c,r);const t=$('#dSub');if(t)t.innerHTML=subLine(D.c,r)}
+function nextRef(){const y=new Date().getFullYear();const k=S.biens.map(b=>(String(b.ref||'').match(new RegExp('^LC-'+y+'-(\\d+)$'))||[])[1]).filter(Boolean).map(Number);return'LC-'+y+'-'+String((k.length?Math.max(...k):0)+1).padStart(3,'0')}
+function subLine(c,r){
+  if(c==='contacts')return[tag(r.categorie),esc(r.ville||''),r.agent?'<span class="ag">'+esc(r.agent)+'</span>':''].filter(Boolean).join(' · ');
+  if(c==='biens')return[tag(r.statut),esc([r.type,r.ville].filter(Boolean).join(' · '))].join(' ');
+  if(c==='mandats')return tag(mandatEtat(r));
+  if(c==='transactions')return tag(r.etape);
+  if(c==='estimations')return tag(r.statut);
+  if(c==='taches')return tag(tacheStatut(r));
+  return r.agent?'<span class="ag">'+esc(r.agent)+'</span>':''}
+const fact=(l,v)=>v||v===0?`<div class="fact"><b title="${esc(String(v).replace(/<[^>]+>/g,''))}">${v}</b><span>${l}</span></div>`:'';
+function synHTML(c,r){
+  if(c==='contacts'){const gm=r.email?`<a href="https://mail.google.com/mail/u/0/#search/${encodeURIComponent(r.email)}" target="_blank" rel="noopener">${esc(r.email)}</a>`:'';
+    return`<div class="facts" style="margin-bottom:14px">${fact('Téléphone',esc(r.tel))}${fact('E-mail',gm)}${fact('Origine',esc(r.origine))}${fact('Dernier contact',dfr(r.dernierContact))}${fact('Prochaine relance',r.relance?`<span class="${r.relance<=today()?'late':''}">${dfr(r.relance)}</span>`:'')}${fact('Créé le',dfr(r.creeLe))}</div>`}
+  if(c==='biens'){const cover=r.photos&&r.photos[0]?`<img src="${photoUrl(r.photos[0])}" alt="Photo principale du bien">`:`<div style="aspect-ratio:4/3;border-radius:12px;background:var(--soft);display:grid;place-items:center;color:var(--muted);font-size:13px">Pas encore de photo</div>`;
+    const np=nextPoint(r);
+    return`<div class="syn">${cover}<div><div style="font:800 26px Montserrat,Arial,sans-serif;color:var(--acc)">${eur(r.prix)||'Prix à définir'}</div><div class="sub" style="margin-bottom:10px">${esc([r.adresse,r.cp,r.ville].filter(Boolean).join(', '))}</div>
+     <div class="facts">${fact('Surface',r.surface?r.surface+' m²':'')}${fact('Terrain',r.terrain?nf.format(r.terrain)+' m²':'')}${fact('Pièces / ch.',r.pieces?(r.pieces+(r.chambres?' / '+r.chambres:'')):'')}${fact('DPE / GES',r.dpe||r.ges?(r.dpe||'–')+' / '+(r.ges||'–'):'')}${fact('Honoraires',eur(r.honoraires))}
+     ${fact('En ligne depuis',r.dateEnLigne?dureeDepuis(r.dateEnLigne):'')}${fact('Point vendeur',np&&SUIVI_VENDEUR.includes(r.statut)?`<span class="${np<=today()?'late':''}">${np<=today()?'à faire':enJ(np)}</span>`:'')}${fact('Référence',esc(r.ref))}</div></div></div>`}
+  if(c==='recherches'){const ct=byId('contacts',r.contactId);return`<div class="facts" style="margin-bottom:14px">${fact('Contact',ct?`<a href="#" data-open="contacts" data-id="${esc(ct.id)}">${esc(cName(ct))}</a>`:'')}${fact('Téléphone',esc(ct&&ct.tel))}${fact('Budget',(r.budgetMin?eur(r.budgetMin)+' – ':'')+eur(r.budgetMax))}${fact('Financement',esc(finTxt(r)))}${fact('Délai',esc(r.delai))}${fact('Avancement',esc(r.avancement))}</div>`}
+  if(c==='mandats'){const e=mandatEtat(r);return`<div class="facts" style="margin-bottom:14px">${fact('Statut',tag(e))}${fact('Fin du mandat',r.dateFin?dfr(r.dateFin)+' · '+enJ(r.dateFin):'')}${fact('Prix',eur(r.prix))}${fact('Honoraires',eur(r.honoraires))}</div>`}
+  if(c==='transactions'){const i=ETAPES.indexOf(r.etape);const pct=i<0?0:Math.round((i+1)/ETAPES.length*100);
+    const dl=[['Fin des conditions',r.finConditions],['Signature prévue',r.dateSignature]].filter(x=>x[1]&&r.etape!=='Vente réalisée').map(x=>fact(x[0],`<span class="${x[1]<=addDays(7)?'late':''}">${dfr(x[1])} · ${enJ(x[1])}</span>`)).join('');
+    return`<div class="card" style="margin-bottom:14px"><div class="sub">Avancement : ${esc(r.etape||'')} (${i+1>0?i+1:'–'}/${ETAPES.length})</div><div class="meter"><i style="width:${pct}%"></i></div><div class="facts" style="margin-top:10px">${fact('Prix affiché',eur(r.prixAffiche))}${fact('Offre',eur(r.prixOffre))}${fact('Accepté',eur(r.prixAccepte))}${fact('Honoraires',eur(r.honoraires))}${dl}</div></div>`}
+  if(c==='estimations')return`<div class="facts" style="margin-bottom:14px">${fact('Vendeur',esc(lbl('contacts',r.contactId)))}${fact('Rendez-vous',r.dateRdv?dfr(r.dateRdv)+(r.heureRdv?' '+esc(r.heureRdv):''):'')}${fact('Fourchette',r.prixMin||r.prixMax?eur(r.prixMin)+' – '+eur(r.prixMax):'')}${fact('Conseillé',eur(r.prixConseille))}</div>`;
+  return''}
+function footActions(c,r){
+  const b=(k,l)=>canWrite?`<button class="ghost" data-act="${k}">${l}</button>`:'';
+  if(c==='biens')return b('point','Point vendeur fait aujourd\'hui')+b('fichepdf','Fiche PDF')+(r.id?`<button class="ghost" data-fiche="b">${ico('mandats')} Fiche descriptive</button>`:'')+(canWrite&&r.id?`<button class="ghost" data-mpdf="1">${ico('up')} Déposer le mandat (PDF)</button>`:'');
+  if(c==='mandats'&&r.id)return`<button class="ghost" data-act="bilan">${ico('pdf')} Bilan de fin de mandat (PDF)</button><button class="pri" data-fiche="m">${ico('mandats')} Fiche descriptive</button>`+(canWrite?`<button class="ghost" data-mpdf="1">${ico('up')} Lire le mandat (PDF)</button>`:'');
+  if(c==='estimations')return(r.bienId?'':b('est2bien','Créer la fiche bien'))+b('est2mandat','Créer le mandat');
+  if(c==='contacts')return`<button class="ghost" data-act="qr">${ico('phone')} Ajouter à mon téléphone</button>`+b('rgpd','Exporter ses données (RGPD)');
+  if(c==='recherches')return'';
+  if(c==='visites')return(r.id&&canWrite?`<button class="pri" data-act="dictee">🎤 Dicter le compte rendu</button>`:'')+`<button class="ghost" data-act="msgveille">${ico('phone')} Message de confirmation (J-1)</button><button class="ghost" data-act="bonvisite">${ico('pdf')} Bon de visite (PDF)</button>`;
+  if(c==='taches'&&/^bilan2?-/.test(r.id||''))return`<button class="pri" data-act="bilan">${ico('pdf')} Bilan de fin de mandat (PDF)</button>`+(r.statut!=='Terminé'?b('tdone','Marquer terminée'):'');
+  if(c==='taches'&&/^avis-[vt]-/.test(r.id||''))return`<button class="pri" data-act="avis">Préparer la demande d'avis</button>`+(r.statut!=='Terminé'?b('tdone','Marquer terminée'):'');
+  if(c==='taches'&&/^vveil-/.test(r.id||'')){const v=byId('visites',r.id.slice(6));return(v?`<button class="pri" data-act="msgveille">${ico('phone')} Ouvrir le message</button>`:'')+(r.statut!=='Terminé'?b('tdone','Marquer terminée'):'')}
+  if(c==='transactions'&&r.id)return`<button class="ghost" data-act="mailnot">${ico('documents')} Mail au notaire</button>`;
+  if(c==='taches'&&r.statut!=='Terminé')return b('tdone','Marquer terminée');
+  return''}
+
+/* ---------- sections liées ---------- */
+function relList(title,col,rows,preset,fmt){
+  const pr=preset?esc(JSON.stringify(preset)):'';
+  return`<div class="card rel" style="margin-bottom:12px"><h3>${esc(title)} <span class="sub" style="font:500 13px Montserrat">${rows.length||''}</span>${canWrite&&preset?`<button class="more" data-new="${col}" data-preset="${pr}">+ Ajouter</button>`:''}</h3>
+   ${rows.length?`<div class="list">${rows.map(x=>`<div class="it" data-open="${col}" data-id="${esc(x.id)}"><span class="dot"></span><div class="g">${fmt?fmt(x):esc(LBL[col](x))}</div></div>`).join('')}</div>`:'<div class="sub">Aucun élément.</div>'}</div>`}
+function docsSection(preset){
+  preset=Object.fromEntries(Object.entries(preset).filter(x=>x[1]));if(!Object.keys(preset).length)return'';
+  const rows=S.documents.filter(d=>Object.entries(preset).every(([k,v])=>d[k]===v));
+  const up=assets&&canWrite?`<div class="filters" style="margin:10px 0 0"><select id="upCat" aria-label="Catégorie">${DOC_CATS.map(x=>`<option>${esc(x)}</option>`).join('')}</select><button class="ghost sm" data-upload="docs" data-preset="${esc(JSON.stringify(preset))}">${ico('up')} Déposer un fichier</button></div>`:'';
+  return`<div class="card rel" style="margin-bottom:12px"><h3>Documents <span class="sub" style="font:500 13px Montserrat">${rows.length||''}</span></h3>${rows.length?`<div class="list">${rows.map(d=>`<div class="it" data-open="documents" data-id="${esc(d.id)}"><span class="dot n"></span><div class="g"><span class="b">${esc(d.nom)}</span><div class="sub">${esc(d.categorie)} · ${dfr(d.creeLe)}${photoUrl(d.assetId)?` · <a href="${photoUrl(d.assetId)}" target="_blank" rel="noopener" data-stop="1">ouvrir</a>`:''}</div></div></div>`).join('')}</div>`:'<div class="sub">Aucun document.</div>'}${up}${!assets?'<div class="sub" style="margin-top:8px">Le dépôt de fichiers demande un accès Éditeur ou Contributeur à l\'outil.</div>':''}</div>`}
+const visFmt=v=>`${dfr(v.date)} · ${esc(lbl('biens',v.bienId))} · ${esc(lbl('contacts',v.acquereurId))} ${tag(v.interet)}`;
+const rdvFmt=x=>`${dfr(x.date)}${x.heure?' '+esc(x.heure):''} · <span class="b">${esc(x.titre)}</span> <span class="sub">${esc(x.type||'')}</span>`;
+const tFmt=x=>`<span class="b">${esc(x.titre)}</span> ${tag(tacheStatut(x))} <span class="sub">${dfr(x.echeance)}</span>`;
+function extraHTML(c,r){
+  const id=r.id;let h='';
+  if(c==='contacts'&&isPart(r))h+=partExtra(r);
+  if(c==='contacts'){
+    const hist=[...(r.historique||[])].sort((a,b)=>String(b.d).localeCompare(a.d));
+    h+=`<div class="card" style="margin-bottom:12px"><h3>Historique des échanges</h3>${canWrite?`<div class="form" style="margin-bottom:10px"><label>Type<select id="hType">${ECHANGES.map(x=>`<option>${x}</option>`).join('')}</select></label><label>Date<input type="date" id="hDate" value="${today()}"></label><label class="w">Ce qui s'est dit<textarea id="hTxt" style="min-height:64px"></textarea></label><label class="w" style="flex-direction:row;gap:8px"><button class="ghost sm" data-hist="1">Ajouter à l'historique</button></label></div>`:''}
+     <div class="list hist">${hist.length?hist.map(x=>`<div class="it"><span class="dot n"></span><div class="g"><span class="b">${esc(x.type)}</span> · <span class="sub">${dfr(x.d)}${x.par?' · '+esc(x.par):''}</span><div style="white-space:pre-wrap">${esc(x.txt)}</div></div></div>`).join(''):'<div class="sub">Aucun échange enregistré.</div>'}</div></div>`;
+    h+=relList('Biens (vendeur)','biens',S.biens.filter(b=>(b.vendeurs||[]).includes(id)),{vendeurs:[id]});
+    h+=relList('Recherches acquéreur','recherches',S.recherches.filter(x=>x.contactId===id),{contactId:id});
+    h+=relList('Estimations','estimations',S.estimations.filter(x=>x.contactId===id),{contactId:id,adresse:r.adresse||'',ville:r.ville||''});
+    h+=relList('Mandats','mandats',S.mandats.filter(x=>x.vendeurId===id||(x.mandants||[]).includes(id)),{vendeurId:id});
+    h+=relList('Visites','visites',S.visites.filter(x=>x.acquereurId===id),{acquereurId:id},visFmt);
+    h+=relList('Offres et ventes','transactions',S.transactions.filter(x=>x.acquereurId===id||x.vendeurId===id),{acquereurId:id});
+    h+=relList('Rendez-vous','rdv',S.rdv.filter(x=>x.contactId===id).sort((a,b)=>String(b.date).localeCompare(a.date)),{contactId:id,titre:'RDV '+cName(r)},rdvFmt);
+    h+=relList('Tâches','taches',S.taches.filter(x=>x.contactId===id),{contactId:id},tFmt);
+    h+=relList('Actions de prospection','actions',S.actions.filter(x=>x.contactId===id),{contactId:id});
+    h+=docsSection({contactId:id});}
+  if(c==='biens')h+=travauxCard(r)+fichesCard(r)+(r.id?dvfCard(r,'bien'):'');
+  if(c==='biens'){
+    const ph=r.photos||[];
+    h+=`<div class="card" style="margin-bottom:12px"><h3>Photographies <span class="sub" style="font:500 13px Montserrat">${ph.length||''}</span>${assets&&canWrite?`<button class="more" data-upload="photos">+ Ajouter des photos</button>`:''}</h3>${ph.length?`<div class="photos">${ph.map((p,i)=>`<figure><a href="${photoUrl(p)}" target="_blank" rel="noopener" data-stop="1"><img src="${photoUrl(p)}" alt="Photo ${i+1}" loading="lazy"></a>${canWrite?`<div>${i?`<button class="ghost" data-cover="${i}">En couverture</button>`:'<span class="tag ok">Couverture</span>'}<button class="ghost" data-unphoto="${i}" aria-label="Retirer la photo">×</button></div>`:''}</figure>`).join('')}</div>`:`<div class="sub">${assets?'Ajoutez les photos du bien (JPEG, PNG, WebP).':'L\'ajout de photos demande un accès Éditeur ou Contributeur.'}</div>`}</div>`;
+    const ms=matchesForBien(r,50);
+    h+=`<div class="card" style="margin-bottom:12px"><h3>Acquéreurs correspondants <span class="sub" style="font:500 13px Montserrat">${ms.length||''}</span></h3>${!A_VENDRE.includes(r.statut)?'<div class="sub">Le rapprochement s\'active quand le bien est « En commercialisation » ou « Mandat à signer ».</div>':ms.length?`<div class="list">${ms.map(x=>{const ct=byId('contacts',x.a.contactId);return`<div class="it" data-open="recherches" data-id="${esc(x.a.id)}"><span class="dot ${x.m.score>=80?'r':''}"></span><div class="g"><span class="b">${esc(ct?cName(ct):'Acquéreur')}</span> <span class="sub">${esc(ct?ct.tel||'':'')} · budget ${eur(x.a.budgetMax)}</span><div>${matchHTML(x.m)}</div></div></div>`}).join('')}</div>`:'<div class="sub">Aucun acquéreur actif ne correspond pour l\'instant.</div>'}</div>`;
+    const vend=(r.vendeurs||[])[0]||'';
+    h+=relList('Mandats','mandats',S.mandats.filter(x=>x.bienId===id),{bienId:id,vendeurId:vend,prix:r.prix||'',honoraires:r.honoraires||''});
+    h+=relList('Estimations','estimations',S.estimations.filter(x=>x.bienId===id),{bienId:id,contactId:vend,adresse:r.adresse||'',ville:r.ville||''});
+    h+=relList('Visites','visites',S.visites.filter(x=>x.bienId===id).sort((a,b)=>String(b.date).localeCompare(a.date)),{bienId:id},visFmt);
+    h+=relList('Offres et ventes','transactions',S.transactions.filter(x=>x.bienId===id),{bienId:id,vendeurId:vend,prixAffiche:r.prix||'',honoraires:'',etape:'Offre reçue',dateOffre:today()});
+    h+=relList('Rendez-vous','rdv',S.rdv.filter(x=>x.bienId===id),{bienId:id,titre:'RDV '+(r.adresse||'')},rdvFmt);
+    h+=relList('Tâches','taches',S.taches.filter(x=>x.bienId===id),{bienId:id},tFmt);
+    h+=docsSection({bienId:id});}
+  if(c==='recherches'){
+    const ms=matchesForRech(r,50);
+    h+=`<div class="card" style="margin-bottom:12px"><h3>Biens correspondants <span class="sub" style="font:500 13px Montserrat">${ms.length||''}</span></h3>${ms.length?`<div class="list">${ms.map(x=>`<div class="it" data-open="biens" data-id="${esc(x.b.id)}"><span class="dot ${x.m.score>=80?'r':''}"></span><div class="g"><span class="b">${esc(x.b.adresse||x.b.ref)}</span> <span class="sub">${esc(x.b.ville||'')} · ${esc(x.b.type||'')} · ${eur(x.b.prix)}</span><div>${matchHTML(x.m)}</div></div></div>`).join('')}</div>`:'<div class="sub">Aucun bien en commercialisation ne correspond pour l\'instant.</div>'}</div>`;
+    if(r.contactId)h+=relList('Visites de cet acquéreur','visites',S.visites.filter(x=>x.acquereurId===r.contactId),{acquereurId:r.contactId},visFmt);}
+  if(c==='visites'){h+=relList('Rappels de cette visite','taches',S.taches.filter(x=>['vprev-','vveil-','vpiece-','vret-','vrel-','avis-v-'].some(p=>x.id===p+id)),null,tFmt);if(r.acquereurId)h+=docsSection({contactId:r.acquereurId});}
+  if(c==='estimations'&&r.bienId)h+=travauxCard(byId('biens',r.bienId)||{});
+  if(c==='estimations'&&r.id){const b=byId('biens',r.bienId)||{};h+=dvfCard({ville:r.ville||b.ville,adresse:r.adresse||b.adresse,type:r.type||b.type,surface:r.surface||b.surface},'est')}
+  if(c==='estimations'||c==='mandats')h+=docsSection(c==='estimations'?{contactId:r.contactId||'',bienId:r.bienId||''}:{bienId:r.bienId||''});
+  if(c==='transactions'){h+=relList('Visites du bien par cet acquéreur','visites',S.visites.filter(x=>x.bienId===r.bienId&&(!r.acquereurId||x.acquereurId===r.acquereurId)),{bienId:r.bienId,acquereurId:r.acquereurId},visFmt);h+=docsSection({transactionId:id});}
+  if(c==='documents'&&photoUrl(r.assetId)){const im=/^image\//.test(r.mime||'');h+=`<div class="card"><h3>Fichier</h3>${im?`<img src="${photoUrl(r.assetId)}" alt="" style="max-width:100%;border-radius:10px">`:''}<p><a class="btn" href="${photoUrl(r.assetId)}" target="_blank" rel="noopener">Ouvrir ${esc(r.fichier||'le fichier')}</a></p></div>`}
+  if(r.maj)h+=`<p class="sub">Créé le ${dfr(r.creeLe)}${r.creePar?' par '+esc(r.creePar):''} · modifié le ${dfr(String(r.maj).slice(0,10))}${r.majPar?' par '+esc(r.majPar):''}</p>`;
+  return h}
+
+/* ---------- enregistrement ---------- */
+async function checkDup(c,d,id){
+  if(c==='contacts'){const dup=S.contacts.find(x=>x.id!==id&&dupReason(d,x).length);
+    if(dup){const go=await ask(`<h2>Contact déjà existant ?</h2><p><b>${esc(cName(dup))}</b> (${esc(dup.tel||dup.email||'')}) ressemble à ce contact : ${esc(dupReason(d,dup).join(', '))}.</p><p class="sub">Vous pourrez fusionner les deux fiches depuis Contacts si besoin.</p>`,'Enregistrer quand même',false,'Annuler');return go}}
+  if(c==='biens'&&d.adresse){const a=norm(d.adresse)+'|'+norm(d.ville);const dup=S.biens.find(x=>x.id!==id&&norm(x.adresse)+'|'+norm(x.ville)===a);
+    if(dup){return ask(`<h2>Bien déjà enregistré ?</h2><p>Le bien <b>${esc(LBL.biens(dup))}</b> a la même adresse.</p>`,'Enregistrer quand même',false,'Annuler')}}
+  return true}
+const GCAL={Manon:'7e82ab7cf1f07ccdb4b989c3b109935ba8dcde469d0f53d86046d0f4d05c8117@group.calendar.google.com',Nathalie:'11f98fccefc23fba3e430828ff670b9432f9716913e64da01fe2b898f1d671a8@group.calendar.google.com'};
+async function createEvent(o){
+  const allDay=!o.heure;let end;const dur=o.duree==='30 min'?30:o.duree==='1 h 30'?90:o.duree==='2 h'?120:60;
+  if(allDay||o.duree==='Journée')end=addTo(o.date,1)+'T00:00:00';else{const[h,m]=o.heure.split(':').map(Number);const t=h*60+(m||0)+dur;end=t>=1440?o.date+'T23:59:00':o.date+'T'+pad(Math.floor(t/60))+':'+pad(t%60)+':00'}
+  const args={summary:o.summary,startTime:o.date+'T'+(allDay||o.duree==='Journée'?'00:00':o.heure)+':00',endTime:end,allDay:allDay||o.duree==='Journée',description:o.description||'',location:o.location||''};const cal=GCAL[o.agent];let r;
+  try{r=await mcp.callTool('Google Calendar','create_event',cal?Object.assign({calendarId:cal},args):args,{cache:false})}
+  catch(e){if(!cal||['needs_reauth','server_not_connected','not_in_manifest','approval_required','blocked_by_policy'].includes(e&&e.code))throw e;r=await mcp.callTool('Google Calendar','create_event',args,{cache:false});o._fallback=true}
+  const p=r&&r.payload;return p&&(p.id?p:(p.event||null))}
+async function saveRec(btn){
+  if(!D)return;const{c,id}=D;const d=readForm(c);
+  const miss=E[c].fields.filter(f=>f.req&&(d[f.k]===''||d[f.k]==null));
+  if(miss.length)return toast('À remplir : '+miss.map(f=>f.l).join(', '));
+  if(!(await checkDup(c,d,id)))return;
+  if(c==='trajets'&&id&&/^auto-/.test(id)){const o0=byId(c,id);if(o0&&(n(o0.km)!==n(d.km)||o0.motif!==d.motif))d.corrige=true}
+  if(c==='biens'){const o0=id?byId(c,id):null;const auto=!n(d.honoraires)||(o0&&o0.honoAuto&&n(d.honoraires)===n(o0.honoraires)&&(n(d.prix)!==n(o0.prix)||n(d.honoPct)!==n(o0.honoPct)));
+    if(auto&&n(d.prix)){d.honoraires=honoCalc(d.prix,d.honoPct,(o0&&n(d.prix)===n(o0.prix))?o0.prixNet:0);d.honoAuto=true}else if(o0&&n(d.honoraires)!==n(o0.honoraires))d.honoAuto=false}
+  if(c==='transactions'&&!n(d.honoraires)&&d.bienId){const b0=byId('biens',d.bienId);const h=honoBien(b0,n(d.prixAccepte)||n(d.prixOffre)||n(d.prixAffiche));if(h)d.honoraires=h}
+  if(c==='transactions'){const old0=id?byId(c,id):null;const keep=old0&&old0.agent===d.agent&&old0.part3gPct!=null&&old0.part3gPct!=='';d.part3gPct=keep?n(old0.part3gPct):n(rg(d.agent||defAgent()).part3g);d.part3g=part3gOf(d);d.commission=netOf(d)}
+  const old=id?byId(c,id):null;
+  if(!id&&c==='biens')d.ref=nextRef();
+  if(btn)btn.disabled=true;
+  let warn='';
+  const evDate=c==='estimations'?d.dateRdv:d.date;
+  if(['rdv','visites','estimations'].includes(c)&&d.gcal&&!(old&&old.gcalId)&&evDate&&mcp){
+    try{const summary=c==='rdv'?d.titre+(d.type?' ('+d.type+')':''):c==='visites'?(d.type||'Visite')+' – '+lbl('biens',d.bienId)+' – '+lbl('contacts',d.acquereurId):'Estimation – '+lbl('contacts',d.contactId)+' – '+(d.adresse||'');
+      const ev=await createEvent({agent:d.agent||defAgent(),summary,date:evDate,heure:c==='estimations'?d.heureRdv:d.heure,duree:d.duree,description:d.notes||d.commentaires||'',location:c==='rdv'?d.lieu:c==='estimations'?[d.adresse,d.ville].filter(Boolean).join(', '):(d.adresseBien||adrBien(d.bienId)||lbl('biens',d.bienId))});
+      if(ev&&ev.id){d.gcalId=ev.id;d.gcalUrl=ev.htmlLink||''}}catch(e){warn=e&&e.code==='server_not_connected'?' (Google Agenda non connecté)':' (pas ajouté à Google Agenda)'}}
+  try{const nid=await put(c,id,d);await afterSave(c,nid,Object.assign({},old||{},d),old);
+    toast((d.gcalId&&!(old&&old.gcalId)?'Enregistré et ajouté à Google Agenda':(id?'Modifications enregistrées':'Ajouté'))+warn);
+    if(!id&&!['depenses','trajets','actions','rdv','taches'].includes(c)){closeRec();openWhenReady(c,nid)}else closeRec()}
+  catch(_){if(btn)btn.disabled=false}}
+
+function openWhenReady(c,id,tries=0){if(byId(c,id))return openRec(c,id);if(tries<30)setTimeout(()=>openWhenReady(c,id,tries+1),100)}
+/* =========================================================
+   5. Pages
+   ========================================================= */
+/* ---------- événements (agenda) ---------- */
+const gcache={};
+function eventsBetween(a,b){
+  const ev=[];const inR=d=>d&&d>=a&&d<=b;
+  S.rdv.filter(mine).forEach(x=>{if(inR(x.date))ev.push({date:x.date,heure:x.heure||'',title:x.titre||x.type,sub:[x.type,lbl('contacts',x.contactId)].filter(Boolean).join(' · '),col:'rdv',id:x.id,agent:x.agent,gid:x.gcalId})});
+  S.visites.filter(mine).forEach(x=>{if(inR(x.date))ev.push({date:x.date,heure:x.heure||'',title:(x.type||'Visite')+' · '+(lbl('biens',x.bienId)||''),sub:lbl('contacts',x.acquereurId),col:'visites',id:x.id,agent:x.agent,kind:'v',gid:x.gcalId})});
+  S.estimations.filter(mine).forEach(x=>{if(inR(x.dateRdv))ev.push({date:x.dateRdv,heure:x.heureRdv||'',title:'Estimation · '+(x.adresse||lbl('contacts',x.contactId)),sub:lbl('contacts',x.contactId),col:'estimations',id:x.id,agent:x.agent,gid:x.gcalId})});
+  S.transactions.filter(mine).forEach(x=>{if(inR(x.dateCompromis)&&['Compromis en préparation','Offre acceptée'].includes(x.etape))ev.push({date:x.dateCompromis,heure:'',title:'Compromis · '+lbl('biens',x.bienId),col:'transactions',id:x.id,agent:x.agent});if(inR(x.dateSignature)&&x.etape!=='Vente réalisée'&&x.etape!=='Annulée')ev.push({date:x.dateSignature,heure:'',title:'Acte · '+lbl('biens',x.bienId),col:'transactions',id:x.id,agent:x.agent})});
+  const g=gcache[a+'|'+b];const mineG=new Set([...S.rdv,...S.visites,...S.estimations].map(x=>x.gcalId).filter(Boolean));
+  if(g&&g.events)g.events.forEach(e=>{if(!e||e.status==='cancelled'||mineG.has(e.id))return;const st=e.start||{};const d=(st.dateTime||st.date||'').slice(0,10);if(!inR(d))return;ev.push({date:d,heure:st.dateTime?st.dateTime.slice(11,16):'',title:e.summary||'(sans titre)',sub:'Google Agenda',kind:'g',url:typeof e.htmlLink==='string'&&e.htmlLink.startsWith('https://www.google.com/calendar/')?e.htmlLink:''})});
+  return ev.sort((x,y)=>(x.date+(x.heure||'00:00')).localeCompare(y.date+(y.heure||'00:00')))}
+async function fetchG(a,b){
+  const k=a+'|'+b;if(!mcp||gcache[k]&&(gcache[k].busy||Date.now()-gcache[k].at<300000))return;
+  gcache[k]=Object.assign(gcache[k]||{events:[]},{busy:true});
+  try{const q={startTime:a+'T00:00:00',endTime:b+'T23:59:00',orderBy:'startTime',pageSize:250},C={cache:{staleTime:120000,gcTime:600000}};
+    const r=await mcp.callTool('Google Calendar','list_events',q,C);let evs=(r.payload&&r.payload.events)||[];
+    for(const cal of Object.values(GCAL)){try{const r2=await mcp.callTool('Google Calendar','list_events',Object.assign({calendarId:cal},q),C);evs=evs.concat((r2.payload&&r2.payload.events)||[])}catch(_){}}
+    const seen=new Set();evs=evs.filter(e=>e&&(!e.id||!seen.has(e.id))&&(seen.add(e.id),true));
+    gcache[k]={events:evs,at:Date.now(),err:''}}
+  catch(e){gcache[k]={events:gcache[k].events||[],at:Date.now(),err:(e&&e.code)||'upstream_error'}}
+  if(['agenda','tableau'].includes(page())&&!$('#modal').classList.contains('on'))render()}
+const gErr={needs_reauth:'Reconnectez Google Agenda dans claude.ai (Paramètres → Connecteurs).',server_not_connected:'Google Agenda n\'est pas connecté pour ce compte.',not_in_manifest:'Accès à Google Agenda non autorisé pour cette page.',approval_required:'Autorisez l\'accès à Google Agenda.',blocked_by_policy:'Google Agenda est bloqué pour ce compte.'};
+function evHTML(e,cls=''){const attr=e.kind==='g'?(e.url?`data-href="${esc(e.url)}"`:''):`data-open="${e.col}" data-id="${esc(e.id)}"`;return`<div class="ev ${e.kind||''} ${cls}" ${attr} title="${esc(e.title+(e.sub?' – '+e.sub:''))}">${e.heure?esc(e.heure)+' ':''}${esc(e.title)}</div>`}
+
+/* ---------- tableau de bord ---------- */
+function vTableau(){
+  const t=today(),y=t.slice(0,4),B=S.biens.filter(mine),T=S.transactions.filter(mine);
+  const vendY=T.filter(x=>x.etape==='Vente réalisée'&&String(x.dateActe||x.dateSignature).startsWith(y));
+  const AF=affaires().filter(a=>agOk(a.agent));const caR=AF.filter(a=>a.etat==='Vendu'&&String(a.date).startsWith(y)).reduce((s,a)=>s+a.net,0);
+  const caP=AF.filter(a=>a.etat!=='Vendu').reduce((s,a)=>s+a.net,0);
+  const k=[['Biens en portefeuille',B.filter(b=>!HORS_PORTEFEUILLE.includes(b.statut)).length,'biens'],['Mandats actifs',S.mandats.filter(mine).filter(m=>['Actif','Expire bientôt'].includes(mandatEtat(m))).length,'mandats'],
+   ['Nouveaux contacts (30 j)',S.contacts.filter(mine).filter(c=>c.creeLe&&c.creeLe>=addDays(-30)).length,'contacts'],['Prospects acquéreurs actifs',S.recherches.filter(mine).filter(actifR).length,'acquereurs'],
+   ['Estimations réalisées ('+y+')',S.estimations.filter(mine).filter(e=>EST_STATUTS.indexOf(e.statut)>=2&&e.statut!=='Sans suite'&&String(e.dateRdv||e.creeLe).startsWith(y)).length,'estimations'],
+   ['Visites à venir',S.visites.filter(mine).filter(v=>v.date>=t).length,'visites'],['Offres en cours',T.filter(x=>OFFRES_EN_COURS.includes(x.etape)).length,'ventes'],['Ventes réalisées ('+y+')',new Set(AF.filter(a=>a.etat==='Vendu'&&String(a.date).startsWith(y)).map(a=>a.bienId)).size,'finances'],
+   ['CA net prévisionnel',eur(caP),'ventes'],['CA net réalisé ('+y+')',eur(caR),'statistiques']];
+  const ev=eventsBetween(t,addDays(7));fetchG(t,addDays(7));
+  const g=gcache[t+'|'+addDays(7)];
+  const tj=S.taches.filter(mine).filter(x=>x.statut!=='Terminé'&&(x.echeance===t||(x.priorite==='Haute'&&x.echeance&&x.echeance<=addDays(3)))).sort((a,b)=>PRIOS.indexOf(a.priorite||'Normale')-PRIOS.indexOf(b.priorite||'Normale'));
+  const rel=relancesDues();
+  const lastC=[...S.contacts].filter(mine).sort((a,b)=>String(b.creeLe+b.maj).localeCompare(a.creeLe+a.maj)).slice(0,6);
+  const lastA=[...S.activite].sort((a,b)=>String(b.t).localeCompare(a.t)).slice(0,8);
+  const lastB=[...B].sort((a,b)=>String(b.creeLe+b.maj).localeCompare(a.creeLe+a.maj)).slice(0,5);
+  const trx=T.filter(x=>!['Vente réalisée','Annulée','Bien en commercialisation'].includes(x.etape)).sort((a,b)=>ETAPES.indexOf(b.etape)-ETAPES.indexOf(a.etape));
+  let last='';
+  return`${pageHead((meAgent()?`<span class="hello">${av(meAgent(),'lg')}<span>Bonjour ${esc(meAgent())}</span></span>`:'<span class="hello"><span class="duo">'+av('Manon','lg')+av('Nathalie','lg')+'</span><span>Bonjour</span></span>'),esc(jourLong(t)).replace(/^./,m=>m.toUpperCase())+(ui.agent!=='Tout'?' · activité de '+esc(ui.agent):' · Manon et Nathalie'),addBtn('contacts','Nouveau contact')+(canWrite?`<button class="ghost" data-new="biens">${ico('plus')} Nouveau bien</button>`:''))}
+  ${remindBanner()}${dupBanner('tableau')}
+  <div class="kpis">${k.map(x=>`<div class="kpi" data-go="${x[2]}"><b>${x[1]}</b><span>${x[0]}</span></div>`).join('')}</div>
+  <div style="margin-bottom:22px">${objCard()}</div>
+  <div class="grid g2">
+   <div class="card"><h3>Rendez-vous à venir <button class="more" data-go="agenda">Agenda →</button></h3>${ev.length?ev.map(e=>{const sep=e.date!==last?`<div class="sub" style="margin:10px 0 4px;font-weight:600;text-transform:capitalize">${e.date===t?'Aujourd\'hui':esc(jourLong(e.date))}</div>`:'';last=e.date;return sep+evHTML(e)}).join('').replace(/class="ev /g,'style="margin-bottom:4px" class="ev '):'<div class="sub">Aucun rendez-vous dans les 7 prochains jours.</div>'}${g&&g.err&&gErr[g.err]?`<div class="sub" style="margin-top:8px">${esc(gErr[g.err])}</div>`:''}</div>
+   <div class="card"><h3>Tâches du jour <button class="more" data-go="taches">Toutes →</button></h3>${tj.length?`<div class="list">${tj.map(x=>`<div class="it"><input type="checkbox" data-tdone="${esc(x.id)}" aria-label="Terminer"><div class="g" data-open="taches" data-id="${esc(x.id)}"><span class="b">${esc(x.titre)}</span> ${x.priorite==='Haute'?tag('Haute'):''}<div class="sub">${esc([lbl('contacts',x.contactId),lbl('biens',x.bienId)].filter(Boolean).join(' · '))}</div></div></div>`).join('')}</div>`:'<div class="sub">Rien de prévu aujourd\'hui.</div>'}</div>
+   <div class="card"><h3>Relances en retard <span class="sub" style="font:500 13px Montserrat">${rel.length||''}</span></h3>${rel.length?`<div class="list">${rel.slice(0,10).map(relHTML).join('')}</div>`:'<div class="sub">Aucune relance en retard. Bravo.</div>'}</div>
+   <div class="card"><h3>Transactions en cours <button class="more" data-go="ventes">Pipeline →</button></h3>${trx.length?`<div class="list">${trx.slice(0,8).map(x=>{const dl=[x.finConditions,x.dateSignature].filter(d=>d&&d<=addDays(7)&&d>=t);return`<div class="it" data-open="transactions" data-id="${esc(x.id)}"><span class="dot ${dl.length?'r':'n'}"></span><div class="g"><span class="b">${esc(lbl('biens',x.bienId))}</span> ${tag(x.etape)}<div class="sub">${esc(lbl('contacts',x.acquereurId))}${x.prixAccepte||x.prixOffre?' · '+eur(x.prixAccepte||x.prixOffre):''}${dl.length?' · <span class="late">échéance '+enJ(dl[0])+'</span>':''}</div></div></div>`}).join('')}</div>`:'<div class="sub">Aucune offre ni compromis en cours.</div>'}</div>
+   <div class="card"><h3>Derniers contacts <button class="more" data-go="contacts">Tous →</button></h3>${lastC.length?`<div class="list">${lastC.map(c=>`<div class="it" data-open="contacts" data-id="${esc(c.id)}"><span class="dot"></span><div class="g"><span class="b">${esc(cName(c))}</span> ${tag(c.categorie)}<div class="sub">${esc([c.origine,dfr(c.creeLe)].filter(Boolean).join(' · '))}</div></div></div>`).join('')}</div>`:'<div class="sub">Aucun contact.</div>'}</div>
+   <div class="card"><h3>Biens récemment ajoutés <button class="more" data-go="biens">Tous →</button></h3>${lastB.length?`<div class="list">${lastB.map(b=>{const k2=matchesForBien(b).length;return`<div class="it" data-open="biens" data-id="${esc(b.id)}">${b.photos&&b.photos[0]?`<img class="thumb" src="${photoUrl(b.photos[0])}" alt="">`:'<span class="thumb"></span>'}<div class="g"><span class="b">${esc(b.adresse||b.ref)}</span> ${tag(b.statut)}<div class="sub">${esc([b.ville,b.type].filter(Boolean).join(' · '))} · ${eur(b.prix)}${k2?` · <span class="late">${k2} acquéreur${k2>1?'s':''}</span>`:''}</div></div></div>`}).join('')}</div>`:'<div class="sub">Aucun bien.</div>'}</div>
+   <div class="card" style="grid-column:1/-1"><h3>Dernières activités</h3>${lastA.length?`<div class="list">${lastA.map(a=>`<div class="it" ${a.refId&&byId(a.col,a.refId)?`data-open="${esc(a.col)}" data-id="${esc(a.refId)}"`:''}><span class="dot"></span><div class="g">${av(a.agent,'sm')} <span class="b">${esc(a.agent||'Quelqu\'un')}</span> ${esc(a.verbe)} <span class="sub">${esc((E[a.col]||{}).one||'')}</span> ${esc(a.label)}<div class="sub">${new Date(a.t).toLocaleString('fr-FR',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'})}</div></div></div>`).join('')}</div>`:'<div class="sub">Les actions de Manon et Nathalie apparaîtront ici.</div>'}</div>
+  </div>`}
+function relancesDues(){
+  const t=today(),R=[];
+  S.contacts.filter(mine).forEach(c=>{if(c.relance&&c.relance<=t)R.push({d:c.relance,k:'Relance contact',l:cName(c),s:c.tel||c.email||'',col:'contacts',id:c.id})});
+  S.visites.filter(mine).forEach(v=>{if(v.relance&&v.relance<=t)R.push({d:v.relance,k:'Après visite',l:lbl('contacts',v.acquereurId),s:lbl('biens',v.bienId),col:'visites',id:v.id})});
+  S.actions.filter(mine).forEach(a=>{const cc=byId('contacts',a.contactId);if(cc&&cc.relance&&cc.relance<=t)return;if(a.relance&&a.relance<=t&&a.resultat==='À relancer')R.push({d:a.relance,k:'Prospection',l:lbl('contacts',a.contactId)||a.type,s:a.adresse||'',col:'actions',id:a.id})});
+  S.biens.filter(mine).forEach(b=>{const p=nextPoint(b);if(p&&p<=t&&SUIVI_VENDEUR.includes(b.statut))R.push({d:p,k:'Point vendeur',l:(b.vendeurs||[]).map(x=>lbl('contacts',x)).join(', ')||b.adresse,s:b.adresse||'',col:'biens',id:b.id})});
+  S.taches.filter(mine).forEach(x=>{if(tacheLate(x))R.push({d:x.echeance,k:'Tâche',l:x.titre,s:lbl('contacts',x.contactId),col:'taches',id:x.id})});
+  S.mandats.filter(mine).forEach(m=>{const e=mandatEtat(m);if(e==='Expire bientôt'||e==='Expiré')R.push({d:m.dateFin,k:'Mandat '+e.toLowerCase(),l:lbl('biens',m.bienId),s:'N° '+(m.numero||'—'),col:'mandats',id:m.id})});
+  S.estimations.filter(mine).forEach(e=>{if(e.statut==='Avis de valeur à transmettre')R.push({d:e.dateRdv||t,k:'Avis de valeur',l:lbl('contacts',e.contactId),s:e.adresse||'',col:'estimations',id:e.id})});
+  return R.sort((a,b)=>String(a.d).localeCompare(b.d))}
+const relHTML=r=>`<div class="it" data-open="${r.col}" data-id="${esc(r.id)}"><span class="dot r"></span><div class="g"><span class="tag al">${esc(r.k)}</span> <span class="b">${esc(r.l)}</span><div class="sub">${esc(r.s)}${r.s?' · ':''}${r.d===today()?'aujourd\'hui':dfr(r.d)}</div></div></div>`;
+
+/* ---------- pages listes ---------- */
+function vList(c,title,sub,opt={}){return pageHead(title,sub,(opt.btn||'')+addBtn(c))+(opt.top||'')+listBlock(c,opt)}
+function vMandats(){
+  const M=S.mandats.filter(mine);const cnt=s=>M.filter(m=>mandatEtat(m)===s).length;
+  const top=`<div class="kpis">${[['Actifs','Actif'],['Expirent sous 30 jours','Expire bientôt'],['À signer','À signer'],['Expirés','Expiré'],['Terminés','Terminé']].map(([l,s])=>`<div class="kpi ${s==='Expire bientôt'&&cnt(s)?'alert':''}" data-fset="mandats|_etat|${s}"><b>${cnt(s)}</b><span>${l}</span></div>`).join('')}</div>`;
+  return vList('mandats','Mandats','Alertes automatiques 30 jours avant l\'échéance.',{top,btn:canWrite?`<button class="pri" data-fiche="new">${ico('mandats')} Nouvelle fiche descriptive</button><button class="ghost" data-mpdf="1">${ico('up')} Déposer un mandat (PDF)</button>`:''})}
+function vTaches(){
+  const rel=relancesDues();
+  const top=rel.length?`<div class="card" style="margin-bottom:18px"><h3>Relances à faire <span class="sub" style="font:500 13px Montserrat">${rel.length}</span></h3><div class="list">${rel.map(relHTML).join('')}</div></div>`:'';
+  return vList('taches','Tâches et relances','Tâches, relances contacts, suites de visites et points vendeurs.',{top})}
+function vDocuments(){
+  const btn=assets&&canWrite?`<select id="upCat" style="width:auto" aria-label="Catégorie">${DOC_CATS.map(x=>`<option>${esc(x)}</option>`).join('')}</select><button class="pri" data-upload="docs" data-preset="{}">${ico('up')} Déposer un fichier</button>`:'';
+  return pageHead('Documents','PDF et images (20 Mo max). Les fichiers Word sont à convertir en PDF avant dépôt.',btn)+(!assets?'<div class="banner i"><span class="g">Le dépôt de fichiers demande un accès Éditeur ou Contributeur à l\'outil.</span></div>':'')+listBlock('documents')}
+function vProspection(){
+  const t=today(),m=t.slice(0,7),A=S.actions.filter(mine);
+  const pros=S.contacts.filter(mine).filter(c=>String(c.categorie||'').startsWith('Prospect')).sort((a,b)=>String(a.relance||'9').localeCompare(b.relance||'9'));
+  const k=[['Actions ce mois',A.filter(a=>String(a.date).startsWith(m)).length],['Rendez-vous obtenus (mois)',A.filter(a=>String(a.date).startsWith(m)&&['Rendez-vous obtenu','Estimation obtenue','Mandat obtenu'].includes(a.resultat)).length],['Prospects suivis',pros.length],['À relancer',A.filter(a=>a.resultat==='À relancer'&&a.relance&&a.relance<=t).length+pros.filter(c=>c.relance&&c.relance<=t).length]];
+  const bySrc={};A.forEach(a=>bySrc[a.type]=(bySrc[a.type]||0)+1);const mx=Math.max(1,...Object.values(bySrc));
+  const web=`<div class="banner i"><span class="g"><b>Demandes du site lacabane-immo.com</b> : importées automatiquement depuis Gmail (contact + action + estimation). <span id="webStatus">${esc(webStatus||(mcp?'en attente':'Gmail indisponible dans cette vue'))}</span></span>${mcp&&canWrite?'<button class="sm" data-web="1">Vérifier maintenant</button>':''}</div>`;
+  return pageHead('Prospection','Appels, pige, recommandations, panneaux, portails : tout ce qui fait entrer des affaires.',addBtn('actions','Nouvelle action')+addBtn('contacts','Nouveau prospect').replace('data-new="contacts"','data-new="contacts" data-preset="'+esc(JSON.stringify({categorie:'Prospect vendeur'}))+'"'))+web
+   +`<div class="kpis">${k.map(x=>`<div class="kpi"><b>${x[1]}</b><span>${x[0]}</span></div>`).join('')}</div>
+   <div class="grid g2" style="margin-bottom:22px"><div class="card"><h3>Suivi des prospects</h3>${pros.length?`<div class="list">${pros.slice(0,12).map(c=>`<div class="it" data-open="contacts" data-id="${esc(c.id)}"><span class="dot ${c.relance&&c.relance<=t?'r':''}"></span><div class="g"><span class="b">${esc(cName(c))}</span> <span class="sub">${esc(c.origine||'')}</span><div class="sub">${esc(c.tel||c.email||'')}${c.relance?' · relance '+(c.relance<=t?'<span class="late">'+dfr(c.relance)+'</span>':dfr(c.relance)):''}</div></div></div>`).join('')}</div>`:'<div class="sub">Aucun prospect.</div>'}</div>
+   <div class="card"><h3>Origine des actions</h3>${Object.keys(bySrc).length?`<div class="bars">${Object.entries(bySrc).sort((a,b)=>b[1]-a[1]).map(([k2,v])=>`<div class="r"><span>${esc(k2)}</span><i style="width:${v/mx*100}%"></i><span class="num">${v}</span></div>`).join('')}</div>`:'<div class="sub">Aucune action enregistrée.</div>'}</div></div>
+   <h2 style="margin-bottom:12px">Historique des actions commerciales</h2>`+listBlock('actions')}
+
+/* ---------- pipeline ---------- */
+function vVentes(){
+  const T=S.transactions.filter(mine);const mode=ui.pv.mode||'pipe';
+  const tabs=`<div class="seg" style="width:max-content;margin-bottom:14px"><button data-pmode="pipe" aria-pressed="${mode==='pipe'}">Pipeline</button><button data-pmode="list" aria-pressed="${mode==='list'}">Liste</button></div>`;
+  if(mode==='list')return pageHead('Offres et ventes','Suivi commercial de l\'offre à l\'acte.',addBtn('transactions'))+tabs+listBlock('transactions');
+  const ann=T.filter(x=>x.etape==='Annulée').length;
+  return pageHead('Offres et ventes','Glissez une carte d\'une colonne à l\'autre pour faire avancer la vente. Le statut du bien suit automatiquement.',addBtn('transactions'))+tabs
+   +`<div class="pipe">${ETAPES.map((s,i)=>{const L=T.filter(x=>x.etape===s);const tot=L.reduce((a,x)=>a+n(x.honoraires),0);return`<div class="col" data-drop="${esc(s)}"><h4><span>${esc(s)}</span><span>${L.length}</span></h4>${tot?`<div class="sub" style="margin:-6px 4px 8px">${eur(tot)} d'honoraires</div>`:''}${L.map(x=>{const dl=[x.finConditions,x.dateSignature].filter(d=>d&&d<=addDays(7)&&d>=today());return`<div class="pc" draggable="${canWrite}" data-drag="${esc(x.id)}" data-open="transactions" data-id="${esc(x.id)}"><b>${esc(lbl('biens',x.bienId))}</b><div class="sub">${esc(lbl('contacts',x.acquereurId)||'Acquéreur à préciser')}</div><div>${x.prixAccepte||x.prixOffre?eur(x.prixAccepte||x.prixOffre):eur(x.prixAffiche)}${x.honoraires?` <span class="sub">· ${eur(x.honoraires)}</span>`:''}</div>${dl.length?`<div class="late" style="font-size:12.5px">Échéance ${enJ(dl[0])}</div>`:''}${canWrite?`<div class="mv">${i?`<button class="ghost" data-step="${esc(x.id)}" data-dir="-1" aria-label="Étape précédente">←</button>`:''}${i<ETAPES.length-1?`<button class="ghost" data-step="${esc(x.id)}" data-dir="1" aria-label="Étape suivante">→</button>`:''}</div>`:''}</div>`}).join('')}</div>`}).join('')}</div>${ann?`<p class="sub">${ann} transaction${ann>1?'s':''} annulée${ann>1?'s':''} (visible${ann>1?'s':''} dans la vue Liste).</p>`:''}`}
+async function moveEtape(id,etape){const x=byId('transactions',id);if(!x||x.etape===etape||!canWrite)return;const old=Object.assign({},x);await put('transactions',id,{etape});await afterSave('transactions',id,Object.assign({},x,{etape}),old);toast('Étape : '+etape)}
+
+/* ---------- agenda ---------- */
+function calRange(){const c=ui.cal,d=new Date(c.d+'T12:00:00');
+  if(c.mode==='jour')return[c.d,c.d];
+  if(c.mode==='semaine'){const w=(d.getDay()+6)%7;const a=addTo(c.d,-w);return[a,addTo(a,6)]}
+  const f=new Date(d.getFullYear(),d.getMonth(),1);const w=(f.getDay()+6)%7;const a=addTo(ymd(f),-w);return[a,addTo(a,41)]}
+function vAgenda(){
+  const c=ui.cal,[a,b]=calRange();fetchG(a,b);const ev=eventsBetween(a,b);const t=today();const g=gcache[a+'|'+b];
+  const d0=new Date(c.d+'T12:00:00');
+  const title=c.mode==='mois'?d0.toLocaleDateString('fr-FR',{month:'long',year:'numeric'}):c.mode==='semaine'?'Semaine du '+dfr(a):jourLong(c.d);
+  const bar=`<div class="filters"><div class="seg">${['jour','semaine','mois'].map(m=>`<button data-cmode="${m}" aria-pressed="${c.mode===m}">${m[0].toUpperCase()+m.slice(1)}</button>`).join('')}</div>
+   <button class="ghost sm" data-cnav="-1" aria-label="Précédent">←</button><button class="ghost sm" data-cnav="0">Aujourd'hui</button><button class="ghost sm" data-cnav="1" aria-label="Suivant">→</button>
+   <h2 style="margin-left:8px;text-transform:capitalize">${esc(title)}</h2><span style="flex:1"></span><span class="sub">${mcp?(g&&g.err?esc(gErr[g.err]||'Google Agenda injoignable.'):'Google Agenda affiché en gris'):''}</span></div>`;
+  let body='';
+  if(c.mode==='mois'){const days=[...Array(42)].map((_,i)=>addTo(a,i));const mo=c.d.slice(0,7);
+    body=`<div class="cal">${['lun.','mar.','mer.','jeu.','ven.','sam.','dim.'].map(x=>`<div class="dh2">${x}</div>`).join('')}${days.map(d=>{const E2=ev.filter(e=>e.date===d);return`<div class="day ${d.slice(0,7)!==mo?'out':''} ${d===t?'today':''} ${E2.length?'has':''}" data-day="${d}"><span class="n">${+d.slice(8)}</span>${E2.slice(0,4).map(e=>evHTML(e)).join('')}${E2.length>4?`<span class="sub">+${E2.length-4}</span>`:''}</div>`}).join('')}</div>`}
+  else{const days=c.mode==='jour'?[c.d]:[...Array(7)].map((_,i)=>addTo(a,i));
+    body=`<div class="week" style="${c.mode==='jour'?'grid-template-columns:1fr':''}">${days.map(d=>{const E2=ev.filter(e=>e.date===d);return`<div class="wd ${d===t?'today':''}" data-day="${d}"><h4 style="text-transform:capitalize">${esc(new Date(d+'T12:00:00').toLocaleDateString('fr-FR',{weekday:'short',day:'numeric',month:'short'}))}</h4>${E2.map(e=>evHTML(e)+(c.mode==='jour'&&e.sub?`<div class="sub" style="margin:-2px 0 8px 8px">${esc(e.sub)}${e.agent?' · '+esc(e.agent):''}</div>`:'')).join('')||'<div class="sub">—</div>'}</div>`}).join('')}</div>`}
+  return pageHead('Agenda','Rendez-vous, visites, estimations, compromis et actes. Cliquez sur un jour pour ajouter un rendez-vous.',addBtn('rdv','Nouveau rendez-vous'))+bar+body}
+
+/* ---------- statistiques ---------- */
+function period(){const p=ui.stat.p,t=today();if(p==='mois')return[t.slice(0,8)+'01',t];if(p==='trim')return[addDays(-90),t];if(p==='annee')return[t.slice(0,4)+'-01-01',t];if(p==='12m')return[addDays(-365),t];return['0000','9999']}
+function vStatistiques(){
+  const[a,b]=period();const inP=d=>d&&d>=a&&d<=b;
+  const T=S.transactions.filter(mine),Es=S.estimations.filter(mine),M=S.mandats.filter(mine),V=S.visites.filter(mine);
+  const estR=Es.filter(e=>EST_STATUTS.indexOf(e.statut)>=2&&e.statut!=='Sans suite'&&inP(e.dateRdv||e.creeLe));
+  const mand=M.filter(m=>inP(m.dateSignature));
+  const vend=T.filter(x=>x.etape==='Vente réalisée'&&inP(x.dateActe||x.dateSignature));
+  const offres=T.filter(x=>inP(x.dateOffre));
+  const taux=estR.length?Math.round(mand.length/estR.length*100):0;
+  const delais=vend.map(x=>{const m=S.mandats.find(z=>z.bienId===x.bienId);const bi=byId('biens',x.bienId);const st=(m&&(m.dateDebut||m.dateSignature))||(bi&&bi.dateEnLigne);const en=x.dateCompromis||x.dateActe;return st&&en?ecart(st,en):null}).filter(v=>v!=null&&v>=0);
+  const delai=delais.length?Math.round(delais.reduce((s,v)=>s+v,0)/delais.length):null;
+  const prixMoy=vend.filter(x=>n(x.prixAccepte)).length?Math.round(vend.reduce((s,x)=>s+n(x.prixAccepte),0)/vend.filter(x=>n(x.prixAccepte)).length):0;
+  const AFs=affaires().filter(a=>a.etat==='Vendu'&&agOk(a.agent));const ca=AFs.filter(a=>inP(a.date)).reduce((s,a)=>s+a.net,0);
+  const y=new Date().getFullYear();const months=[...Array(12)].map((_,i)=>{const d=new Date();d.setMonth(d.getMonth()-11+i,1);return ymd(d).slice(0,7)});
+  const caM=months.map(m=>AFs.filter(a=>String(a.date).startsWith(m)).reduce((s,a)=>s+a.net,0));const mx=Math.max(1,...caM);
+  const caY=AFs.filter(a=>String(a.date).startsWith(String(y))).reduce((s,a)=>s+a.net,0);
+  const parAg=AG.map(g=>[g,affaires().filter(a=>a.etat==='Vendu'&&a.agent===g&&inP(a.date)).reduce((s,a)=>s+a.net,0)]);const mxA=Math.max(1,...parAg.map(x=>x[1]));
+  const vpb={};V.filter(v=>inP(v.date)).forEach(v=>vpb[v.bienId]=(vpb[v.bienId]||0)+1);const vtop=Object.entries(vpb).sort((p,q)=>q[1]-p[1]).slice(0,8);const mxV=Math.max(1,...vtop.map(x=>x[1]));
+  const fun=[['Estimations réalisées',estR.length],['Mandats signés',mand.length],['Offres reçues',offres.length],['Ventes réalisées',vend.length]];const mxF=Math.max(1,...fun.map(x=>x[1]));
+  const sel=`<select id="statP" style="width:auto" aria-label="Période">${[['mois','Ce mois-ci'],['trim','3 derniers mois'],['annee','Année en cours'],['12m','12 derniers mois'],['tout','Depuis le début']].map(([k,l])=>`<option value="${k}" ${ui.stat.p===k?'selected':''}>${l}</option>`).join('')}</select>`;
+  return pageHead('Statistiques','Calculées automatiquement à partir des données du CRM'+(ui.agent!=='Tout'?' · '+esc(ui.agent):' · Manon et Nathalie')+'.',sel)
+  +`<div style="margin-bottom:22px">${objCard()}</div>`+`<div class="kpis">${[['Estimations',estR.length],['Mandats signés',mand.length],['Taux de transformation',taux+' %'],['Biens vendus',vend.length],['Délai moyen de vente',delai!=null?delai+' j':'–'],['Offres reçues',offres.length],['Prix moyen de vente',prixMoy?eur(prixMoy):'–'],['CA net de la période',eur(ca)],['CA net annuel '+y,eur(caY)]].map(x=>`<div class="kpi"><b>${x[1]}</b><span>${x[0]}</span></div>`).join('')}</div>
+  <div class="grid g2">
+   <div class="card"><h3>Chiffre d'affaires net mensuel (12 mois)</h3><div class="cols">${caM.map((v,i)=>`<div title="${esc(months[i])} : ${eur(v)}"><i style="height:${v/mx*100}%"></i>${MOIS[+months[i].slice(5)-1]}</div>`).join('')}</div></div>
+   <div class="card"><h3>De l'estimation à la vente</h3><div class="bars">${fun.map(([l,v])=>`<div class="r"><span>${l}</span><i style="width:${v/mxF*100}%"></i><span class="num">${v}</span></div>`).join('')}</div><p class="sub">Taux de transformation estimation → mandat : <b>${taux} %</b></p></div>
+   <div class="card"><h3>Commission nette par agent</h3><div class="bars">${parAg.map(([g,v])=>`<div class="r"><span>${g}</span><i style="width:${v/mxA*100}%"></i><span class="num">${eur(v)}</span></div>`).join('')}</div></div>
+   <div class="card"><h3>Visites par bien</h3>${vtop.length?`<div class="bars">${vtop.map(([id,v])=>`<div class="r"><span title="${esc(lbl('biens',id))}" style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(lbl('biens',id))}</span><i style="width:${v/mxV*100}%"></i><span class="num">${v}</span></div>`).join('')}</div>`:'<div class="sub">Aucune visite sur la période.</div>'}</div>
+  </div>`}
+
+/* ---------- finances ---------- */
+function ik(cv,d){const b=BAREME[Math.min(7,Math.max(3,Math.round(cv)))]||BAREME[5];const t=d<=5000?b[0]:d<=20000?b[1]:b[2];return d*t[0]+t[1]}
+const MOIS_LONG=['janvier','février','mars','avril','mai','juin','juillet','août','septembre','octobre','novembre','décembre'];
+const perLbl=(y,m)=>m?MOIS_LONG[+m-1]+' '+y:y;
+function finAgent(g,y,m){const per=m?y+'-'+m:y,pl=perLbl(y,m);
+  const r=rg(g),reel=r.regime==='reel',A=affaires().filter(a=>a.agent===g);
+  const encY=A.filter(a=>a.etat==='Vendu'&&String(a.date).startsWith(y)),encL=encY.filter(a=>String(a.date).startsWith(per)),sum=(L,k)=>L.reduce((s,a)=>s+a[k],0),netY=sum(encY,'net');
+  const hon=sum(encL,'hon'),p3=sum(encL,'p3'),net=sum(encL,'net');
+  const comp=sum(A.filter(a=>a.etat==='Compromis'),'net'),offre=sum(A.filter(a=>a.etat==='Sous offre'),'net'),sansDate=A.filter(a=>a.etat==='Vendu'&&!a.date).length;
+  const tv=n(r.tauxTva)||20,ht=reel?r2(net/(1+tv/100)):net,tvaC=reel?r2(net-ht):0;
+  const mois=Array(12).fill(0);encY.forEach(a=>{const m=+String(a.date).slice(5,7);if(m)mois[m-1]+=reel?a.net/(1+tv/100):a.net});const mm=Math.max(1,...mois);
+  const dep=S.depenses.filter(d=>d.agent===g&&String(d.date).startsWith(per)),depT=dep.reduce((s,d)=>s+n(d.montant),0);
+  const km=S.trajets.filter(x=>x.agent===g&&String(x.date).startsWith(per)).reduce((s,x)=>s+n(x.km)*(x.ar?2:1),0),ikT=ik(n(r.cv),km);
+  const K=(v,l,cls='')=>`<div class="kpi ${cls}"><b>${v}</b><span>${l}</span></div>`;
+  const kp=[K(eur(hon),'Honoraires encaissés'),K('− '+eur(p3),`Part 3G Immo (${String(r.part3g).replace('.',',')} %)`),K(eur(net),'Commission nette'+(reel?' (TTC)':''))];
+  if(reel)kp.push(K(eur(ht),'CA HT'),K(eur(tvaC),`TVA collectée (${tv} %)`),K(eur(depT+ikT),'Charges déductibles'),K(eur(ht-depT-ikT),'Résultat estimé avant cotisations'));
+  else kp.push(K(eur(net*n(r.taux)/100),`Cotisations Urssaf (${String(r.taux).replace('.',',')} %)`),K(eur(net-net*n(r.taux)/100),'Net après cotisations'),K(eur(depT),'Dépenses'));
+
+  const pS=netY/n(r.seuil||1)*100,pT=netY/n(r.tva||1)*100,base=reel?netY/(1+tv/100):netY;
+  const prev=`<h4 style="margin:4px 0 6px">Prévisionnel (commission nette)</h4><div class="kpis" style="margin:0 0 12px">${K(eur(net),'Encaissé '+esc(pl))}${K(eur(comp),'Sous compromis')}${K(eur(offre),'Sous offre d\'achat')}${K(eur(net+comp+offre),'Total prévisionnel','alert')}</div>`;
+  return`<div class="card"><h3>${esc(g)} · ${esc(pl)} <span class="tag">${reel?'EI au réel':'EI micro-entreprise'}</span></h3><h4 style="margin:4px 0 6px">Biens vendus · ${esc(pl)}</h4><div class="kpis" style="margin:0 0 12px">${kp.join('')}</div>${prev}${sansDate?`<p class="sub late">${sansDate} bien(s) vendu(s) sans date de vente : renseignez-la sur la fiche du bien pour les compter dans le bon mois.</p>`:''}
+   ${reel?'':`<div class="sub">Plafond micro-entreprise ${esc(y)} : ${eur(netY)} / ${eur(r.seuil)}</div><div class="meter"><i class="${pS>80?'hot':''}" style="width:${Math.min(100,pS)}%"></i></div>
+   <div class="sub">Franchise de TVA ${esc(y)} : ${eur(netY)} / ${eur(r.tva)}${pT>=100?' · <span class="late">seuil dépassé</span>':''}</div><div class="meter"><i class="${pT>80?'hot':''}" style="width:${Math.min(100,pT)}%"></i></div>`}
+   ${r.objectif?`<div class="sub">Objectif ${esc(y)} : ${eur(base)} / ${eur(r.objectif)}</div><div class="meter"><i style="width:${Math.min(100,base/n(r.objectif)*100)}%"></i></div>`:''}
+   <div class="cols" style="height:120px">${mois.map((v,i)=>`<div title="${MOIS[i]} : ${eur(v)}"><i style="height:${v/mm*100}%"></i>${MOIS[i].slice(0,3)}</div>`).join('')}</div>
+   <p class="sub" style="margin:12px 0 0">${nf.format(km)} km parcourus · indemnités kilométriques au barème (${esc(r.cv)} CV, barème 2025 indicatif) : <b>${eur(ikT)}</b>. ${reel?'Au réel, elles sont comptées dans les charges déductibles avec les dépenses (montants saisis tels quels).':'En micro-entreprise, les frais ne se déduisent pas : ce suivi sert à comparer avec le régime réel.'}</p>
+   <p class="sub" style="margin:6px 0 0">Calcul : honoraires du bien (ou de la vente) × part de l'agent si partagés − part 3G Immo = commission nette.${reel?` CA HT = commission nette ÷ ${String(1+tv/100).replace('.',',')}.`:''} Estimations indicatives, à valider avec votre comptable.</p></div>`}
+function finDetail(y,m){const per=m?y+'-'+m:y;const A=affaires().filter(a=>agOk(a.agent)&&(a.etat!=='Vendu'||!a.date||String(a.date).startsWith(per)));
+  const ord={Vendu:0,Compromis:1,'Sous offre':2};A.sort((a,b)=>ord[a.etat]-ord[b.etat]||String(b.date).localeCompare(a.date));
+  if(!A.length)return`<div class="card" style="margin-bottom:22px"><h3>Détail par bien</h3><div class="sub">Aucun bien vendu, sous compromis ou sous offre. Les montants viennent des honoraires de chaque bien (ou de la vente associée).</div></div>`;
+  return`<div class="card" style="margin-bottom:22px"><h3>Détail par bien <span class="sub" style="font:500 13px Montserrat">vendus · ${esc(perLbl(y,m))}, sous compromis et sous offre</span></h3><div class="scroll"><table><thead><tr><th>Bien</th><th>État</th><th class="num">Date</th><th>Agent</th><th class="num">Honoraires</th><th class="num">Part 3G</th><th class="num">Net</th></tr></thead><tbody>
+   ${A.map(a=>`<tr data-open="biens" data-id="${esc(a.bienId)}" tabindex="0"><td>${esc(lbl('biens',a.bienId)||'—')}</td><td>${tag(a.etat==='Vendu'?'Vendu':a.etat==='Compromis'?'Compromis signé':'Sous offre')}</td><td class="num">${dfr(a.date)}</td><td><span class="ag">${av(a.agent,'sm')} ${esc(a.agent)}${a.partage?` <span class="sub">(${a.pct} %)</span>`:''}</span></td><td class="num">${eur(a.hon)}${a.partage?`<div class="sub">sur ${eur(a.honTot)}</div>`:''}</td><td class="num">${eur(a.p3)} <span class="sub">${String(a.pc).replace('.',',')} %</span></td><td class="num"><b>${eur(a.net)}</b></td></tr>`).join('')}</tbody></table></div>
+   ${A.some(a=>!a.honTot)?'<p class="sub late" style="margin-top:8px">Certains biens n\'ont pas d\'honoraires renseignés : complétez-les sur la fiche du bien.</p>':''}</div>`}
+function finHisto(){const A=affaires().filter(a=>a.etat==='Vendu'&&a.date&&agOk(a.agent));
+  const ys=[...new Set(A.map(a=>a.date.slice(0,4)))].sort().reverse();
+  if(!ys.length)return'';const cell=(y,m)=>A.filter(a=>a.date.startsWith(m?y+'-'+m:y));
+  const mm=[...Array(12)].map((_,i)=>pad(i+1));
+  return`<div class="card" style="margin-bottom:22px"><h3>Ventes par année et par mois <span class="sub" style="font:500 13px Montserrat">commission nette${ui.agent!=='Tout'?' · '+esc(ui.agent):' · Manon et Nathalie'} · cliquez sur un mois pour le détail</span></h3><div class="scroll"><table><thead><tr><th>Année</th>${mm.map(m=>`<th class="num">${MOIS[+m-1]}</th>`).join('')}<th class="num">Total</th></tr></thead><tbody>
+   ${ys.map(y=>`<tr><td><b>${y}</b></td>${mm.map(m=>{const L=cell(y,m),v=L.reduce((s,a)=>s+a.net,0),on=ui.fin.y===y&&ui.fin.m===m;return`<td class="num" ${L.length?`data-finper="${y}|${m}" style="cursor:pointer;${on?'background:var(--sky,#e8eef7);font-weight:700':''}" title="${L.length} vente(s) en ${MOIS_LONG[+m-1]} ${y}"`:''}>${L.length?eur(v)+`<div class="sub">${L.length} vente${L.length>1?'s':''}</div>`:'<span class="sub">–</span>'}</td>`}).join('')}<td class="num" data-finper="${y}|" style="cursor:pointer"><b>${eur(cell(y,'').reduce((s,a)=>s+a.net,0))}</b><div class="sub">${cell(y,'').length} vente(s)</div></td></tr>`).join('')}</tbody></table></div></div>`}
+function vFinances(){
+  const y=ui.fin.y,m=ui.fin.m||'';const ys=new Set([y,String(new Date().getFullYear())]);affaires().forEach(a=>{if(a.date)ys.add(a.date.slice(0,4))});
+  const ags=ui.agent==='Tout'?AG:[ui.agent];const tab=ui.fin.tab;
+  return pageHead('Finances','Calculé à partir des biens vendus, sous compromis et sous offre : honoraires, part 3G Immo, commission nette, charges, dépenses et kilomètres.',`<select id="finY" style="width:auto" aria-label="Année">${[...ys].sort().reverse().map(v=>`<option ${v===y?'selected':''}>${esc(v)}</option>`).join('')}</select> <select id="finM" style="width:auto" aria-label="Mois"><option value="">Toute l'année</option>${MOIS_LONG.map((l,i)=>`<option value="${pad(i+1)}" ${pad(i+1)===m?'selected':''}>${l}</option>`).join('')}</select>${canWrite?` <button class="ghost" data-oldsale="1">+ Ancienne vente</button>`:''}`)
+   +`<div class="grid g2" style="margin-bottom:22px">${ags.map(g=>finAgent(g,y,m)).join('')}</div>${finHisto()}${finDetail(y,m)}${recoCard()}
+   <div class="filters">${tab==='trajets'&&canWrite?'<button class="ghost sm" data-kmag="1">Calculer depuis l\'agenda</button>':''}<div class="seg">${[['depenses','Dépenses'],['trajets','Kilomètres']].map(([k,l])=>`<button data-ftab="${k}" aria-pressed="${tab===k}">${l}</button>`).join('')}</div><span style="flex:1"></span>${addBtn(tab)}</div>`+listBlock(tab)}
+
+/* ---------- paramètres ---------- */
+function vParametres(){
+  const me=meAgent();
+  const regs=AG.map(g=>{const r=rg(g),dis=canWrite?'':'disabled',reel=r.regime==='reel';
+    const txt=(k,l,cls='')=>`<label class="${cls}">${l}<input name="${k}" value="${esc(r[k]||'')}" ${dis}></label>`;
+    const num=(k,l,cls='')=>`<label class="${cls}" ${cls==='rm'&&reel||cls==='rr'&&!reel?'hidden':''}>${l}<input type="number" step="any" name="${k}" value="${esc(r[k])}" ${dis}></label>`;
+    return`<div class="card"><h3>Réglages · ${g}</h3><div class="form" data-reg="${g}">
+     <label>Statut fiscal<select name="regime" ${dis}><option value="micro" ${reel?'':'selected'}>EI micro-entreprise</option><option value="reel" ${reel?'selected':''}>EI au réel</option></select></label>
+     ${num('part3g','Part reversée au réseau 3G Immo (%)')}
+     ${num('seuil','Plafond micro-entreprise (€)','rm')}${num('tva','Seuil franchise TVA (€)','rm')}${num('taux','Taux de cotisations Urssaf (%)','rm')}${num('tauxTva','Taux de TVA (%)','rr')}
+     ${num('cv','Puissance fiscale voiture (CV)')}
+     <label class="w" style="margin-top:6px;font-weight:700;color:var(--acc)">Objectifs annuels</label>${num('objectif','Chiffre d\'affaires net (€)')}${num('objMandats','Nombre de mandats')}${num('objVentes','Nombre de ventes')}${num('objEstimations','Nombre d\'estimations')}
+     <label class="w" style="margin-top:6px;font-weight:700;color:var(--acc)">Signature (mails, courriers, messages)</label>${txt('sigNom','Prénom et nom')}${txt('sigTel','Téléphone')}${txt('sigEmail','E-mail')}
+     <label class="w" style="margin-top:6px;font-weight:700;color:var(--acc)">Avis clients</label>${txt('lienGoogle','Lien Google (laisser un avis)','w')}${txt('lienImmodvisor','Lien Immodvisor','w')}
+     <label class="w" style="margin-top:6px;font-weight:700;color:var(--acc)">Kilomètres</label>${txt('depart','Adresse ou commune de départ (privée, sert au calcul des trajets)','w')}
+     <label class="w">Mention légale (bons de visite)<textarea name="mention" ${dis}>${esc(r.mention)}</textarea></label></div>${canWrite?`<button class="ghost sm" style="margin-top:10px" data-savereg="${g}">Enregistrer</button>`:''}</div>`}).join('');
+  const counts=COLS.filter(c=>c!=='activite').map(c=>`${E[c].title} : ${S[c].length}`).join(' · ');
+  return pageHead('Paramètres','Profil, accès, imports et exports, données personnelles.')
+  +(window.__webParams?window.__webParams():'')+`<div class="card" style="margin-bottom:16px"><h3>Réglages communs</h3><div class="form" data-com="1"><label>Coût de rénovation au m² (€ TTC)<input type="number" name="renoM2" value="${esc(COM().renoM2)}" ${canWrite?'':'disabled'}></label><label>Commission de recommandation par défaut (plafond, €)<input type="number" name="recoPlafond" value="${esc(COM().recoPlafond)}" ${canWrite?'':'disabled'}></label></div>${canWrite?'<button class="ghost sm" style="margin-top:10px" data-savecom="1">Enregistrer</button>':''}</div>`+`<div class="card" style="margin-bottom:16px"><h3>Sauvegardes automatiques ${canWrite?'<button class="more" data-bknow="1">Sauvegarder maintenant</button>':''}${window.__WEB?'':' <button class="more" data-zipexp="1">Exporter tout pour la web app (ZIP)</button>'}</h3><p class="sub">Une copie complète des données est faite chaque jour à l'ouverture du CRM et conservée 30 jours. Téléchargez-la en JSON si besoin.</p><div class="list" id="bkList"><div class="sub">Chargement…</div></div></div>`+`<div class="grid g2">
+   ${window.__WEB?'':`<div class="card"><h3>Mon profil</h3><p class="sub">Chaque personne se connecte avec son propre compte Claude (mot de passe ou Google, double authentification possible). Indiquez qui vous êtes pour signer vos actions.</p>
+    <div class="seg" style="width:max-content">${AG.map(g=>`<button data-iam="${g}" aria-pressed="${me===g}">${av(g,'sm')}Je suis ${g}</button>`).join('')}</div>
+    <p class="sub" style="margin-top:14px"><b>Accès de Nathalie :</b> partagez l'outil depuis le menu Partager de claude.ai, au niveau <b>Contributeur</b> (fiches et fichiers) ou <b>Éditeur</b>. Les personnes sans accès ne voient aucune donnée.</p></div>`}
+   <div class="card"><h3>Google</h3><p class="sub">Demandes du site (Gmail) : <span id="webStatus">${esc(webStatus||(mcp?'en attente':'indisponible ici'))}</span></p>${mcp&&canWrite?'<button class="ghost sm" data-web="1">Vérifier Gmail maintenant</button>':''}<p class="sub">Google Agenda : les rendez-vous, visites et estimations cochés « Ajouter à mon Google Agenda » y sont créés, et vos événements Google s'affichent dans l'Agenda.</p></div>
+   <div class="card"><h3>Importer des contacts et des biens</h3><p class="sub"><b>Contacts du téléphone :</b> exportez une fiche vCard (.vcf) depuis l'app Contacts du Mac (sélectionnez tout, puis Fichier → Exporter → Exporter la vCard) ou depuis iCloud.com, puis « Importer des contacts ».</p><p class="sub">Excel : fichier .xlsx ou .csv avec une ligne d'en-têtes (Nom, Prénom, Téléphone, E-mail, Adresse, Code postal, Ville, Catégorie, Origine… / pour les biens : Adresse, Ville, Type, Prix, Surface, Pièces…). Les doublons sont ignorés.</p>${canWrite?`<div class="acts"><button class="ghost" data-imp="contacts">${ico('up')} Importer des contacts</button><button class="ghost" data-imp="biens">${ico('up')} Importer des biens</button></div>`:''}</div>
+   <div class="card"><h3>Exporter et sauvegarder</h3><p class="sub">${esc(counts)}</p><div class="acts"><button class="ghost" data-xlsall="1">${ico('xls')} Tout exporter en Excel</button><button class="ghost" data-backup="1">Sauvegarde complète (JSON)</button></div></div>
+   <div class="card"><h3>Données personnelles (RGPD)</h3><p class="sub">${window.__WEB?'Les données sont hébergées chez Supabase (base privée) et accessibles uniquement aux comptes autorisés de Manon et Nathalie.':'Les données sont hébergées par Anthropic (claude.ai) et accessibles uniquement aux comptes autorisés.'} Depuis une fiche contact : <b>Exporter ses données</b> (droit d'accès) ou <b>Supprimer</b> (droit à l'effacement). Pensez à supprimer les prospects sans échange depuis 3 ans.</p>${(()=>{const old=S.contacts.filter(c=>String(c.categorie||'').startsWith('Prospect')&&String(c.dernierContact||c.creeLe||'')<addDays(-1095)&&(c.dernierContact||c.creeLe));return old.length?`<p class="late">${old.length} prospect${old.length>1?'s':''} sans échange depuis plus de 3 ans.</p>`:'<p class="sub">Aucun prospect inactif depuis plus de 3 ans.</p>'})()}</div>
+   ${window.__WEB?`<div class="card"><h3>Installer l'application</h3><p class="sub">Sur ordinateur (Chrome ou Edge) : icône « Installer » dans la barre d'adresse. Sur iPhone : Safari → Partager → « Sur l'écran d'accueil ». Le CRM s'ouvre alors comme une application, avec son icône.</p></div>`:''}${window.__WEB?'':`<div class="card"><h3>Application de bureau</h3><p class="sub">Depuis l'application Claude pour ordinateur, installez le CRM avec sa propre fenêtre et son icône.</p>${desk&&desk.window?'<p class="sub">Vous utilisez déjà l\'application de bureau.</p><button class="ghost sm" data-notif="1">Activer les rappels en notification</button>':desk&&desk.install?'<button class="ghost sm" data-install="1">Installer sur le bureau</button>':'<p class="sub">Disponible dans l\'application Claude pour ordinateur.</p>'}</div>`}
+   ${regs}</div>`}
+/* =========================================================
+   6. Rendu, événements, import/export, Google, démarrage
+   ========================================================= */
+let webStatus='';
+function render(){
+  renderNav();
+  if(!loaded)return;
+  const p=page(),v=$('#view');
+  const act=document.activeElement,qa=act&&act.dataset?act.dataset.q:null,pos=qa&&act.selectionStart;
+  const warn=!db?'<div class="banner"><span class="g">Base de données indisponible dans cette vue : ouvrez le CRM depuis claude.ai en étant connectée. Les saisies ne seraient pas enregistrées.</span></div>':(!canWrite?'<div class="banner i"><span class="g">Accès en lecture seule.</span></div>':'');
+  const html={tableau:vTableau,contacts:()=>vList('contacts','Contacts','Vendeurs, acquéreurs, prospects, anciens clients et partenaires.',{imp:1,top:dupBanner('contacts')}),
+   biens:()=>vList('biens','Biens immobiliers','Portefeuille complet, du bien à estimer au bien vendu.',{imp:1,top:g3Banner()}),
+   acquereurs:()=>vList('recherches','Prospects acquéreurs','Recherches en cours et rapprochement automatique avec les biens.'),
+   estimations:()=>vList('estimations','Estimations','De la demande à l\'avis de valeur et au mandat.'),mandats:vMandats,
+   visites:()=>vList('visites','Visites','Comptes rendus et relances après visite.'),ventes:vVentes,agenda:vAgenda,taches:vTaches,documents:vDocuments,prospection:vProspectionReg,partenaires:vPartenaires,argumentaires:vArgumentaires,
+   statistiques:vStatistiques,finances:vFinances,parametres:vParametres,reseaux:vReseaux}[p]();
+  v.innerHTML=warn+html;
+  if(qa){const e=v.querySelector(`[data-q="${qa}"]`);if(e){e.focus();try{e.setSelectionRange(pos,pos)}catch(_){}}}
+  if(p==='reseaux')drawRS();
+  if(p==='parametres')backupCard();
+  deskBadge()}
+let rrT=null;function rerender(){clearTimeout(rrT);rrT=setTimeout(()=>{const busy=$('#modal').classList.contains('on')||(page()==='reseaux'&&document.activeElement&&document.activeElement.closest&&document.activeElement.closest('#rsPanel'));if(!busy)render();refreshRec()},60)}
+function remindBanner(){const r=dueSoon();return r.length?`<div class="banner"><span class="g"><b>Bientôt :</b> ${r.map(e=>`${esc(e.heure)} ${esc(e.title)}`).join(' · ')}</span></div>`:''}
+
+/* ---------- rappels et notifications ---------- */
+function dueSoon(){const now=new Date(),t=today();
+  return eventsBetween(t,addDays(1)).filter(e=>e.heure&&e.kind!=='g'&&(!meAgent()||!e.agent||e.agent===meAgent())).filter(e=>{const st=new Date(e.date+'T'+e.heure+':00');const r=e.col==='rdv'?(byId('rdv',e.id)||{}).rappel:'1 h avant';const m=r==='15 min avant'?15:r==='La veille'?1440:r==='Aucun'?-1:60;const diff=(st-now)/60000;return m>0&&diff>0&&diff<=m})}
+let notifOK=false;
+function checkReminders(){
+  let seen={};try{seen=JSON.parse(localStorage.getItem('lc_notif')||'{}')}catch(_){}
+  for(const e of dueSoon()){const k=e.col+e.id+e.date+e.heure;if(seen[k])continue;seen[k]=1;
+    toast('Rappel : '+e.heure+' · '+e.title,8000);
+    if(desk&&desk.notification&&notifOK)desk.notification.show({body:'Rappel '+e.heure+' : '+e.title}).catch(()=>{})}
+  try{localStorage.setItem('lc_notif',JSON.stringify(seen))}catch(_){}}
+
+
+/* ---------- jours ouvrés, rappels de visite, bon de visite ---------- */
+function paques(y){const a=y%19,b=Math.floor(y/100),c=y%100,d=Math.floor(b/4),e=b%4,f=Math.floor((b+8)/25),g=Math.floor((b-f+1)/3),h=(19*a+b-d-g+15)%30,i=Math.floor(c/4),k=c%4,l=(32+2*e+2*i-h-k)%7,m=Math.floor((a+11*h+22*l)/451),mo=Math.floor((h+l-7*m+114)/31),da=((h+l-7*m+114)%31)+1;return y+'-'+pad(mo)+'-'+pad(da)}
+const feriesCache={};
+function feries(y){if(feriesCache[y])return feriesCache[y];const p=paques(y);return feriesCache[y]=new Set(['01-01','05-01','05-08','07-14','08-15','11-01','11-11','12-25'].map(x=>y+'-'+x).concat([addTo(p,1),addTo(p,39),addTo(p,50)]))}
+const ouvre=d=>{const w=new Date(d+'T12:00:00').getDay();return w!==0&&w!==6&&!feries(+d.slice(0,4)).has(d)};
+function joursOuvres(d,k){let x=d,n=0;const s=k<0?-1:1;while(n<Math.abs(k)){x=addTo(x,s);if(ouvre(x))n++}return x}
+async function visitTasks(id,v){
+  if(!v||!v.date||!canWrite)return;
+  const b=byId('biens',v.bienId)||{},bl=lbl('biens',v.bienId)||'le bien',acq=lbl('contacts',v.acquereurId)||'l\'acquéreur';
+  const vend=(b.vendeurs||[])[0]||'',vn=vend?lbl('contacts',vend):'le propriétaire';
+  const hr=v.heure?' à '+v.heure:'';
+  let dPrev=joursOuvres(v.date,-2);if(dPrev<today())dPrev=today();
+  const dRet=joursOuvres(v.date,4);
+  const items=[['vprev-'+id,{titre:`Prévenir ${vn} : visite le ${dfr(v.date)}${hr}`,echeance:dPrev,priorite:'Haute',contactId:vend,bienId:v.bienId||'',agent:v.agent||defAgent(),description:`Prévenir le propriétaire de la ${String(v.type||'visite').toLowerCase()} de ${bl} le ${dfr(v.date)}${hr} avec ${acq}.`}],
+   ['vveil-'+id,{titre:`Envoyer la confirmation de visite à ${acq}`,echeance:(()=>{let d=addTo(v.date,-1);return d<today()?today():d})(),priorite:'Haute',contactId:v.acquereurId||'',bienId:v.bienId||'',agent:v.agent||defAgent(),description:`Envoyer à ${acq} le message de confirmation de la visite de ${bl} le ${dfr(v.date)}${hr}. Ouvrez cette tâche puis « Ouvrir le message ».`}],
+   ['vret-'+id,{titre:`Retour visite ${acq} – ${bl}`,echeance:dRet,priorite:'Normale',contactId:v.acquereurId||'',bienId:v.bienId||'',agent:v.agent||defAgent(),description:`1. Appeler ${acq} pour son retour sur la visite du ${dfr(v.date)}.\n2. Faire le compte rendu à ${vn}.`}]];
+  const pieceOk=!!(v.pieceRecue||v.pieceNumero);
+  if(v.date>=today()){let dP=joursOuvres(v.date,-1);if(dP<today())dP=today();
+    items.push(['vpiece-'+id,{titre:`Pièce d'identité à récupérer : ${acq}`,echeance:dP,priorite:'Haute',contactId:v.acquereurId||'',bienId:v.bienId||'',agent:v.agent||defAgent(),description:`Demander à ${acq} une copie de sa pièce d'identité avant la visite de ${bl} le ${dfr(v.date)}${hr} (nécessaire pour le bon de visite). Cochez « Pièce d'identité reçue » sur la visite une fois reçue.`}])}
+  const pt=byId('taches','vpiece-'+id);
+  if(pieceOk){if(pt&&pt.statut!=='Terminé'){try{await put('taches','vpiece-'+id,{statut:'Terminé'},{log:false})}catch(_){}}items.splice(items.findIndex(x=>x[0]==='vpiece-'+id)>>>0,1)}
+  for(const[tid,t]of items){const old=byId('taches',tid);if(old&&old.echeance===t.echeance&&old.titre===t.titre)continue;if(!old||old.echeance!==t.echeance)t.statut='À faire';try{await put('taches',tid,t,{log:false})}catch(_){}}}
+const JOURS_L=['dimanche','lundi','mardi','mercredi','jeudi','vendredi','samedi'],MOIS_L=['janvier','février','mars','avril','mai','juin','juillet','août','septembre','octobre','novembre','décembre'];
+const dLong=d=>{const x=new Date(d+'T12:00:00'),j=x.getDate();return`${JOURS_L[x.getDay()]} ${j===1?'1er':j} ${MOIS_L[x.getMonth()]}`};
+const AG_SIGN={Manon:'Manon MOREL\nLa Cabane Immobilière\n06 44 16 80 54',Nathalie:'Nathalie CHAUDET MOREL\nLa Cabane Immobilière'};
+function salut(c){const civ=c.civilite||'';const nom=String(c.nom||'').trim();
+  if(civ)return`${civ}${nom?' '+nom:''}`;return nom?`Madame, Monsieur ${nom}`:'Madame, Monsieur'}
+function msgVeilleTxt(v){
+  const c=byId('contacts',v.acquereurId)||{},b=byId('biens',v.bienId)||{},ag=v.agent||defAgent();
+  const quand=v.date===addTo(today(),1)?`demain, ${dLong(v.date)}`:v.date===today()?`aujourd'hui`:`le ${dLong(v.date)}`;
+  const t0=String(b.type||'').toLowerCase(),fem=/^(maison|longère|villa|propriété|demeure|chaumière|résidence)/.test(t0);
+  const typ=t0?(/^[aeiouyéèh]/.test(t0)?"l'":fem?'la ':'le ')+t0:'le bien';
+  const adr=v.adresseBien||adrBien(v.bienId);
+  const h=v.heure?' à '+String(v.heure).replace(':','h'):'';
+  return`Bonjour ${salut(c)},\n\nJe vous confirme notre visite ${quand}${h} pour ${typ}${adr?` situé${fem?'e':''} au ${adr}`:''}.\n\nRendez-vous directement à cette adresse. En cas d'empêchement ou de retard, n'hésitez pas à me prévenir.\n\nÀ très vite,\n${sigTxt(ag)}`}
+async function msgVeille(v,taskId){
+  if(!v)return toast('Visite introuvable');
+  const c=byId('contacts',v.acquereurId)||{},tel=String(c.tel||'').replace(/[^\d+]/g,''),wa=tel.replace(/^\+/,'').replace(/^0/,'33');
+  window._mv={v,c,tel,wa,taskId};
+  await ask(`<h2>Confirmation de visite</h2><p class="sub">À ${esc(cName(c)||'l\'acquéreur')}${c.tel?' · '+esc(c.tel):''}${c.email?' · '+esc(c.email):''}. Vous pouvez modifier le texte avant l'envoi.</p>
+   <textarea id="mvTxt" style="width:100%;min-height:210px;font:inherit;margin-top:8px">${esc(msgVeilleTxt(v))}</textarea>
+   <div class="acts" style="flex-wrap:wrap;gap:8px;margin-top:10px">
+    <button class="pri sm" data-mv="sms" ${tel?'':'disabled title="Pas de téléphone sur la fiche"'}>SMS</button>
+    <button class="ghost sm" data-mv="wa" ${tel?'':'disabled'}>WhatsApp</button>
+    <button class="ghost sm" data-mv="mail" ${c.email?'':'disabled title="Pas d\'e-mail sur la fiche"'}>E-mail</button>
+    <button class="ghost sm" data-mv="copy">Copier</button></div>`,'Fermer',false,'');
+}
+document.addEventListener('click',async e=>{const b=e.target.closest('[data-mv]');if(!b||!window._mv)return;e.stopPropagation();
+  const {v,c,tel,wa,taskId}=window._mv,t=$('#mvTxt').value,k=b.dataset.mv;
+  if(k==='copy'){try{await navigator.clipboard.writeText(t);toast('Message copié')}catch(_){toast('Copie refusée : sélectionnez le texte')}}
+  else{const u=k==='sms'?`sms:${tel}${/iPhone|iPad|Mac/.test(navigator.userAgent)?'&':'?'}body=${encodeURIComponent(t)}`:k==='wa'?`https://wa.me/${wa}?text=${encodeURIComponent(t)}`:`mailto:${encodeURIComponent(c.email)}?subject=${encodeURIComponent('Confirmation de votre visite'+(v.date?' du '+dfr(v.date):''))}&body=${encodeURIComponent(t)}`;
+   const a=document.createElement('a');a.href=u;a.target=k==='wa'?'_blank':'_self';a.rel='noopener';document.body.appendChild(a);a.click();a.remove()}
+  if(canWrite){const tid=taskId||('vveil-'+v.id);const tk=byId('taches',tid);if(tk&&tk.statut!=='Terminé'){try{await put('taches',tid,{statut:'Terminé'},{log:false})}catch(_){}}
+   if(c.id&&k!=='copy'){try{await put('contacts',c.id,{historique:[...(c.historique||[]),{d:today(),type:k==='mail'?'E-mail':'SMS',txt:'Confirmation de visite envoyée ('+dfr(v.date)+')',par:meAgent()||''}],dernierContact:today()},{log:false})}catch(_){}}}
+},true);
+async function ensureVisitTasks(){if(!canWrite)return;
+  for(const v of S.visites){if(v.date&&v.date>=addTo(today(),-3)&&v.date<today()&&v.acquereurId&&!byId('taches','avis-v-'+v.id)){await avisTaskVisite(v.id,v)}if(!v.date||v.date<today())continue;const pOk=!!(v.pieceRecue||v.pieceNumero);
+    if(!byId('taches','vveil-'+v.id)||(!pOk&&!byId('taches','vpiece-'+v.id))){await visitTasks(v.id,v);await new Promise(r=>setTimeout(r,80))}}}
+async function bonVisite(v){
+  let doc;try{doc=await newPdf('portrait')}catch(_){return toast('Module PDF indisponible')}
+  const b=byId('biens',v.bienId)||{},m=S.mandats.find(x=>x.bienId===v.bienId)||{},c=byId('contacts',v.acquereurId)||{},ag=v.agent||defAgent(),r=rg(ag);
+  const W=182,L=14;let y=18;const line=(t,sz=10.5,st='normal',col=[14,26,49])=>{doc.setFont('helvetica',st);doc.setFontSize(sz);doc.setTextColor(...col);const tt=doc.splitTextToSize(String(t),W);doc.text(tt,L,y);y+=tt.length*sz*0.42+2};
+  try{const bl=await (await fetch('logo.png')).blob();const url=await new Promise(res=>{const fr=new FileReader();fr.onload=()=>res(fr.result);fr.readAsDataURL(bl)});doc.addImage(url,'PNG',L,10,38,28.6)}catch(_){}
+  doc.setFont('helvetica','bold');doc.setFontSize(20);doc.setTextColor(0,32,84);doc.text('BON DE VISITE',196,24,{align:'right'});
+  doc.setFont('helvetica','normal');doc.setFontSize(9);doc.setTextColor(90);doc.text(`${ag==='Nathalie'?'Nathalie CHAUDET MOREL':'Manon MOREL'} · La Cabane Immobilière · Réseau 3G IMMO`,196,31,{align:'right'});
+  y=48;const blank=(v2,n2=40)=>v2||'_'.repeat(n2);
+  line('LE(S) VISITEUR(S)',11,'bold',[0,32,84]);
+  line(`Nom et prénom : ${blank(c.nom?[c.nom,c.prenom].filter(Boolean).join(' '):'')}`);
+  if(v.coVisiteurs)line(`Accompagné(e) de : ${v.coVisiteurs}`);
+  line(`Adresse : ${blank(v.adresseVisiteur||[c.adresse,c.cp,c.ville].filter(Boolean).join(' '),60)}`);
+  line(`Téléphone : ${blank(v.tel||c.tel,20)}      E-mail : ${blank(v.email||c.email,30)}`);
+  line(`Pièce d'identité : ${blank(v.pieceType,25)}  n° ${blank(v.pieceNumero,20)}  délivrée le ${v.pieceDate?dfr(v.pieceDate):'____/____/______'}`);
+  y+=3;line('LE BIEN VISITÉ',11,'bold',[0,32,84]);
+  line(`Référence : ${b.ref||''}${m.numero?'   ·   Mandat n° '+m.numero:''}`);
+  line(`${[b.type,b.surface?b.surface+' m²':'',b.pieces?b.pieces+' pièces':''].filter(Boolean).join(' · ')}`);
+  line(`Adresse : ${blank([b.adresse!==b.ville?b.adresse:'',b.cp,b.ville].filter(Boolean).join(' '),60)}`);
+  line(`Prix de présentation : ${b.prix?nf.format(b.prix).replace(/ | /g,' ')+' € honoraires inclus':'____________ €'}`);
+  y+=3;line('DÉCLARATION',11,'bold',[0,32,84]);
+  line(`Je soussigné(e) reconnais avoir visité ce jour, le ${v.date?dfr(v.date):'____/____/______'}${v.heure?' à '+v.heure:''}, le bien désigné ci-dessus, qui m'a été présenté par l'intermédiaire de ${ag==='Nathalie'?'Nathalie CHAUDET MOREL':'Manon MOREL'}, agent commercial du réseau 3G IMMO, mandaté par le propriétaire.`);
+  line(`Je reconnais que ce bien m'a été présenté pour la première fois par cet intermédiaire. Je m'engage, en cas d'intérêt, à formuler toute offre et à traiter l'acquisition exclusivement par son intermédiaire, et à ne pas entrer en relation directement ou par un tiers avec le propriétaire, pendant toute la durée du mandat et de ses éventuels renouvellements, ainsi que pendant les douze mois suivant son expiration. À défaut, je pourrais être tenu(e) de verser des dommages et intérêts d'un montant au moins égal aux honoraires prévus au mandat.`);
+  line(`Les informations recueillies sont utilisées uniquement pour le suivi de ma visite et de mon projet d'achat. Conformément au RGPD, je peux y accéder, les rectifier ou en demander la suppression auprès de l'agent.`,9,'normal',[90,100,120]);
+  y+=4;line(`Fait à ____________________________, le ${v.date?dfr(v.date):'____/____/______'}, en deux exemplaires.`);
+  y+=6;doc.setFont('helvetica','bold');doc.setFontSize(10);doc.setTextColor(14,26,49);doc.text('Le(s) visiteur(s)',L,y);doc.text("L'agent commercial",120,y);y+=5;
+  doc.setFont('helvetica','italic');doc.setFontSize(8.5);doc.setTextColor(110);doc.text('Mention manuscrite « Lu et approuvé » et signature',L,y);doc.text('Signature',120,y);
+  doc.setDrawColor(200);doc.rect(L,y+3,90,32);doc.rect(120,y+3,76,32);
+  doc.setFont('helvetica','normal');doc.setFontSize(7.5);doc.setTextColor(120);doc.text(doc.splitTextToSize(r.mention||'',182),L,282);
+  const fn=`bon-de-visite-${norm(c.nom||'visiteur').replace(/\W+/g,'-')}-${v.date||today()}.pdf`;
+  await saveFile(fn,doc.output('blob'))}
+
+
+/* ---------- réseaux sociaux ---------- */
+const RS={bienId:'',src:'',srcName:'',photo:0,texte:'vous présente…',logo:46,grad:true,desc:'',busy:false};
+let rsImg=null,rsImgSrc='',rsLogo=null;
+function rsSource(){const b=byId('biens',RS.bienId);if(RS.src)return RS.src;const ph=b&&b.photos||[];return ph.length?photoUrl(ph[Math.min(RS.photo,ph.length-1)]):''}
+function loadImg(src){return new Promise((ok,ko)=>{const i=new Image();i.onload=()=>ok(i);i.onerror=ko;i.src=src})}
+async function drawRS(){
+  const cv=$('#rsCanvas');if(!cv)return;const src=rsSource();
+  if(!src){cv.width=900;cv.height=1200;const x=cv.getContext('2d');x.fillStyle='#EDF2FA';x.fillRect(0,0,900,1200);x.fillStyle='#5D6A80';x.font='500 34px Montserrat, Arial';x.textAlign='center';x.fillText('Choisissez un bien ou une photo',450,600);return}
+  try{if(rsImgSrc!==src){rsImg=await loadImg(src);rsImgSrc=src}if(!rsLogo)rsLogo=await loadImg('logo-blanc.png')}catch(_){return toast('Photo illisible')}
+  try{await document.fonts.load('italic 300 40px Montserrat')}catch(_){}
+  let W=rsImg.naturalWidth,H=rsImg.naturalHeight;const k=Math.min(1,4000/Math.max(W,H));W=Math.round(W*k);H=Math.round(H*k);
+  cv.width=W;cv.height=H;const x=cv.getContext('2d');x.drawImage(rsImg,0,0,W,H);
+  if(RS.grad){const g=x.createLinearGradient(0,H*0.45,0,H);g.addColorStop(0,'rgba(0,32,84,0)');g.addColorStop(0.45,'rgba(0,32,84,0.55)');g.addColorStop(1,'rgba(0,32,84,0.95)');x.fillStyle=g;x.fillRect(0,H*0.45,W,H*0.55)}
+  const base=Math.min(W,H*0.75);const lw=base*RS.logo/100,lh=lw*rsLogo.naturalHeight/rsLogo.naturalWidth;
+  const fs=Math.round(base*0.045);const textH=RS.texte?fs*1.9:0;const bottom=H-base*0.05-textH;
+  x.drawImage(rsLogo,(W-lw)/2,bottom-lh,lw,lh);
+  if(RS.texte){x.fillStyle='#fff';x.textAlign='center';x.textBaseline='alphabetic';x.font=`italic 300 ${fs}px Montserrat, "Helvetica Neue", Arial, sans-serif`;x.fillText(RS.texte,W/2,bottom+fs*1.45)}}
+function vReseaux(){
+  const biens=[...S.biens].filter(mine).sort((a,b)=>String(b.creeLe+b.maj).localeCompare(a.creeLe+a.maj));const b=byId('biens',RS.bienId);
+  const ph=b&&b.photos||[];
+  return pageHead('Réseaux sociaux','Photo de couverture avec votre logo, au format d\'origine, et texte de publication prêt à coller.')
+  +`<div class="card" style="margin-bottom:18px"><h3>Mes comptes</h3><div class="acts">${[
+     ['Instagram','https://www.instagram.com/lacabane.immobiliere/','#E1306C','<rect x="3.5" y="3.5" width="17" height="17" rx="5"/><circle cx="12" cy="12" r="4"/><circle cx="17" cy="7" r="0.8"/>'],
+     ['Facebook','https://www.facebook.com/profile.php?id=61595392021521','#1877F2','<path d="M14 8.5h2.5V5H14a3.5 3.5 0 0 0-3.5 3.5V11H8v3.5h2.5V21H14v-6.5h2.5L17 11h-3V9a.5.5 0 0 1 .5-.5z"/>'],
+     ['LinkedIn','https://www.linkedin.com/in/morelmanon','#0A66C2','<rect x="3.5" y="3.5" width="17" height="17" rx="2.5"/><path d="M8 10.5V16M8 8v.01M11.5 16v-3.2c0-1.3.9-2.3 2.1-2.3s2 .9 2 2.3V16M11.5 10.5V16"/>']
+    ].map(([n,u,c,i])=>`<a class="btn" href="${u}" target="_blank" rel="noopener" data-stop="1" style="border-color:${c};color:${c};font-weight:600"><svg viewBox="0 0 24 24" style="width:18px;height:18px;stroke:currentColor;fill:none;stroke-width:1.6">${i}</svg>${n}</a>`).join('')}</div><p class="sub" style="margin:10px 0 0">Ouvre votre compte dans le navigateur, connecté avec vos identifiants habituels. Préparez l'image et le texte ci-dessous, puis publiez depuis l'application.</p></div>`
+  +`<div class="grid g2" id="rsPanel"><div class="card"><h3>1. La photo</h3><div class="form"><label class="w">Bien<select id="rsBien"><option value="">— Choisir un bien —</option>${biens.map(x=>`<option value="${esc(x.id)}" ${x.id===RS.bienId?'selected':''}>${esc(LBL.biens(x))}${x.ville&&!LBL.biens(x).includes(x.ville)?' · '+esc(x.ville):''}</option>`).join('')}</select></label></div>
+   ${ph.length&&!RS.src?`<div class="photos" style="margin-top:10px;grid-template-columns:repeat(auto-fill,minmax(80px,1fr))">${ph.map((p,i)=>`<figure><img src="${photoUrl(p)}" alt="Photo ${i+1}" data-rsph="${i}" style="cursor:pointer;outline:${i===RS.photo?'3px solid var(--acc)':'none'};outline-offset:2px"></figure>`).join('')}</div>`:''}
+   <div class="acts" style="margin:12px 0"><button class="ghost sm" data-rsfile="1">${ico('up')} Utiliser une autre photo</button>${RS.src?`<button class="ghost sm" data-rsnofile="1">Revenir aux photos du bien</button> <span class="sub">${esc(RS.srcName)}</span>`:''}</div>
+   <div class="form"><label>Texte sous le logo<input id="rsTexte" value="${esc(RS.texte)}"></label><label><span>Taille du logo : <span id="rsLogoV">${RS.logo}</span>\u00a0%</span><input id="rsLogo" type="range" min="25" max="70" value="${RS.logo}" style="padding:0;min-height:30px"></label><label class="ck w"><input type="checkbox" id="rsGrad" ${RS.grad?'checked':''}> Dégradé bleu marine en bas de la photo</label></div>
+   <canvas id="rsCanvas" style="width:100%;height:auto;border-radius:12px;margin-top:12px;background:var(--soft);display:block"></canvas>
+   <div class="acts" style="margin-top:12px"><button class="pri" data-rsdl="1">${ico('up')} Télécharger l'image</button>${b&&assets&&canWrite?'<button class="ghost" data-rssave="1">Ajouter aux photos du bien</button>':''}</div></div>
+  <div class="card"><h3>2. Le texte de la publication</h3><p class="sub">Rédigé à partir de la fiche du bien (type, surface, ville, description, prix, DPE, référence, lien vers l'annonce). Relisez-le avant de publier.</p>
+   <div class="acts" style="margin-bottom:10px"><button class="pri" data-rsgen="1" ${b?'':'disabled'}>Générer la description</button><button class="ghost" data-rscopy="1">Copier le texte</button>${b&&canWrite?'<button class="ghost" data-rskeep="1">Enregistrer sur la fiche</button>':''}</div>
+   <textarea id="rsDesc" style="min-height:460px;font-size:15px;line-height:1.55" placeholder="Choisissez un bien puis « Générer la description ».">${esc(RS.desc)}</textarea><p class="sub" id="rsMsg"></p></div></div>`+rsJournal()}
+function rsData(b){
+  const ref=String(b.g3mandat||(b.ref||'').replace(/^3G-/,'')||'');
+  return{type:b.type,pieces:b.pieces,chambres:b.chambres,surface:b.surface,terrain:b.terrain,ville:b.ville,cp:b.cp,adresse:b.adresse!==b.ville?b.adresse:'',prix:b.prix?nf.format(b.prix).replace(/ /g,' ')+' €':'',dpe:b.dpe,ges:b.ges,
+    equipements:(b.equipements||[]).join(', '),charges:b.charges,annee:b.annee,description:String(b.description||'').slice(0,3500),ref,lien:b.g3id?'https://lacabane-immo.com/bien/'+b.g3id:''}}
+function rsTemplate(b){const d=rsData(b);const t=(b.type||'Bien')+(b.pieces&&b.type==='Appartement'?' T'+b.pieces:b.pieces?' '+b.pieces+' pièces':'');
+  const bul=[d.surface?d.surface+' m²'+(d.terrain?' sur '+nf.format(d.terrain)+' m² de terrain':''):'',b.chambres?b.chambres+' chambre'+(b.chambres>1?'s':''):'',d.equipements].filter(Boolean).map(x=>'🔷 '+x);
+  return[`À VENDRE – ${t}${d.ville?' à '+d.ville:''}`,'',`[Accroche à écrire]`,'',...bul,'','Prêt à le découvrir ? Organisons une visite !','',d.ref?'Réf. '+d.ref:'',d.prix,d.dpe?'DPE '+d.dpe:'',d.lien?'\n🔗 Annonce complète via ce lien : '+d.lien:''].filter((x,i,a)=>x!==''||a[i-1]!=='').join('\n').trim()}
+const RS_EX=`À VENDRE – Appartement T2 à Pornichet
+
+Au calme d'une petite cour préservée, dans le secteur Saint-Sébastien, ce 2 pièces entièrement refait à neuf n'attend plus que vous.
+
+🔷 21 m² rénovés, terrasse d'environ 7 m²
+🔷 Chambre à l'étage avec coin dressing
+🔷 Dépendance pour lave-linge et vélos
+🔷 Copropriété de 3 lots, sans charges courantes
+🔷 Plage de Bonne-Source à moins de 15 min à pied
+
+Idéal pour un investissement locatif, une résidence secondaire ou un premier achat.
+
+Prêt à le découvrir ? Organisons une visite !
+
+Réf. 226136
+136 500 €
+DPE E
+
+🔗 Annonce complète via ce lien : https://lacabane-immo.com/bien/2000023603`;
+let rsSample=null,rsCtl=null;
+async function rsGenerate(regen){
+  const b=byId('biens',RS.bienId);if(!b)return;const ta=$('#rsDesc'),msg=$('#rsMsg');
+  if(!rsSample){RS.desc=rsTemplate(b);ta.value=RS.desc;msg.textContent='Rédaction automatique indisponible ici : modèle à compléter.';return}
+  const d=rsData(b);
+  const prompt=`Tu écris le texte d'une publication Instagram et Facebook pour La Cabane Immobilière (agent immobilier sur la presqu'île guérandaise).
+Reproduis EXACTEMENT la structure et le ton de cet exemple :
+---
+${RS_EX}
+---
+Règles :
+- Ligne 1 : « À VENDRE – » + type court (ex. « Appartement T2 », « Maison 5 pièces », « Terrain ») + « à » + ville.
+- Puis une accroche de 1 à 2 phrases, chaleureuse et concrète (quartier, ambiance, point fort).
+- Puis 4 à 5 puces commençant par « 🔷 », courtes (une ligne chacune), avec les vrais atouts du bien.
+- Puis une phrase « Idéal pour … » adaptée au bien.
+- Puis « Prêt à le découvrir ? Organisons une visite ! »
+- Puis sur des lignes séparées : « Réf. ${d.ref||'…'} », le prix, « DPE … ».
+- ${d.lien?'Termine par « 🔗 Annonce complète via ce lien : '+d.lien+' »':'Pas de ligne de lien.'}
+- Simple, efficace et percutant. N'invente AUCUNE information absente des données (pas de distance, de quartier ou d'équipement non mentionnés). Pas de hashtags, pas de guillemets autour du texte, pas d'introduction : réponds uniquement avec le texte de la publication.
+Données du bien (JSON) :
+${JSON.stringify(d)}`;
+  rsCtl&&rsCtl.abort();rsCtl=new AbortController();msg.textContent='Rédaction en cours…';ta.value='';
+  try{const r=await rsSample(prompt,{signal:rsCtl.signal,cache:regen?false:undefined,onText:({text})=>{ta.value=text;RS.desc=text}});RS.desc=r.text.trim();ta.value=RS.desc;msg.textContent='Texte prêt : relisez-le, modifiez-le si besoin, puis copiez-le.'}
+  catch(e){if(e&&e.code==='cancelled')return;if(e&&e.text){ta.value=e.text;RS.desc=e.text}
+    if(e&&['not_granted','sampling_disabled','capability_disabled','not_declared'].includes(e.code)){rsSample=null;RS.desc=rsTemplate(b);ta.value=RS.desc;msg.textContent='Rédaction automatique non autorisée : modèle à compléter.'}
+    else msg.textContent=e&&e.code==='rate_limited'?'Trop de demandes : réessayez dans un moment.':'La rédaction a échoué, réessayez.'}}
+
+/* ---------- bureau ---------- */
+let lastBadge=null;
+function deskBadge(){if(!desk||!desk.app)return;const k=urgentCount();const v=k?String(k):'';if(v!==lastBadge){lastBadge=v;desk.app.dock.setBadge(v).catch(()=>{})}}
+async function deskInit(){
+  try{desk=await window.claude.use('desktop')}catch(_){desk=null}
+  if(!desk)return;
+  if(desk.app&&desk.window){try{await desk.window.show()}catch(_){}try{await desk.window.place({anchor:'center',width:Math.min(1440,(screen.availWidth||1440)-80),height:Math.min(920,(screen.availHeight||920)-80)})}catch(_){}
+try{const bl=await (await fetch('icon.png')).blob();const url=await new Promise(r=>{const fr=new FileReader();fr.onload=()=>r(fr.result);fr.readAsDataURL(bl)});desk.app.dock.setIcon(url).catch(()=>{})}catch(_){}deskBadge();try{notifOK=(await desk.permissions.state('notifications'))==='granted'}catch(_){}return}
+  try{if(desk.install&&(await desk.install.state())==='available'){const b=$('#instBtn');b.hidden=false;b.onclick=installApp}}catch(_){}}
+async function installApp(){try{const r=await desk.install.request();if(r==='installed'){$('#instBtn').hidden=true;toast('Application installée sur votre ordinateur')}else if(r==='failed')toast('Installation impossible pour le moment')}catch(_){toast('Installation impossible pour le moment')}}
+
+/* ---------- bibliothèques (Excel, PDF) ---------- */
+const libs={};
+function loadLib(src){if(libs[src])return libs[src];libs[src]=new Promise((ok,ko)=>{const s=document.createElement('script');s.src=src;s.onload=ok;s.onerror=()=>{delete libs[src];ko(new Error('lib'))};document.head.appendChild(s)});return libs[src]}
+const XLSX_URL='https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js',JSPDF_URL='https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js',AUTOT_URL='https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.8.2/jspdf.plugin.autotable.min.js';
+async function saveFile(filename,data){if(!downloads){toast('Téléchargement indisponible dans cette vue');return}try{await downloads.save({filename,data});}catch(e){if(e&&e.code==='declined')return;toast(e&&e.code==='host_unavailable'?'Ouvrez le CRM sur un ordinateur pour enregistrer ce fichier.':'Téléchargement impossible')}}
+const plain=v=>Array.isArray(v)?v.join(', '):typeof v==='boolean'?(v?'oui':''):v??'';
+function exportRows(c,rows){const fs=E[c].fields.filter(f=>f.t!=='sep');return[fs.map(f=>f.l),...rows.map(r=>fs.map(f=>f.t==='ref'?lbl(f.o,r[f.k]):f.t==='refs'?(r[f.k]||[]).map(x=>lbl(f.o,x)).join(', '):f.t==='date'?dfr(r[f.k]):plain(r[f.k])))]}
+async function exportXLS(c){try{await loadLib(XLSX_URL)}catch(_){return toast('Module Excel indisponible')}const wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,XLSX.utils.aoa_to_sheet(exportRows(c,rowsOf(c))),E[c].title.slice(0,31));await saveFile(`la-cabane-${c}-${today()}.xlsx`,new Blob([XLSX.write(wb,{type:'array',bookType:'xlsx'})]))}
+async function exportAll(){try{await loadLib(XLSX_URL)}catch(_){return toast('Module Excel indisponible')}const wb=XLSX.utils.book_new();for(const c of Object.keys(E))XLSX.utils.book_append_sheet(wb,XLSX.utils.aoa_to_sheet(exportRows(c,S[c])),E[c].title.slice(0,31));await saveFile(`la-cabane-crm-${today()}.xlsx`,new Blob([XLSX.write(wb,{type:'array',bookType:'xlsx'})]))}
+const strip=h=>{const d=document.createElement('div');d.innerHTML=h;return(d.textContent||'').replace(/\s+/g,' ').trim()};
+async function newPdf(o='landscape'){await loadLib(JSPDF_URL);await loadLib(AUTOT_URL);const doc=new window.jspdf.jsPDF({orientation:o,unit:'mm',format:'a4'});return doc}
+async function exportPDF(c){let doc;try{doc=await newPdf()}catch(_){return toast('Module PDF indisponible')}
+  const L=LIST[c],rows=rowsOf(c);doc.setFont('helvetica','bold');doc.setFontSize(16);doc.setTextColor(0,32,84);doc.text('La Cabane Immobilière · '+E[c].title,14,16);doc.setFont('helvetica','normal');doc.setFontSize(9);doc.setTextColor(90);doc.text('Export du '+dfr(today())+' · '+rows.length+' ligne(s)',14,22);
+  doc.autoTable({startY:27,head:[L.cols.map(k=>k[0])],body:rows.map(r=>L.cols.map(k=>strip(k[1](r)))),styles:{fontSize:8.5,cellPadding:2},headStyles:{fillColor:[0,32,84],textColor:255},alternateRowStyles:{fillColor:[240,244,250]}});
+  await saveFile(`la-cabane-${c}-${today()}.pdf`,doc.output('blob'))}
+async function fichePDF(b){let doc;try{doc=await newPdf('portrait')}catch(_){return toast('Module PDF indisponible')}
+  const nv=[184,32,84];doc.setFillColor(0,32,84);doc.rect(0,0,210,28,'F');doc.setTextColor(255);doc.setFont('times','bold');doc.setFontSize(20);doc.text('La Cabane Immobilière',14,17);doc.setFontSize(10);doc.setFont('helvetica','normal');doc.text('Réf. '+(b.ref||''),196,17,{align:'right'});
+  let y=38;doc.setTextColor(0,32,84);doc.setFont('times','bold');doc.setFontSize(18);doc.text(doc.splitTextToSize([b.type,b.ville].filter(Boolean).join(' · ')||'Bien immobilier',180),14,y);y+=8;
+  doc.setFontSize(15);doc.text(b.prix?nf.format(b.prix).replace(/ | /g,' ')+' €':'',14,y);y+=6;doc.setFont('helvetica','normal');doc.setFontSize(10);doc.setTextColor(80);doc.text([b.adresse,b.cp,b.ville].filter(Boolean).join(', '),14,y);y+=6;
+  if(b.photos&&b.photos[0]){try{const bl=await (await fetch(photoUrl(b.photos[0]))).blob();const url=await new Promise(r=>{const fr=new FileReader();fr.onload=()=>r(fr.result);fr.readAsDataURL(bl)});const im=new Image();await new Promise(r=>{im.onload=r;im.onerror=r;im.src=url});const w=182,h=Math.min(110,w*im.height/Math.max(1,im.width));doc.addImage(url,bl.type.includes('png')?'PNG':'JPEG',14,y,w,h);y+=h+6}catch(_){}}
+  const rows=[['Surface habitable',b.surface?b.surface+' m²':''],['Terrain',b.terrain?b.terrain+' m²':''],['Pièces / chambres',[b.pieces,b.chambres].filter(Boolean).join(' / ')],['Salles de bains',b.sdb],['Année de construction',b.annee],['DPE / GES',[b.dpe,b.ges].filter(Boolean).join(' / ')],['Taxe foncière',b.taxeFonciere?b.taxeFonciere+' €':''],['Charges de copropriété',b.charges?b.charges+' €/an':''],['Prestations',(b.equipements||[]).join(', ')],['Honoraires',b.honoraires?nf.format(b.honoraires).replace(/ | /g,' ')+' €':'']].filter(r=>r[1]);
+  {const t=travaux(b);if(t&&!t.manque){rows.push(['Budget travaux estimé',eur(t.budget).replace(/ | /g,' ')+' ('+t.coef+' %)']);if(t.total)rows.push(['Prix total (F.A.I. + notaire + travaux)',eur(t.total).replace(/ | /g,' ')])}}
+  doc.autoTable({startY:y,body:rows.filter(r=>r[1]),theme:'plain',styles:{fontSize:10,cellPadding:1.6},columnStyles:{0:{textColor:[90,100,120],cellWidth:55},1:{textColor:[14,26,49]}}});y=doc.lastAutoTable.finalY+6;
+  if(b.description){doc.setTextColor(14,26,49);doc.setFontSize(10.5);const t=doc.splitTextToSize(b.description,182);doc.text(t,14,y)}
+  doc.setFontSize(8);doc.setTextColor(120);doc.text(sigLines(b.agent).join(' · '),105,286,{align:'center'});doc.setFontSize(6);doc.text(doc.splitTextToSize(rg(b.agent||defAgent()).mention||'',180),105,290,{align:'center'});
+  await saveFile(`fiche-${(b.ref||'bien').toLowerCase()}.pdf`,doc.output('blob'))}
+
+/* ---------- import Excel ---------- */
+const MAPS={contacts:{prenom:['prenom','prénom','first name'],suffixe:['suffixe','suffix'],nom:['nom','name','nom de famille','last name'],tel:['telephone','téléphone','tel','tél','portable','mobile','phone'],email:['email','e-mail','mail','courriel'],adresse:['adresse','adresse postale','address'],cp:['code postal','cp','zip'],ville:['ville','commune','city'],categorie:['categorie','catégorie','type'],origine:['origine','source'],notes:['notes','commentaire','commentaires','remarques']},
+ biens:{adresse:['adresse','adresse du bien'],cp:['code postal','cp'],ville:['ville','commune'],type:['type','type de bien'],prix:['prix','prix de vente'],surface:['surface','surface habitable'],terrain:['terrain','surface terrain'],pieces:['pieces','pièces'],chambres:['chambres'],dpe:['dpe'],statut:['statut'],description:['description']}};
+async function importFile(c,file){
+  try{await loadLib(XLSX_URL)}catch(_){return toast('Module Excel indisponible')}
+  let rows;try{const wb=XLSX.read(await file.arrayBuffer(),{type:'array'});rows=XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]],{defval:''})}catch(_){return toast('Fichier illisible')}
+  const map=MAPS[c],recs=[];
+  for(const row of rows){const o={};for(const[h,v]of Object.entries(row)){const k=Object.keys(map).find(k2=>map[k2].includes(norm(h).replace(/[:.]/g,'')));if(k&&String(v).trim()!=='')o[k]=['prix','surface','terrain','pieces','chambres'].includes(k)?(+String(v).replace(/[^\d.,]/g,'').replace(',','.')||''):String(v).trim()}
+    if(c==='contacts'&&!o.nom&&!o.prenom)continue;if(c==='biens'&&!o.adresse&&!o.ville)continue;
+    if(c==='contacts'){if(!o.nom&&o.prenom){o.nom=o.prenom;o.prenom=''}if(!CAT_CONTACT.includes(o.categorie))o.categorie=o.categorie?(CAT_CONTACT.find(x=>norm(x).startsWith(norm(o.categorie)))||'Prospect vendeur'):'Prospect vendeur'}
+    if(c==='biens'){if(!TYPES_BIEN.includes(o.type))o.type=TYPES_BIEN.find(x=>norm(x)===norm(o.type))||'Autre';if(!STATUTS_BIEN.includes(o.statut))o.statut='À estimer'}
+    recs.push(o)}
+  const isDup=o=>c==='contacts'?S.contacts.some(x=>(telN(o.tel).length>=9&&telN(x.tel)===telN(o.tel))||(o.email&&norm(x.email)===norm(o.email))||norm(x.prenom+' '+x.nom)===norm((o.prenom||'')+' '+o.nom)):S.biens.some(x=>norm(x.adresse)+'|'+norm(x.ville)===norm(o.adresse)+'|'+norm(o.ville));
+  const fresh=[],seen=new Set();for(const o of recs){const k=JSON.stringify([telN(o.tel),norm(o.email),norm(o.nom),norm(o.adresse),norm(o.ville)]);if(!isDup(o)&&!seen.has(k)){seen.add(k);fresh.push(o)}}
+  if(!recs.length)return ask(`<h2>Aucune ligne reconnue</h2><p>Vérifiez que la première ligne contient des en-têtes comme ${esc(Object.values(map).map(v=>v[0]).slice(0,6).join(', '))}.</p>`,'OK',false,'');
+  if(!(await ask(`<h2>Importer ${fresh.length} ${c==='contacts'?'contact':'bien'}${fresh.length>1?'s':''} ?</h2><p>${recs.length} ligne${recs.length>1?'s':''} lue${recs.length>1?'s':''}, ${recs.length-fresh.length} doublon${recs.length-fresh.length>1?'s':''} ignoré${recs.length-fresh.length>1?'s':''}.</p>`,'Importer')))return;
+  let k=0;for(const o of fresh){o.agent=o.agent||defAgent();if(c==='biens')o.ref=nextRefFrom(k);try{await put(c,null,o,{log:false});k++}catch(_){break}await new Promise(r=>setTimeout(r,60))}
+  logAct('a importé',c,'',k+' '+E[c].title.toLowerCase());toast(k+' élément'+(k>1?'s':'')+' importé'+(k>1?'s':''))}
+function nextRefFrom(i){const base=nextRef();const m=base.match(/(\d+)$/);return base.replace(/\d+$/,String(+m[1]+i).padStart(3,'0'))}
+
+
+/* ---------- contacts du téléphone (vCard) ---------- */
+function parseVcf(txt){
+  const out=[];const unfold=String(txt).replace(/\r\n/g,'\n').replace(/\n[ \t]/g,'');
+  const dec=v=>v.replace(/\\n/gi,'\n').replace(/\\,/g,',').replace(/\;/g,';').replace(/\\\\/g,'\\').trim();
+  const qp=v=>{try{return decodeURIComponent(v.replace(/=\n/g,'').replace(/=([0-9A-F]{2})/gi,'%$1'))}catch(_){return v}};
+  for(const card of unfold.split(/BEGIN:VCARD/i).slice(1)){
+    const o={};const tels=[],mails=[];
+    for(const line of card.split('\n')){const i=line.indexOf(':');if(i<0)continue;let key=line.slice(0,i),val=line.slice(i+1);
+      const name=key.split(';')[0].replace(/^item\d+\./i,'').toUpperCase();if(/QUOTED-PRINTABLE/i.test(key))val=qp(val);
+      if(name==='N'){const p2=val.split(';');o.nom=dec(p2[0]||'');o.prenom=dec(p2[1]||'');if(p2[4])o.suffixe=dec(p2[4])}
+      else if(name==='FN')o.fn=dec(val);
+      else if(name==='TEL')tels.push({v:dec(val).replace(/^tel:/i,''),m:/CELL|MOBILE|iPhone/i.test(key)});
+      else if(name==='EMAIL')mails.push(dec(val));
+      else if(name==='ADR'&&!o.adresse){const a=val.split(';').map(dec);o.adresse=[a[1],a[2]].filter(Boolean).join(' ').replace(/\n/g,', ');o.ville=a[3]||'';o.cp=a[5]||''}
+      else if(name==='NOTE')o.notes=dec(val);
+      else if(name==='ORG')o.org=dec(val.replace(/;+$/,''))}
+    if(!o.nom&&!o.prenom&&o.fn){const ps=o.fn.split(/\s+/);o.prenom=ps.length>1?ps[0]:'';o.nom=ps.length>1?ps.slice(1).join(' '):ps[0]}
+    if(!o.nom&&!o.prenom&&o.org)o.nom=o.org;
+    if(!o.nom&&o.prenom){o.nom=o.prenom;o.prenom=''}
+    if(!o.nom)continue;
+    const t=tels.find(x=>x.m)||tels[0];if(t)o.tel=t.v;if(mails[0])o.email=mails[0];
+    if(o.org&&o.org!==o.nom)o.notes=[o.org,o.notes].filter(Boolean).join('\n');
+    delete o.fn;delete o.org;out.push(o)}
+  return out}
+async function importVcf(file){
+  let recs;try{recs=parseVcf(await file.text())}catch(_){return toast('Fichier illisible')}
+  if(!recs.length)return ask('<h2>Aucun contact trouvé</h2><p>Le fichier ne contient pas de fiche vCard lisible.</p>','OK',false,'');
+  const findDup=o=>S.contacts.find(x=>(telN(o.tel).length>=9&&telN(x.tel)===telN(o.tel))||(o.email&&norm(x.email)===norm(o.email))||norm((x.prenom||'')+' '+x.nom)===norm((o.prenom||'')+' '+o.nom));const isDup=o=>!!findDup(o);
+  const upd=recs.map(o=>[findDup(o),o]).filter(([x,o])=>x&&o.suffixe&&x.suffixe!==o.suffixe);
+  const seen=new Set();const fresh=recs.filter(o=>{const k=norm((o.prenom||'')+' '+o.nom)+'|'+telN(o.tel);if(isDup(o)||seen.has(k))return false;seen.add(k);return true});
+  const ok=await ask(`<h2>Importer ${fresh.length} contact${fresh.length>1?'s':''} du téléphone ?</h2><p>${recs.length} fiche${recs.length>1?'s':''} lue${recs.length>1?'s':''}, ${recs.length-fresh.length} déjà dans le CRM ou en double.</p>
+    <label class="form" style="display:block"><span class="sub">Catégorie à leur donner</span><select id="impCat">${CAT_CONTACT.map(c=>`<option ${c==='Prospect vendeur'?'selected':''}>${esc(c)}</option>`).join('')}</select></label>
+    <p class="sub">Vous pourrez changer la catégorie de chaque contact ensuite.</p>${upd.length?`<p class="sub">Le suffixe de ${upd.length} contact${upd.length>1?'s':''} déjà présent${upd.length>1?'s':''} sera aussi mis à jour.</p>`:''}`,fresh.length||upd.length?'Importer':'OK',false,fresh.length||upd.length?'Annuler':'');
+  const cat=($('#impCat')||{}).value||'Prospect vendeur';
+  if(!ok||!(fresh.length||upd.length))return;
+  let k=0;toast('Import en cours…');
+  for(const[x,o]of upd){try{await put('contacts',x.id,{suffixe:o.suffixe},{log:false})}catch(_){}await new Promise(r=>setTimeout(r,60))}
+  for(const o of fresh){o.categorie=cat;o.origine='Apport (réseau perso)';o.agent=defAgent();try{await put('contacts',null,o,{log:false});k++}catch(_){break}await new Promise(r=>setTimeout(r,60))}
+  logAct('a importé','contacts','',k+' contacts du téléphone');toast(k+' contact'+(k>1?'s':'')+' importé'+(k>1?'s':'')+(upd.length?', '+upd.length+' suffixe'+(upd.length>1?'s':'')+' mis à jour':''))}
+function vcardOf(c){
+  const e=v=>String(v||'').replace(/\\/g,'\\\\').replace(/\n/g,'\\n').replace(/,/g,'\\,').replace(/;/g,'\;');
+  return['BEGIN:VCARD','VERSION:3.0',`N:${e(c.nom)};${e(c.prenom)};;;${e(c.suffixe)}`,`FN:${e(cName(c))}`,c.tel?`TEL;TYPE=CELL:${String(c.tel).replace(/[^\d+]/g,'')}`:'',c.email?`EMAIL:${e(c.email)}`:'',c.adresse||c.ville?`ADR;TYPE=HOME:;;${e(c.adresse)};${e(c.ville)};;${e(c.cp)};France`:'',c.categorie?`NOTE:${e(c.categorie+' – La Cabane Immobilière')}`:'','END:VCARD'].filter(Boolean).join('\r\n')}
+const QR_URL='https://cdnjs.cloudflare.com/ajax/libs/qrcode-generator/1.4.4/qrcode.min.js';
+async function showQr(c){
+  const vc=vcardOf(c);let img='';
+  try{await loadLib(QR_URL);const q=window.qrcode(0,'M');q.addData(unescape(encodeURIComponent(vc)),'Byte');q.make();img=q.createDataURL(6,2)}catch(_){}
+  await ask(`<h2>Ajouter ${esc(cName(c))} à mon téléphone</h2>${img?`<p>Ouvrez l'appareil photo de l'iPhone et visez ce code, puis touchez la notification et « Créer un contact ».</p><img src="${img}" alt="QR code du contact" style="display:block;margin:12px auto;width:240px;height:240px;image-rendering:pixelated;background:#fff;padding:8px;border-radius:10px">`:'<p>Le QR code n\'a pas pu être généré ici.</p>'}<p class="sub">Vous êtes sur le téléphone ? Utilisez « Copier la fiche » puis collez-la dans Notes ou un message.</p><button class="ghost sm" id="vcCopy">Copier la fiche</button>`,'Fermer',false,'');
+}
+document.addEventListener('click',async e=>{if(e.target.id==='vcCopy'&&D){const c=byId('contacts',D.id);try{await navigator.clipboard.writeText([cName(c),c.tel,c.email,[c.adresse,c.cp,c.ville].filter(Boolean).join(' ')].filter(Boolean).join('\n'));toast('Fiche copiée')}catch(_){toast('Copie refusée')}}});
+
+/* ---------- fichiers (photos, documents) ---------- */
+function pickFiles(accept,multiple){return new Promise(res=>{const inp=$('#fileIn');inp.value='';inp.accept=accept;inp.multiple=!!multiple;inp.onchange=()=>res([...inp.files]);inp.click()})}
+const upErr=e=>({too_large:'Fichier trop lourd (20 Mo maximum).',unsupported_type:'Format non accepté : déposez un PDF ou une image (convertissez les fichiers Word en PDF).',quota_or_state:'Espace de stockage plein.',rate_limited:'Trop d\'envois d\'un coup, réessayez dans un instant.'}[e&&e.code]||'Envoi impossible.');
+async function uploadPhotos(){if(!D||D.c!=='biens'||!assets)return;const files=await pickFiles('image/jpeg,image/png,image/webp',true);if(!files.length)return;
+  const ids=[];toast('Envoi de '+files.length+' photo'+(files.length>1?'s':'')+'…');
+  for(const f of files){try{const r=await assets.upload(f,{type:['image/jpeg','image/png','image/webp'].includes(f.type)?f.type:'image/jpeg'});ids.push(r.id)}catch(e){toast(upErr(e))}}
+  if(ids.length){const b=byId('biens',D.id);await put('biens',D.id,{photos:[...(b.photos||[]),...ids]},{log:false});toast(ids.length+' photo'+(ids.length>1?'s ajoutées':' ajoutée'))}}
+async function uploadDoc(preset){if(!assets)return;const files=await pickFiles('application/pdf,image/*,text/plain,text/csv',true);if(!files.length)return;const cat=($('#upCat')||{}).value||'Autre';
+  for(const f of files){const ext=(f.name.split('.').pop()||'').toLowerCase();const type=f.type||({pdf:'application/pdf',jpg:'image/jpeg',jpeg:'image/jpeg',png:'image/png',webp:'image/webp',txt:'text/plain',csv:'text/csv'}[ext]||'');
+    try{toast('Envoi de '+f.name+'…');const r=await assets.upload(f,{type});await put('documents',null,Object.assign({nom:f.name.replace(/\.[^.]+$/,''),categorie:cat,agent:defAgent(),assetId:r.id,fichier:f.name,mime:r.contentType,taille:r.sizeBytes},preset));toast('Document ajouté')}catch(e){toast(upErr(e))}}}
+
+/* ---------- import d'un mandat (PDF) : adresse du bien + mandants ---------- */
+const PDFJS=[{lib:'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js',worker:'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js'},
+ {mjs:'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/4.4.168/pdf.min.mjs',worker:'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/4.4.168/pdf.worker.min.mjs'}];
+let pdfLib=null;
+async function getPdfLib(){if(pdfLib)return pdfLib;
+  for(const v of PDFJS){try{
+    if(v.lib){await loadLib(v.lib);await loadLib(v.worker);const L=window.pdfjsLib;if(!L)throw 0;L.GlobalWorkerOptions.workerSrc=v.worker;return pdfLib=L}
+    const L=await import(v.mjs);const W=await import(v.worker);globalThis.pdfjsWorker=W;L.GlobalWorkerOptions.workerSrc=v.worker;return pdfLib=L}catch(_){}}
+  throw new Error('pdfjs')}
+async function pdfText(file){const L=await getPdfLib();const doc=await L.getDocument({data:new Uint8Array(await file.arrayBuffer()),isEvalSupported:false}).promise;let out='';
+  for(let i=1;i<=doc.numPages;i++){const pg=await doc.getPage(i);const tc=await pg.getTextContent();let y=null;
+    for(const it of tc.items){const yy=it.transform?Math.round(it.transform[5]):y;if(y!==null&&yy!==y&&!out.endsWith('\n'))out+='\n';out+=it.str;if(it.hasEOL)out+='\n';else if(it.str&&!/\s$/.test(it.str))out+=' ';y=yy}out+='\n\n'}
+  return out.replace(/[ \t ]+/g,' ').replace(/ *\n */g,'\n')}
+const VOIE='rue|avenue|av\\.?|boulevard|bd|allée|allee|chemin|impasse|place|route|quai|square|cours|lieu[- ]dit|résidence|residence|domaine|esplanade|promenade|sentier|voie|passage|rond[- ]point|hameau|village|parc|cité|venelle|ruelle|traverse|faubourg|clos|mail|montée|corniche|levée';
+const RX_ADR=new RegExp(`((?:\\d{1,4}\\s*(?:bis|ter|b|t)?\\s*,?\\s+)?(?:${VOIE})\\b[^\\n]{2,80}?)[,\\s]+(\\d{5})\\s+([A-ZÀ-Ÿa-zà-ÿ][A-ZÀ-Ÿa-zà-ÿ'’\\- ]{1,40}?)(?=[\\n,.;()]|\\s{2}|\\s+(?:t[ée]l|e-?mail|courriel|n[ée]e?\\b|de nationalit|mari|c[ée]libataire|pacs|divorc|veu|ci-apr|agissant|propri)|$)`,'i');
+const RX_TEL=/(?:\+33\s?[1-9]|0[1-9])(?:[\s.\-]?\d{2}){4}/,RX_MAIL=/[\w.+\-]+@[\w\-]+(?:\.[\w\-]+)+/;
+const capW=w=>w.toLowerCase().replace(/(^|[\s\-'’])(\p{L})/gu,(m,a,b)=>a+b.toUpperCase());
+function cleanAdr(a){return String(a||'').replace(/\s+/g,' ').replace(/^[,\s:–-]+|[,\s:–-]+$/g,'').trim()}
+function parseMandat(raw){
+  const t=raw.replace(/\r/g,''),flat=t.replace(/\n/g,' '),o={mandants:[],bien:{}};
+  let m=flat.match(/mandat[^.]{0,60}?n\s*[°ºo]\.?\s*:?\s*([A-Z]{0,4}[\-\s]?\d[\d\-\/ ]{1,15}\d)/i);if(m)o.numero=m[1].replace(/\s+/g,'');
+  o.type=/semi[- ]?exclusi/i.test(flat)?'Semi-exclusif':/\bexclusi(f|vit)/i.test(flat)&&!/sans exclusivit|non exclusi/i.test(flat)?'Exclusif':/mandat\s+simple|sans exclusivit|non exclusi/i.test(flat)?'Simple':'';
+  m=flat.match(/prix[^.€]{0,80}?(\d{1,3}(?:[\s .]\d{3})+|\d{4,7})(?:,\d{2})?\s*(?:€|euros?|eur\b)/i);if(m)o.prix=+m[1].replace(/\D/g,'');
+  m=flat.match(/honoraires[^.€]{0,120}?(\d{1,3}(?:[\s .]\d{3})+|\d{4,6})(?:,\d{2})?\s*(?:€|euros?)/i);if(m)o.honoraires=+m[1].replace(/\D/g,'');
+  const dts=[...flat.matchAll(/\b(\d{1,2})[\/.](\d{1,2})[\/.](\d{4})\b/g)].map(x=>`${x[3]}-${pad(x[2])}-${pad(x[1])}`).filter(d=>d>'2015'&&d<'2040');
+  m=flat.match(/fait\s+(?:à|a)\s+[^,\n]{1,40},?\s+le\s+(\d{1,2})[\/.](\d{1,2})[\/.](\d{4})/i);o.dateSignature=m?`${m[3]}-${pad(m[2])}-${pad(m[1])}`:(dts.length?dts[dts.length-1]:'');
+  m=flat.match(/dur[ée]e[^.]{0,80}?(\d{1,2}|trois|six|douze|dix-huit|vingt-quatre)\s+mois/i);
+  if(m&&o.dateSignature){const n=isNaN(+m[1])?{trois:3,six:6,douze:12,'dix-huit':18,'vingt-quatre':24}[m[1].toLowerCase()]:+m[1];if(n){const d=new Date(o.dateSignature+'T12:00:00');d.setMonth(d.getMonth()+n);o.dateFin=ymd(d)}}
+  // adresse du bien : section désignation / situation
+  const iB=flat.search(/d[ée]signation|bien\s+(?:objet|concern|à vendre|vendu)|situ[ée]e?s?\s+(?:à|au|aux|en)\b|adresse\s+du\s+bien|sis(?:e|es)?\s+(?:à|au)\b/i);
+  const zoneB=iB>=0?flat.slice(iB,iB+1500):'';let a=zoneB.match(RX_ADR);
+  if(a)o.bien={adresse:cleanAdr(a[1]),cp:a[2],ville:capW(a[3].trim())};
+  // mandants : zone avant « mandataire » / désignation
+  let iM=flat.search(/(?:le|les)\s+(?:soussign[ée]s?|mandants?)\b|ci-apr[eè]s\s+(?:d[ée]nomm[ée]s?|appel[ée]s?)\s+[«"“]?\s*(?:le|les)\s+mandants?/i);if(iM<0)iM=0;
+  let jM=flat.slice(iM+20).search(/\b(?:le|la|les)\s+mandataires?\b|d[ée]signation|3G\s*IMMO[- ]CONSULTANT|agent\s+commercial/i);
+  let zone=flat.slice(Math.max(0,iM-1200),jM>=0?iM+20+jM:iM+3000);
+  const RX_P=/(Monsieur|Madame|Mademoiselle|M\.|Mr\.?|Mme\.?|Mlle\.?)\s+((?:[A-ZÀ-Ÿ][A-ZÀ-Ÿa-zà-ÿ'’\-]+\s+){0,4}[A-ZÀ-Ÿ][A-ZÀ-Ÿa-zà-ÿ'’\-]+)/g;
+  const seen=new Set();const hits=[...zone.matchAll(RX_P)];
+  hits.forEach((h,k)=>{const words=h[2].split(/\s+/).filter(w=>!/^(Et|Ou|Né|Née|Demeurant|De|Du|La|Le)$/i.test(w));
+    const cut=words.findIndex(w=>/^(né|née|demeurant|domicili|epouse|époux|épouse)/i.test(w));if(cut>0)words.length=cut;if(!words.length)return;
+    const up=words.filter(w=>w.length>1&&w===w.toUpperCase()),lo=words.filter(w=>!(w.length>1&&w===w.toUpperCase()));
+    let nom=up.length?up.join(' '):words[words.length-1],prenom=up.length?lo.join(' '):words.slice(0,-1).join(' ');
+    if(/^(morel|chaudet|chaudet morel|toussaint)$/i.test(norm(nom))&&/manon|nathalie|guillaume/i.test(prenom))return;
+    if(/immo|soci[ée]t[ée]|sas|sarl|notaire/i.test(nom))return;
+    const key=norm(nom+' '+prenom);if(seen.has(key))return;seen.add(key);
+    const civ=/^(Monsieur|M\.|Mr)/i.test(h[1])?'Monsieur':'Madame';
+    const end=k+1<hits.length?hits[k+1].index:zone.length,seg=zone.slice(h.index,Math.min(end+0,h.index+700));
+    const p={civilite:civ,nom:capW(nom).replace(/^(.)/,c=>c.toUpperCase()),prenom:capW(prenom)};
+    p.nom=nom.toUpperCase()===nom?nom.charAt(0)+nom.slice(1).toLowerCase().replace(/([\s\-'’])(\p{L})/gu,(m2,x,y)=>x+y.toUpperCase()):nom;
+    const da=seg.match(/(?:demeurant|domicili[ée]e?s?|r[ée]sidant|adresse)\s*(?:à|au|aux|:)?\s*([\s\S]{0,200})/i);const aa=da?da[1].match(RX_ADR):null;
+    if(aa){p.adresse=cleanAdr(aa[1]);p.cp=aa[2];p.ville=capW(aa[3].trim())}
+    const tl=seg.match(RX_TEL);if(tl)p.tel=tl[0].replace(/[^\d+]/g,'').replace(/^\+33/,'0').replace(/(\d{2})(?=\d)/g,'$1 ').trim();
+    const ml=seg.match(RX_MAIL);if(ml&&!/lacabane|3gimmo/i.test(ml[0]))p.email=ml[0].toLowerCase();
+    o.mandants.push(p)});
+  // un seul bloc commun « demeurant ensemble » : partager l'adresse
+  const withA=o.mandants.find(p=>p.adresse);o.mandants.forEach(p=>{if(!p.adresse&&withA){p.adresse=withA.adresse;p.cp=withA.cp;p.ville=withA.ville}});
+  if(!o.bien.adresse&&!iB){}
+  return o}
+function findBienFor(o){
+  if(o.numero){const m=S.mandats.find(x=>String(x.numero||'').replace(/\D/g,'')===o.numero.replace(/\D/g,''));if(m&&byId('biens',m.bienId))return m.bienId;
+    const b=S.biens.find(x=>String(x.ref||'').replace(/\D/g,'')===o.numero.replace(/\D/g,''));if(b)return b.id}
+  if(o.bien&&o.bien.adresse){const k=norm(o.bien.adresse).replace(/[^a-z0-9]/g,'');const b=S.biens.find(x=>x.adresse&&norm(x.adresse).replace(/[^a-z0-9]/g,'')===k);if(b)return b.id}
+  return''}
+function findContact(p){const tel=String(p.tel||'').replace(/\D/g,''),em=norm(p.email);
+  return S.contacts.find(c=>(em&&norm(c.email)===em)||(tel.length>=9&&String(c.tel||'').replace(/\D/g,'').slice(-9)===tel.slice(-9))||(norm(c.nom)===norm(p.nom)&&p.prenom&&norm(c.prenom)===norm(p.prenom)))}
+let MI=null;
+async function importMandatPdf(preset={}){
+  if(!canWrite)return;const files=await pickFiles('application/pdf',false);const f=files[0];if(!f)return;
+  toast('Lecture du mandat…');let o={mandants:[],bien:{}},txt='';
+  try{txt=await pdfText(f);o=parseMandat(txt)}catch(e){toast('Lecture automatique impossible : complétez à la main')}
+  if(txt&&txt.replace(/\s/g,'').length<80)toast('Ce PDF semble être un scan : complétez à la main');
+  if(!o.mandants.length)o.mandants=[{civilite:'',nom:'',prenom:''}];
+  MI={o,file:f,bienId:preset.bienId||findBienFor(o),mandatId:preset.mandatId||''};
+  if(!MI.mandatId&&MI.bienId){const m=S.mandats.find(x=>x.bienId===MI.bienId);if(m)MI.mandatId=m.id}
+  miShow()}
+function miRow(p,i){const inp=(k,l,w='')=>`<label style="${w}">${l}<input data-mik="${k}" data-mii="${i}" value="${esc(p[k]||'')}"></label>`;
+  const ex=findContact(p);
+  return`<div class="card" style="margin:8px 0;padding:10px 12px"><div style="display:flex;align-items:center;gap:8px"><b>Mandant ${i+1}</b>${ex&&p.nom?`<span class="tag ok">Déjà dans les contacts : ${esc(cName(ex))}</span>`:''}<span style="flex:1"></span><button class="ghost sm" data-midel="${i}">Retirer</button></div>
+   <div class="form" style="margin-top:6px"><label>Civilité<select data-mik="civilite" data-mii="${i}">${CIVILITES.map(c=>`<option ${c===(p.civilite||'')?'selected':''}>${c}</option>`).join('')}</select></label>${inp('nom','Nom')}${inp('prenom','Prénom')}${inp('tel','Téléphone')}${inp('email','E-mail')}${inp('adresse','Adresse','grid-column:1/-1')}${inp('cp','Code postal')}${inp('ville','Ville')}</div></div>`}
+function miShow(){const{o}=MI;const bopts=S.biens.slice().sort((a,b)=>String(a.adresse||a.ref).localeCompare(b.adresse||b.ref)).map(b=>`<option value="${esc(b.id)}" ${b.id===MI.bienId?'selected':''}>${esc(lbl('biens',b.id))}</option>`).join('');
+  $('#mbox').innerHTML=`<h2>Mandat : ${esc(MI.file.name)}</h2><p class="sub">Vérifiez ce qui a été lu dans le mandat, corrigez si besoin, puis validez. Les mandants seront ajoutés aux contacts (catégorie Vendeur) et reliés au bien et au mandat.</p>
+   <div style="max-height:62vh;overflow:auto;padding-right:4px">
+   <h3 style="margin:12px 0 4px">Le bien</h3><div class="form"><label style="grid-column:1/-1">Relier au bien<select id="miBien"><option value="">+ Créer un nouveau bien</option>${bopts}</select></label>
+    <label style="grid-column:1/-1">Adresse du bien<input id="miAdr" value="${esc(o.bien.adresse||'')}"></label><label>Code postal<input id="miCp" value="${esc(o.bien.cp||'')}"></label><label>Ville<input id="miVille" value="${esc(o.bien.ville||'')}"></label></div>
+   <h3 style="margin:12px 0 4px">Le mandat</h3><div class="form"><label>N° de mandat<input id="miNum" value="${esc(o.numero||'')}"></label><label>Type<select id="miType">${['','Exclusif','Semi-exclusif','Simple'].map(x=>`<option ${x===(o.type||'')?'selected':''}>${x}</option>`).join('')}</select></label>
+    <label>Signé le<input type="date" id="miSig" value="${esc(o.dateSignature||'')}"></label><label>Fin<input type="date" id="miFin" value="${esc(o.dateFin||'')}"></label><label>Prix (€)<input type="number" id="miPrix" value="${esc(o.prix||'')}"></label><label>Honoraires (€)<input type="number" id="miHon" value="${esc(o.honoraires||'')}"></label></div>
+   <h3 style="margin:12px 0 4px">Mandant(s) <span class="sub" style="font:500 13px Montserrat">${o.mandants.filter(p=>p.nom).length} trouvé(s)</span></h3>
+   ${o.mandants.map(miRow).join('')}<button class="ghost sm" data-miadd="1">+ Ajouter un mandant</button></div>
+   <div class="acts" style="justify-content:flex-end;margin-top:14px"><button class="ghost" data-mi="0">Annuler</button><button class="pri" data-mi="1">Valider et ajouter</button></div>`;
+  $('#modal').classList.add('on');$('#modal').onclick=null}
+function trCalc(){const f=$('#dForm');if(!f||!D||D.c!=='transactions'||!f.elements.honoraires)return;const rec=D.id?byId('transactions',D.id):null;const ag=(f.elements.agent&&f.elements.agent.value)||defAgent();
+  const pc=rec&&rec.agent===ag&&rec.part3gPct!=null&&rec.part3gPct!==''?n(rec.part3gPct):n(rg(ag).part3g);const b0=f.elements.bienId&&byId('biens',f.elements.bienId.value),E2=k=>f.elements[k]?n(f.elements[k].value):0;const hv=f.elements.honoraires.value||(b0?honoBien(b0,E2('prixAccepte')||E2('prixOffre')||E2('prixAffiche')):'');const x={honoraires:hv,part3gPct:pc,agent:ag,bienId:f.elements.bienId&&f.elements.bienId.value};
+  f.elements.part3gPct.value=pc;f.elements.part3g.value=n(x.honoraires)?part3gOf(x):'';f.elements.commission.value=n(x.honoraires)?netOf(x):''}
+document.addEventListener('input',e=>{if(['honoraires','prixAccepte','prixOffre','prixAffiche'].includes(e.target.name))trCalc()});
+document.addEventListener('change',e=>{const t=e.target;if(t.name==='regime'&&t.closest('[data-reg]')){const box=t.closest('[data-reg]'),re=t.value==='reel';box.querySelectorAll('.rm').forEach(x=>x.hidden=re);box.querySelectorAll('.rr').forEach(x=>x.hidden=!re)}});document.addEventListener('change',e=>{if(['agent','honoraires','bienId'].includes(e.target.name))trCalc()});
+document.addEventListener('input',e=>{const t=e.target;if(MI&&t.dataset&&t.dataset.mik)MI.o.mandants[+t.dataset.mii][t.dataset.mik]=t.value});
+document.addEventListener('change',e=>{const t=e.target;if(MI&&t.dataset&&t.dataset.mik)MI.o.mandants[+t.dataset.mii][t.dataset.mik]=t.value;
+  if(MI&&t.id==='miBien'){MI.bienId=t.value;const m=S.mandats.find(x=>x.bienId===t.value);MI.mandatId=m?m.id:''}});
+document.addEventListener('click',async e=>{const b=e.target.closest('[data-mi],[data-miadd],[data-midel]');if(!b||!MI)return;e.stopPropagation();
+  const keep=()=>{MI.o.bien={adresse:$('#miAdr').value,cp:$('#miCp').value,ville:$('#miVille').value};Object.assign(MI.o,{numero:$('#miNum').value,type:$('#miType').value,dateSignature:$('#miSig').value,dateFin:$('#miFin').value,prix:$('#miPrix').value,honoraires:$('#miHon').value});MI.bienId=$('#miBien').value};
+  if(b.dataset.miadd){keep();MI.o.mandants.push({civilite:'',nom:'',prenom:''});miShow();return}
+  if(b.dataset.midel!=null){keep();MI.o.mandants.splice(+b.dataset.midel,1);miShow();return}
+  if(b.dataset.mi==='0'){$('#modal').classList.remove('on');MI=null;return}
+  keep();b.disabled=true;try{await miSave()}catch(_){toast('Enregistrement impossible');b.disabled=false}});
+async function miSave(){const{o,file}=MI;const ms=o.mandants.filter(p=>String(p.nom||'').trim());
+  const ag=defAgent(),ids=[];
+  for(const p of ms){const ex=findContact(p);const d={civilite:p.civilite||'',nom:p.nom.trim(),prenom:(p.prenom||'').trim(),tel:p.tel||'',email:p.email||'',adresse:p.adresse||'',cp:p.cp||'',ville:p.ville||''};
+    if(ex){const up={};for(const k of Object.keys(d))if(d[k]&&!ex[k])up[k]=d[k];if(['Prospect vendeur','Estimation','Archivé',''].includes(ex.categorie||''))up.categorie='Vendeur';else if(/^Acquéreur$|^Prospect acquéreur$/.test(ex.categorie))up.categorie='Vendeur et acquéreur';
+      if(Object.keys(up).length)await put('contacts',ex.id,up,{log:false});ids.push(ex.id)}
+    else ids.push(await put('contacts',null,Object.assign(d,{categorie:'Vendeur',agent:ag,origine:'',creeLe:today(),notes:'Ajouté depuis le mandat'+(o.numero?' n° '+o.numero:'')})))}
+  let bienId=MI.bienId;const bd={};if(o.bien.adresse)bd.adresse=o.bien.adresse;if(o.bien.cp)bd.cp=o.bien.cp;if(o.bien.ville)bd.ville=o.bien.ville;
+  if(bienId){const b=byId('biens',bienId);const up={vendeurs:[...new Set([...(b.vendeurs||[]),...ids])]};
+    if(bd.adresse&&(!b.adresse||b.g3id||/^\d{5}\b|^[^\d]*$/.test(b.adresse)))Object.assign(up,bd);else{if(bd.cp&&!b.cp)up.cp=bd.cp;if(bd.ville&&!b.ville)up.ville=bd.ville}
+    if(o.prix&&!b.prix)up.prix=+o.prix;await put('biens',bienId,up,{log:false})}
+  else bienId=await put('biens',null,Object.assign({ref:nextRef(),statut:'En commercialisation',agent:ag,vendeurs:ids,prix:+o.prix||'',honoraires:+o.honoraires||'',dateEnLigne:o.dateSignature||today()},bd));
+  const md={bienId,vendeurId:ids[0]||'',mandants:ids};if(o.numero)md.numero=o.numero;if(o.type)md.type=o.type;if(o.dateSignature){md.dateSignature=o.dateSignature;md.etat='Signé'}if(o.dateFin)md.dateFin=o.dateFin;if(o.prix)md.prix=+o.prix;if(o.honoraires)md.honoraires=+o.honoraires;
+  let mid=MI.mandatId||((S.mandats.find(x=>x.bienId===bienId)||{}).id);
+  if(mid){const m=byId('mandats',mid);for(const k of ['numero','type','dateFin','prix','honoraires'])if(m[k]&&k!=='dateFin'&&k!=='type')delete md[k];await put('mandats',mid,md)}
+  else mid=await put('mandats',null,Object.assign({etat:'Signé',agent:ag},md));
+  if(assets){try{const r=await assets.upload(file,{type:'application/pdf'});await put('documents',null,{nom:'Mandat'+(o.numero?' n° '+o.numero:'')+' – '+(bd.adresse||lbl('biens',bienId)),categorie:'Mandats',agent:ag,assetId:r.id,fichier:file.name,mime:r.contentType,taille:r.sizeBytes,bienId,contactId:ids[0]||''},{log:false})}catch(_){}}
+  $('#modal').classList.remove('on');MI=null;
+  toast(`${ids.length} mandant${ids.length>1?'s':''} ajouté${ids.length>1?'s':''} et relié${ids.length>1?'s':''} au bien`);openWhenReady('biens',bienId)}
+
+/* ---------- fiche descriptive (maison / appartement) : saisie, création du mandat, PDF rempli ---------- */
+const PDFLIB_URL='https://cdnjs.cloudflare.com/ajax/libs/pdf-lib/1.17.1/pdf-lib.min.js';
+let FICHE_DEF=null,FI=null;
+async function ficheDef(){if(FICHE_DEF)return FICHE_DEF;const r=await fetch('fiche.json');if(!r.ok)throw new Error('def');return FICHE_DEF=await r.json()}
+const FI_NUM=new Set(['prix_net_vendeur_souhaite','prix_plancher','prix_estime_net_vendeur','honoraires','prix_fai','frais_notaire','prix_global']);
+const fiv=k=>FI&&FI.d[k]!=null?FI.d[k]:'';
+function fiLine(items){let h='',i=0;
+  while(i<items.length){const it=items[i];
+    if(it[0]==='t'){h+=`<span class="fl">${esc(it[1])}</span>`;i++;continue}
+    const[ ,k,cb,w]=it;
+    if(cb){const nx=items[i+1];const lab=nx&&nx[0]==='t'?nx[1]:'';h+=`<label class="fcb"><input type="checkbox" data-ff="${k}" ${FI.d[k]?'checked':''}> ${esc(lab)}</label>`;i+=lab?2:1;continue}
+    if(k==='observations'){h+=`<textarea data-ff="${k}" rows="8" style="flex:1 1 100%">${esc(fiv(k))}</textarea>`;i++;continue}
+    const num=FI_NUM.has(k);h+=`<input data-ff="${k}" value="${esc(fiv(k))}" ${num?'inputmode="decimal"':''} style="flex:${Math.max(1,Math.round(w/60))} 1 ${Math.round(Math.min(w,520)*0.8)}px;min-width:${Math.min(90,Math.round(w*0.8))}px">`;i++}
+  return h}
+function fiBody(def){let h='',memo=[];const flush=()=>{if(memo.length){h+=`<div class="fmemo">${memo.join('<br>')}</div>`;memo=[]}};
+  for(const pg of def){let k=0;
+    while(k<pg.length){const[kind,items]=pg[k];
+      if(kind==='m'||kind==='mh'){memo.push(kind==='mh'?`<b>${esc(items[0][1])}</b>`:esc(items.map(x=>x[1]).join(' ')));k++;continue}
+      flush();
+      if(kind==='p'){h+=`<div class="fpart">${esc(items[0][1])}</div>`;k++;continue}
+      if(kind==='h'){h+=`<h3 class="fh">${esc(items[0][1])}</h3>`;k++;continue}
+      if(kind==='sh'){h+=`<h4 class="fsh">${esc(items[0][1])}</h4>`;k++;continue}
+      const isRow=x=>x&&!x[0]&&x[1].length>=3&&x[1].every(i=>i[0]==='f'&&!i[2]);
+      const isHead=x=>x&&!x[0]&&x[1].length>=3&&x[1].filter(i=>i[0]==='t').length>=3;
+      if(isHead(pg[k])&&isRow(pg[k+1])||isRow(pg[k])){let head=null;if(!isRow(pg[k])){head=pg[k][1];k++}
+        let rows=[];while(isRow(pg[k])){rows.push(pg[k][1]);k++}
+        const hf=head?head.filter(i=>i[0]==='f'):[];const ht=head?head.filter(i=>i[0]==='t').map(i=>i[1]):[];
+        h+=`<div class="scroll"><table class="ftab">${head?`<thead><tr>${ht.map((t,j)=>`<th>${esc(t)}${j===0&&hf.length?` <input data-ff="${hf[0][1]}" value="${esc(fiv(hf[0][1]))}" style="width:110px">`:''}</th>`).join('')}</tr></thead>`:''}<tbody>${rows.map(r=>`<tr>${r.map(i=>`<td><input data-ff="${i[1]}" value="${esc(fiv(i[1]))}"></td>`).join('')}</tr>`).join('')}</tbody></table></div>`;continue}
+      h+=`<div class="frow">${fiLine(items)}</div>`;k++}
+    flush()}
+  return h}
+async function openFiche(mandatId,preset={}){
+  let def;try{def=await ficheDef()}catch(_){return toast('Fiche descriptive indisponible')}
+  const m=mandatId?byId('mandats',mandatId):null;
+  const d=Object.assign({},m&&m.fiche||{});
+  const b=byId('biens',(m&&m.bienId)||preset.bienId);
+  if(b&&!m?.fiche){if(!d.entete_adresse)d.entete_adresse=[b.adresse,[b.cp,b.ville].filter(Boolean).join(' ')].filter(Boolean).join(', ');if(b.surface&&!d.surface_habitable)d.surface_habitable=b.surface;if(b.terrain&&!d.surface_terrain)d.surface_terrain=b.terrain;if(b.pieces&&!d.carac_nombre_de_pieces)d.carac_nombre_de_pieces=b.pieces;if(b.chambres&&!d.carac_nombre_de_chambres)d.carac_nombre_de_chambres=b.chambres;if(b.annee&&!d.annee_construction)d.annee_construction=b.annee;
+    if(b.type==='Appartement')d.ap_bien_autre=d.ap_bien_autre||false;else if(b.type)d.bien_maison=true;if(b.dpe)d['diag_dpe_'+b.dpe.toLowerCase()]=true;if(b.taxeFonciere)d.taxes_taxe_fonciere=b.taxeFonciere;
+    (b.vendeurs||[]).slice(0,4).forEach((id,i)=>{const c=byId('contacts',id);if(c){d[`mandant${i+1}_nom`]=c.nom||'';d[`mandant${i+1}_prenoms`]=c.prenom||'';d[`mandant${i+1}_tel`]=c.tel||'';d[`mandant${i+1}_mail`]=c.email||'';d[`mandant${i+1}_adresse_actuelle`]=[c.adresse,[c.cp,c.ville].filter(Boolean).join(' ')].filter(Boolean).join(', ')}})}
+  FI={mandatId,bienId:(m&&m.bienId)||preset.bienId||'',d,dirty:false};
+  let el=$('#ficheView');if(!el){el=document.createElement('div');el.id='ficheView';el.className='fview';document.body.appendChild(el)}
+  el.innerHTML=`<div class="fbar"><div class="g"><b>Fiche descriptive · Maison / Appartement</b><div class="sub">${esc(FI.bienId?lbl('biens',FI.bienId):'Nouveau bien')}${m?' · mandat '+esc(m.numero||''):''}</div></div>
+   ${canWrite?`<button class="pri" data-fi="save">Enregistrer le mandat</button>`:''}<button class="ghost" data-fi="pdf">${ico('pdf')} PDF rempli</button><button class="ghost" data-fi="close">Fermer</button></div>
+   <div class="fbody"><p class="sub" style="margin:0 0 12px">Remplissez ce que vous savez, le reste peut attendre. « Enregistrer le mandat » crée ou met à jour le bien, les mandants (contacts « Vendeur ») et le mandat dans le CRM. Les honoraires (4 %), le prix F.A.I., les frais de notaire (8 %) et le prix global se calculent tout seuls.</p>${fiBody(def)}</div>`;
+  if(!canWrite)el.querySelectorAll('[data-ff]').forEach(x=>x.disabled=true);
+  el.classList.add('on');document.body.style.overflow='hidden'}
+const fiN=v=>{const x=parseFloat(String(v??'').replace(/\s/g,'').replace(',','.'));return isFinite(x)?x:0};
+function fiCalc(){const d=FI.d,set=(k,v)=>{d[k]=v?String(Math.round(v)):'';const e=document.querySelector(`#ficheView [data-ff="${k}"]`);if(e)e.value=d[k]};
+  const net=fiN(d.prix_estime_net_vendeur),sou=fiN(d.prix_net_vendeur_souhaite);
+  if(net){set('honoraires',net*0.04);set('prix_fai',net*1.04)}
+  if(sou)set('frais_notaire',sou*0.08);
+  if(fiN(d.prix_fai)||fiN(d.frais_notaire))set('prix_global',fiN(d.prix_fai)+fiN(d.frais_notaire))}
+document.addEventListener('input',e=>{const t=e.target;if(!FI||!t.dataset||!t.dataset.ff)return;FI.d[t.dataset.ff]=t.type==='checkbox'?t.checked:t.value;FI.dirty=true;
+  if(['prix_estime_net_vendeur','prix_net_vendeur_souhaite','prix_fai','frais_notaire'].includes(t.dataset.ff))fiCalc()});
+document.addEventListener('click',async e=>{const b=e.target.closest('[data-fi]');if(!b||!FI)return;const a=b.dataset.fi;
+  if(a==='close'){if(FI.dirty&&canWrite&&!(await ask('<h2>Fermer sans enregistrer ?</h2><p>Les informations saisies depuis le dernier enregistrement seront perdues.</p>','Fermer sans enregistrer',true)))return;$('#ficheView').classList.remove('on');document.body.style.overflow='';FI=null;return}
+  if(a==='pdf'){fichePdfRempli();return}
+  if(a==='save'){b.disabled=true;try{await ficheSave();toast('Mandat enregistré : bien, mandants et mandat à jour');const bid=FI.bienId;setTimeout(()=>{const el=$('#ficheView .fbar .sub');if(el&&byId('biens',bid))el.textContent=lbl('biens',bid)+' · mandat enregistré'},900)}catch(err){toast('Enregistrement impossible')}b.disabled=false}});
+function fiSplitAdr(s){s=String(s||'').replace(/\s+/g,' ').trim();const m=s.match(/^(.*?)[,\s]+(\d{5})\s+(.+)$/);return m?{adresse:m[1].replace(/[,\s]+$/,''),cp:m[2],ville:m[3].trim()}:{adresse:s,cp:'',ville:''}}
+async function ficheSave(){const d=FI.d,ag=defAgent(),y=k=>!!d[k],v=k=>String(d[k]??'').trim(),nb=k=>fiN(d[k])||'';
+  // mandants
+  const ids=[];
+  for(let i=1;i<=4;i++){const nom=v(`mandant${i}_nom`);if(!nom)continue;const a=fiSplitAdr(v(`mandant${i}_adresse_actuelle`));
+    const p={nom,prenom:v(`mandant${i}_prenoms`),tel:v(`mandant${i}_tel`),email:v(`mandant${i}_mail`).toLowerCase(),adresse:a.adresse,cp:a.cp,ville:a.ville};
+    const ex=findContact(p);
+    if(ex){const up={};for(const k of Object.keys(p))if(p[k]&&!ex[k])up[k]=p[k];if(['Prospect vendeur','Estimation','Archivé',''].includes(ex.categorie||''))up.categorie='Vendeur';else if(/^(Acquéreur|Prospect acquéreur)$/.test(ex.categorie))up.categorie='Vendeur et acquéreur';if(Object.keys(up).length)await put('contacts',ex.id,up,{log:false});ids.push(ex.id)}
+    else ids.push(await put('contacts',null,Object.assign(p,{categorie:'Vendeur',agent:ag,creeLe:today(),notes:'Ajouté depuis la fiche descriptive'})))}
+  // bien
+  const adr=fiSplitAdr([v('entete_adresse'),v('entete_adresse_2'),v('entete_adresse_3')].filter(Boolean).join(', '));
+  const apt=Object.keys(d).some(k=>/^ap_bien_/.test(k)&&d[k]===true);
+  const bd={};if(adr.adresse)bd.adresse=adr.adresse;if(adr.cp)bd.cp=adr.cp;if(adr.ville)bd.ville=adr.ville;
+  if(apt)bd.type='Appartement';else if(y('bien_maison')||y('bien_propriete'))bd.type='Maison';
+  const map={surface:nb('surface_habitable')||nb('surface_carrez'),terrain:nb('surface_terrain'),pieces:nb('carac_nombre_de_pieces'),chambres:nb('carac_nombre_de_chambres'),sdb:(fiN(d.carac_nb_de_salles_de_bain)+fiN(d.carac_nb_de_salles_d_eau))||'',annee:nb('annee_construction'),taxeFonciere:nb('taxes_taxe_fonciere'),charges:nb('ap_copro_charges_annuelles'),prix:nb('prix_fai'),prixNet:nb('prix_estime_net_vendeur'),honoraires:nb('honoraires')};
+  for(const k in map)if(map[k])bd[k]=map[k];if(bd.honoraires){bd.honoAuto=false;bd.honoPct=4}
+  const dpe=['a','b','c','d','e','f','g'].find(l=>y('diag_dpe_'+l));if(dpe)bd.dpe=dpe.toUpperCase();
+  const eq=new Set();if(y('stationnement_oui'))eq.add('Garage');if(fiN(d.stationnement_nb_de_parkings_couverts)+fiN(d.stationnement_nb_de_parkings_exterieurs))eq.add('Parking');if(y('exterieurs_oui_9'))eq.add('Piscine');if(y('exterieurs_oui_2'))eq.add('Terrasse');if(y('exterieurs_oui_5'))eq.add('Balcon');
+  if(fiN(d.exterieurs_surface_3)||y('terrain_terrain')||y('terrain_grand_terrain'))eq.add('Jardin');if(y('carac_ascenseur')||y('ap_communes_ascenseur'))eq.add('Ascenseur');if(y('carac_plain_pied')||y('construction_plain_pied'))eq.add('Plain-pied');if(y('vue_vue_mer'))eq.add('Vue mer');if(y('prestation_cave'))eq.add('Cave');
+  if(y('clim_oui')||y('clim_reversible'))eq.add('Climatisation');if(['cheminee_foyer_ouvert','cheminee_foyer_ferme','cheminee_poele_bois','cheminee_poele_granules'].some(y))eq.add('Cheminée');
+  let bienId=FI.bienId;const old=bienId?byId('biens',bienId):null;
+  if(old){const up=Object.assign({},bd,{vendeurs:[...new Set([...(old.vendeurs||[]),...ids])],equipements:[...new Set([...(old.equipements||[]),...eq])]});if(old.g3id){delete up.prix}await put('biens',bienId,up,{log:false})}
+  else bienId=await put('biens',null,Object.assign({ref:nextRef(),statut:'Mandat à signer',agent:ag,vendeurs:ids,equipements:[...eq]},bd,{adresse:bd.adresse||'Adresse à compléter'}));
+  FI.bienId=bienId;
+  // mandat
+  const type=y('mandat_exclusif')?'Exclusif':y('mandat_semi_exclusif')?'Semi-exclusif':y('mandat_simple')?'Simple':'';
+  const md={bienId,fiche:Object.assign({},d),mandants:ids,vendeurId:ids[0]||''};if(type)md.type=type;if(bd.prix)md.prix=bd.prix;if(bd.honoraires)md.honoraires=bd.honoraires;
+  let mid=FI.mandatId||((S.mandats.find(x=>x.bienId===bienId)||{}).id);
+  if(mid){const m0=byId('mandats',mid);md.mandants=[...new Set([...(m0.mandants||[]),...ids])];md.vendeurId=m0.vendeurId||md.vendeurId;await put('mandats',mid,md)}
+  else mid=await put('mandats',null,Object.assign({etat:'À signer',agent:ag},md));
+  FI.mandatId=mid;FI.dirty=false}
+async function fichePdfRempli(){if(!FI)return;toast('Préparation du PDF…');
+  try{await loadLib(PDFLIB_URL);const bytes=await (await fetch('fiche.pdf')).arrayBuffer();const doc=await PDFLib.PDFDocument.load(bytes,{ignoreEncryption:true});const form=doc.getForm();
+    for(const[k,val]of Object.entries(FI.d)){let f;try{f=form.getField(k)}catch(_){continue}
+      try{if(f.constructor.name==='PDFCheckBox'||typeof f.check==='function'){val?f.check():f.uncheck()}else if(typeof f.setText==='function')f.setText(String(val??''))}catch(_){}}
+    try{form.updateFieldAppearances()}catch(_){}
+    const out=await doc.save();const b=FI.bienId?byId('biens',FI.bienId):null;
+    saveFile(`fiche-descriptive-${norm(b?(nomsBien(b)||b.ref||'bien'):'bien').replace(/\W+/g,'-')}.pdf`,new Blob([out],{type:'application/pdf'}))}
+  catch(e){toast('PDF impossible à générer')}}
+
+/* =========================================================
+   SAUVEGARDE AUTOMATIQUE (avant toute évolution, une fois par jour)
+   ========================================================= */
+async function autoBackup(force){
+  if(!db||!canWrite)return;const t=today();if(!force&&CFG.meta&&CFG.meta.lastBackup===t)return;
+  const ts=new Date().toISOString().replace(/[:.]/g,'-'),cols=COLS;let n=0;
+  try{for(const c of cols){const L=S[c]||[];for(let i=0;i<Math.max(1,L.length);i+=150){await db.collection('sauvegardes').doc(`${ts}__${c}__${i/150}`).set({at:ts,jour:t,col:c,part:i/150,par:meAgent()||'',data:L.slice(i,i+150)});n++}}
+    await db.collection('sauvegardes').doc(`${ts}__config__0`).set({at:ts,jour:t,col:'config',part:0,par:meAgent()||'',data:[JSON.parse(JSON.stringify(CFG))]});
+    CFG.meta=Object.assign({},CFG.meta||{},{lastBackup:t});await db.doc('config/meta').set(CFG.meta);
+    // ménage : on garde 30 jours de sauvegardes
+    try{const snap=await db.collection('sauvegardes').get();const lim=addTo(t,-30);for(const d of snap.docs){const o=d.data();if(o.jour&&o.jour<lim)await db.collection('sauvegardes').doc(d.id).delete()}}catch(_){}
+    if(force)toast('Sauvegarde enregistrée');}catch(e){if(force)toast('Sauvegarde impossible')}}
+async function listBackups(){try{const snap=await db.collection('sauvegardes').get();const by={};snap.docs.forEach(d=>{const o=d.data();(by[o.at]=by[o.at]||[]).push(o)});return by}catch(_){return{}}}
+async function downloadBackup(at){const by=await listBackups();const L=by[at];if(!L)return toast('Sauvegarde introuvable');const o={sauvegarde:at};L.sort((a,b)=>a.part-b.part).forEach(p=>{if(p.col==='config')o.config=p.data[0];else o[p.col]=(o[p.col]||[]).concat(p.data)});saveFile(`la-cabane-sauvegarde-${at.slice(0,16)}.json`,JSON.stringify(o,null,1))}
+async function backupCard(){const el=$('#bkList');if(!el)return;const by=await listBackups();const ks=Object.keys(by).sort().reverse();
+  el.innerHTML=ks.length?ks.slice(0,30).map(k=>{const L=by[k],nb=L.filter(p=>p.col!=='config').reduce((s,p)=>s+p.data.length,0);return`<div class="it"><span class="dot n"></span><div class="g"><span class="b">${esc(new Date(k.slice(0,10)+'T'+k.slice(11,19).replace(/-/g,':')+'Z').toLocaleString('fr-FR'))}</span> <span class="sub">${nb} éléments${L[0].par?' · '+esc(L[0].par):''}</span></div><button class="ghost sm" data-bkdl="${esc(k)}">Télécharger</button></div>`}).join(''):'<div class="sub">Aucune sauvegarde pour l\'instant.</div>'}
+document.addEventListener('click',e=>{const b=e.target.closest('[data-bkdl],[data-bknow]');if(!b)return;if(b.dataset.bkdl)downloadBackup(b.dataset.bkdl);else autoBackup(true).then(backupCard)});
+
+/* =========================================================
+   7. DOUBLONS DANS LES CONTACTS
+   ========================================================= */
+const tel9=s=>{const d=telN(s);return d.length>=9?d.slice(-9):''};
+function lev(a,b){if(a===b)return 0;const m=a.length,n=b.length;if(!m||!n)return m||n;let p=[...Array(n+1).keys()];for(let i=1;i<=m;i++){const c=[i];for(let j=1;j<=n;j++)c[j]=Math.min(p[j]+1,c[j-1]+1,p[j-1]+(a[i-1]===b[j-1]?0:1));p=c}return p[n]}
+function dupReason(a,b){const r=[];const ta=tel9(a.tel),tb=tel9(b.tel);if(ta&&ta===tb)r.push('même téléphone');const ea=norm(a.email),eb=norm(b.email);if(ea&&ea===eb)r.push('même e-mail');
+  const na=norm(a.nom),nb2=norm(b.nom),pa=norm(a.prenom),pb=norm(b.prenom);
+  if(na&&nb2&&na.length>2){const sameN=na===nb2||lev(na,nb2)<=1;const sameP=pa&&pb?(pa===pb||pa.startsWith(pb)||pb.startsWith(pa)||lev(pa,pb)<=1):false;if(sameN&&sameP)r.push('nom et prénom proches');else if(!pa&&!pb&&na===nb2&&(ta||ea||tb||eb)&&r.length)r.push('même nom')}
+  return r}
+function dupPairs(){const C=S.contacts,ign=new Set((CFG.meta&&CFG.meta.notDup)||[]),out=[];
+  for(let i=0;i<C.length;i++)for(let j=i+1;j<C.length;j++){const a=C[i],b=C[j];const k=[a.id,b.id].sort().join('|');if(ign.has(k))continue;const r=dupReason(a,b);if(r.length)out.push({a,b,k,r})}
+  return out}
+let dupCache={at:0,v:[]};const dups=()=>{if(Date.now()-dupCache.at>3000){dupCache={at:Date.now(),v:dupPairs()}}return dupCache.v};
+function dupBanner(where){const P=dups();if(!P.length)return'';
+  if(where==='tableau')return`<div class="banner"><span class="g"><b>${P.length} doublon${P.length>1?'s':''} possible${P.length>1?'s':''}</b> dans les contacts (même téléphone, même e-mail ou nom proche).</span><button class="sm" data-go="contacts">Vérifier</button></div>`;
+  return`<div class="card" style="margin-bottom:16px"><h3>Doublons possibles <span class="sub" style="font:500 13px Montserrat">${P.length}</span></h3><div class="list">${P.slice(0,15).map(p=>`<div class="it"><span class="dot r"></span><div class="g"><span class="b" data-open="contacts" data-id="${esc(p.a.id)}" style="cursor:pointer">${esc(cName(p.a))}</span> ↔ <span class="b" data-open="contacts" data-id="${esc(p.b.id)}" style="cursor:pointer">${esc(cName(p.b))}</span><div class="sub">${esc(p.r.join(', '))} · ${esc([p.a.tel||p.a.email,p.b.tel||p.b.email].filter(Boolean).join(' / '))}</div></div>${canWrite?`<button class="pri sm" data-merge="${esc(p.k)}">Fusionner</button><button class="ghost sm" data-notdup="${esc(p.k)}">Pas un doublon</button>`:''}</div>`).join('')}</div>${P.length>15?`<div class="sub" style="margin-top:6px">… et ${P.length-15} autre(s).</div>`:''}</div>`}
+const REF_ONE=['contactId','vendeurId','acquereurId','recommandePar','partenaireId','apporteurId'],REF_MANY=['vendeurs','mandants','partenaires','envoyeA'];
+async function mergeContacts(keepId,dropId){const k=byId('contacts',keepId),d=byId('contacts',dropId);if(!k||!d)return;
+  const up={};for(const[f,v]of Object.entries(d)){if(['id','creeLe','creePar','maj','majPar','historique','notes'].includes(f))continue;if((k[f]==null||k[f]===''||(Array.isArray(k[f])&&!k[f].length))&&v!=null&&v!=='')up[f]=v}
+  const h=[...(k.historique||[]),...(d.historique||[])];if(h.length)up.historique=h.sort((a,b)=>String(a.d).localeCompare(b.d));
+  if(d.notes&&d.notes!==k.notes)up.notes=[k.notes,d.notes].filter(Boolean).join('\n— fusion : ');
+  const cats=[k.categorie,d.categorie];if(cats.some(c=>/^Vendeur$/.test(c||''))&&cats.some(c=>/Acquéreur/.test(c||'')))up.categorie='Vendeur et acquéreur';
+  if(d.creeLe&&(!k.creeLe||d.creeLe<k.creeLe))up.creeLe=d.creeLe;if(d.dernierContact&&(!k.dernierContact||d.dernierContact>k.dernierContact))up.dernierContact=d.dernierContact;
+  up.fusionne=[...(k.fusionne||[]),{id:dropId,nom:cName(d),le:today()}];
+  await put('contacts',keepId,up);
+  for(const c of COLS){if(c==='activite')continue;for(const r of S[c]){const ch={};for(const f of REF_ONE)if(r[f]===dropId)ch[f]=keepId;for(const f of REF_MANY)if(Array.isArray(r[f])&&r[f].includes(dropId))ch[f]=[...new Set(r[f].map(x=>x===dropId?keepId:x))];if(Object.keys(ch).length){try{await put(c,r.id,ch,{log:false})}catch(_){}}}}
+  await db.collection('contacts').doc(dropId).delete();dupCache.at=0;toast('Fiches fusionnées')}
+async function mergeDialog(key){const[i1,i2]=key.split('|');const a=byId('contacts',i1),b=byId('contacts',i2);if(!a||!b)return;
+  const F=['civilite','nom','prenom','tel','email','adresse','cp','ville','categorie','agent','origine'],FL={civilite:'Civilité',nom:'Nom',prenom:'Prénom',tel:'Téléphone',email:'E-mail',adresse:'Adresse',cp:'Code postal',ville:'Ville',categorie:'Catégorie',agent:'Agent',origine:'Origine'};
+  const ok=await ask(`<h2>Fusionner ces deux fiches ?</h2><p class="sub">Toutes les informations et tout l'historique des deux fiches sont conservés. Les biens, mandats, visites, ventes et tâches de la fiche fusionnée sont rattachés à la fiche gardée.</p>
+   <div class="scroll"><table class="ftab"><thead><tr><th></th><th><label style="display:inline-flex;gap:6px;align-items:center;font-weight:700;color:var(--acc);white-space:nowrap"><input type="radio" name="mkeep" style="width:auto;min-height:0" value="${esc(a.id)}" checked> Garder celle-ci</label></th><th><label style="display:inline-flex;gap:6px;align-items:center;font-weight:700;color:var(--acc);white-space:nowrap"><input type="radio" name="mkeep" style="width:auto;min-height:0" value="${esc(b.id)}" > Garder celle-ci</label></th></tr></thead><tbody>${F.map(f=>`<tr><td class="sub">${FL[f]}</td><td>${esc(a[f]||'')}</td><td>${esc(b[f]||'')}</td></tr>`).join('')}<tr><td class="sub">Historique</td><td>${(a.historique||[]).length} échange(s)</td><td>${(b.historique||[]).length} échange(s)</td></tr></tbody></table></div>
+   <p class="sub">En cas de différence, la valeur de la fiche gardée est conservée ; les champs vides sont complétés avec l'autre fiche.</p>`,'Fusionner');
+  if(!ok)return;const keep=(document.querySelector('[name=mkeep]:checked')||{}).value||a.id;await mergeContacts(keep,keep===a.id?b.id:a.id)}
+document.addEventListener('click',async e=>{const b=e.target.closest('[data-merge],[data-notdup]');if(!b||!canWrite)return;e.stopPropagation();
+  if(b.dataset.merge){await mergeDialog(b.dataset.merge);return}
+  const L=new Set((CFG.meta&&CFG.meta.notDup)||[]);L.add(b.dataset.notdup);CFG.meta=Object.assign({},CFG.meta||{},{notDup:[...L]});try{await db.doc('config/meta').set(CFG.meta)}catch(_){}dupCache.at=0;render()},true);
+
+/* =========================================================
+   1. PARTENAIRES  ·  14. APPORTEURS D'AFFAIRES
+   ========================================================= */
+const PART_CATS=['Notaires','Courtiers','Diagnostiqueurs','Syndics','Artisans','Confrères'];
+const PART_LBL={Confrères:'Autres agents (confrères)'};
+const isPart=c=>c&&PART_CATS.includes(c.categorie);
+function partStats(p){const id=p.id,nm=norm(p.nom);
+  const par=[...S.contacts.filter(c=>c.recommandePar===id).map(c=>({c:'contacts',id:c.id})),...S.mandats.filter(m=>m.recommandePar===id).map(m=>({c:'mandats',id:m.id}))];
+  const a=[...S.contacts.filter(c=>(c.partenaires||[]).includes(id)).map(c=>({c:'contacts',id:c.id})),...S.biens.filter(b=>(b.partenaires||[]).includes(id)).map(b=>({c:'biens',id:b.id})),
+    ...S.transactions.filter(t=>(t.partenaires||[]).includes(id)||(nm.length>2&&p.categorie==='Notaires'&&[t.notaireVendeur,t.notaireAcquereur].some(x=>norm(x).includes(nm)))).map(t=>({c:'transactions',id:t.id}))];
+  return{par,a,tot:par.length+a.length}}
+function vPartenaires(){const cat=ui.partCat||'Tous';
+  const L=S.contacts.filter(isPart).filter(c=>cat==='Tous'||c.categorie===cat).map(c=>Object.assign({s:partStats(c)},c)).sort((x,y)=>y.s.tot-x.s.tot||byNom(x,y));
+  const tabs=['Tous',...PART_CATS].map(k=>`<button data-pcat="${k}" aria-pressed="${cat===k}">${esc(PART_LBL[k]||k)} <span class="sub">${k==='Tous'?S.contacts.filter(isPart).length:S.contacts.filter(c=>c.categorie===k).length}</span></button>`).join('');
+  const top=L.filter(x=>x.s.tot).slice(0,5);
+  return pageHead('Partenaires','Notaires, courtiers, diagnostiqueurs, syndics, artisans et confrères : coordonnées, dossiers échangés et classement.',canWrite?`<button class="pri" data-new="contacts" data-preset="${esc(JSON.stringify({categorie:cat==='Tous'?'Notaires':cat}))}">${ico('plus')} Nouveau partenaire</button>`:'')
+   +`<div class="filters"><div class="seg" style="flex-wrap:wrap">${tabs}</div></div>`
+   +(top.length?`<div class="card" style="margin-bottom:16px"><h3>Classement des dossiers échangés</h3><div class="bars">${top.map(x=>`<div class="r" data-open="contacts" data-id="${esc(x.id)}" style="cursor:pointer"><span>${esc(cName(x))}</span><i style="width:${x.s.tot/top[0].s.tot*100}%"></i><span class="num">${x.s.par.length} reçus · ${x.s.a.length} envoyés</span></div>`).join('')}</div></div>`:'')
+   +`<div class="card"><div class="scroll"><table class="stack"><thead><tr><th>Partenaire</th><th>Catégorie</th><th>Spécialité · secteur</th><th>Téléphone</th><th class="num" title="Clients qu'il nous a envoyés">Nous a envoyé</th><th class="num" title="Clients que nous lui avons envoyés">Nous lui avons envoyé</th><th class="num">Total</th></tr></thead><tbody>
+   ${L.map((x,i)=>`<tr data-open="contacts" data-id="${esc(x.id)}" tabindex="0"><td data-label="Partenaire"><span class="b">${x.s.tot&&i<3?'★ ':''}${esc(cName(x))}</span><div class="sub">${esc(x.email||'')}</div></td><td data-label="Catégorie">${tag(PART_LBL[x.categorie]||x.categorie)}</td><td data-label="Spécialité">${esc([x.specialite,x.secteur].filter(Boolean).join(' · '))}</td><td data-label="Téléphone">${esc(x.tel||'')}</td><td class="num" data-label="Reçus de lui">${x.s.par.length}</td><td class="num" data-label="Envoyés à lui">${x.s.a.length}</td><td class="num" data-label="Total"><b>${x.s.tot}</b></td></tr>`).join('')||'<tr><td colspan="7" class="sub">Aucun partenaire dans cette catégorie.</td></tr>'}</tbody></table></div>
+   <p class="sub" style="margin-top:8px">« Nous a envoyé » : contacts et mandats dont le champ « Recommandé par » est ce partenaire. « Nous lui avons envoyé » : contacts, biens et ventes où il figure dans « Partenaires du dossier » (et, pour un notaire, les ventes où son nom est indiqué).</p></div>`}
+function partExtra(r){const s=partStats(r);const row=x=>`<div class="it" data-open="${x.c}" data-id="${esc(x.id)}"><span class="dot n"></span><div class="g"><span class="b">${esc(lbl(x.c,x.id))}</span> <span class="sub">${esc(E[x.c].one)}</span></div></div>`;
+  return`<div class="card" style="margin-bottom:12px"><h3>Dossiers échangés avec ce partenaire <span class="sub" style="font:500 13px Montserrat">${s.tot}</span></h3><div class="grid g2"><div><div class="sub" style="font-weight:600;margin-bottom:4px">Clients qu'il nous a envoyés (${s.par.length})</div><div class="list">${s.par.map(row).join('')||'<div class="sub">Aucun.</div>'}</div></div><div><div class="sub" style="font-weight:600;margin-bottom:4px">Clients que nous lui avons envoyés (${s.a.length})</div><div class="list">${s.a.map(row).join('')||'<div class="sub">Aucun.</div>'}</div></div></div></div>`}
+document.addEventListener('click',e=>{const b=e.target.closest('[data-pcat]');if(!b)return;ui.partCat=b.dataset.pcat;render()});
+/* apporteurs : commission de recommandation à la vente */
+function apporteurDe(t){const m=S.mandats.find(x=>x.bienId===t.bienId&&x.recommandePar);if(m)return m.recommandePar;const b=byId('biens',t.bienId);
+  for(const id of [...((b&&b.vendeurs)||[]),t.vendeurId,t.acquereurId].filter(Boolean)){const c=byId('contacts',id);if(c&&c.recommandePar)return c.recommandePar}return''}
+async function recoOnSale(id,d){if(d.etape!=='Vente réalisée')return;const ap=d.commRecoA||apporteurDe(d);if(!ap)return;
+  const pl=n((CFG.reglages&&CFG.reglages.commun&&CFG.reglages.commun.recoPlafond)||1000);
+  const up={};if(!d.commRecoA)up.commRecoA=ap;if(!d.commRecoMontant)up.commRecoMontant=pl;if(!d.commRecoStatut)up.commRecoStatut='À verser';
+  if(Object.keys(up).length)await put('transactions',id,up,{log:false});
+  if(!byId('taches','reco-'+id))await put('taches','reco-'+id,{titre:`Commission de recommandation à verser à ${lbl('contacts',ap)}`,echeance:addTo(d.dateActe||today(),7),priorite:'Normale',statut:'À faire',contactId:ap,bienId:d.bienId||'',agent:d.agent||defAgent(),description:`Vente de ${lbl('biens',d.bienId)} conclue. Montant prévu : ${eur(up.commRecoMontant||d.commRecoMontant)} (modifiable dans la vente). Indiquez « Versée » et la date une fois réglée.`},{log:false})}
+function recoCard(){const T=S.transactions.filter(t=>t.commRecoA&&agOk(t.agent||defAgent()));if(!T.length)return'';const av_=T.filter(t=>t.commRecoStatut!=='Versée'),ve=T.filter(t=>t.commRecoStatut==='Versée');
+  return`<div class="card" style="margin-bottom:22px"><h3>Commissions de recommandation <span class="sub" style="font:500 13px Montserrat">à verser ${eur(av_.reduce((s,t)=>s+n(t.commRecoMontant),0))} · versées ${eur(ve.reduce((s,t)=>s+n(t.commRecoMontant),0))}</span></h3><div class="scroll"><table><thead><tr><th>Apporteur</th><th>Vente</th><th class="num">Montant</th><th>Statut</th><th class="num">Versée le</th></tr></thead><tbody>${T.map(t=>`<tr data-open="transactions" data-id="${esc(t.id)}" tabindex="0"><td>${esc(lbl('contacts',t.commRecoA))}</td><td>${esc(lbl('biens',t.bienId))}</td><td class="num">${eur(t.commRecoMontant)}</td><td>${tag(t.commRecoStatut||'À verser')}</td><td class="num">${dfr(t.commRecoDate)}</td></tr>`).join('')}</tbody></table></div></div>`}
+
+/* =========================================================
+   SIGNATURE DE L'AGENT (réglages) — utilisée par tous les messages
+   ========================================================= */
+function sigLines(ag){const r=rg(ag||defAgent());return[r.sigNom||ag,'Agent commercial indépendant','La Cabane Immobilière','Réseau 3G Immo',r.sigTel,r.sigEmail].filter(Boolean)}
+const sigTxt=ag=>sigLines(ag).join('\n');
+
+/* =========================================================
+   5. RAPPEL CADEAUX CLIENTS (J-10 et jour de l'acte)
+   ========================================================= */
+async function giftTasks(id,d){const acte=d.dateActe||d.dateSignature;if(!acte||d.etape==='Annulée')return;
+  const bl=lbl('biens',d.bienId),who=[...(((byId('biens',d.bienId)||{}).vendeurs)||[]),d.vendeurId,d.acquereurId].filter(Boolean).map(x=>lbl('contacts',x));
+  const items=[['cad1-'+id,{titre:'Prévoir les cadeaux clients (vendeur et acquéreur)',echeance:(()=>{const x=addTo(acte,-10);return x<today()?today():x})(),priorite:'Normale',description:`Acte prévu le ${dfr(acte)} pour ${bl}. Clients : ${[...new Set(who)].join(', ')||'—'}.`}],
+   ['cad2-'+id,{titre:'Remise des cadeaux',echeance:acte,priorite:'Normale',description:`Jour de l'acte : ${bl}.`}]];
+  for(const[tid,t]of items){const o=byId('taches',tid);if(o&&o.echeance===t.echeance)continue;Object.assign(t,{statut:'À faire',bienId:d.bienId||'',contactId:d.vendeurId||'',agent:d.agent||defAgent()});try{await put('taches',tid,t,{log:false})}catch(_){}}}
+
+/* =========================================================
+   8. MAIL AU NOTAIRE
+   ========================================================= */
+let MN=null;
+function notairesDe(t){const P=[...(t.partenaires||[]),...((byId('biens',t.bienId)||{}).partenaires||[])].map(id=>byId('contacts',id)).filter(c=>c&&c.categorie==='Notaires');
+  const txt=[t.notaireVendeur,t.notaireAcquereur].filter(Boolean);txt.forEach(x=>{const c=S.contacts.find(c=>c.categorie==='Notaires'&&norm(c.nom).length>2&&norm(x).includes(norm(c.nom)));if(c&&!P.includes(c))P.push(c)});return P}
+function partyLine(c){return c?[cName(c),c.tel,c.email,[c.adresse,c.cp,c.ville].filter(Boolean).join(' ')].filter(Boolean).join(' – '):''}
+function mailNotaire(t,docIds,notId){const b=byId('biens',t.bienId)||{},ag=t.agent||b.agent||defAgent();
+  const V=[...new Set([...(b.vendeurs||[]),t.vendeurId].filter(Boolean))].map(id=>byId('contacts',id)).filter(Boolean),A=[t.acquereurId].filter(Boolean).map(id=>byId('contacts',id)).filter(Boolean);
+  const vn=V.map(c=>cName(c)).join(' et ')||'[vendeur(s)]',an=A.map(c=>cName(c)).join(' et ')||'[acquéreur(s)]',adr=[b.adresse,[b.cp,b.ville].filter(Boolean).join(' ')].filter(Boolean).join(', ')||'[adresse du bien]';
+  const nt=byId('contacts',notId);const docs=docIds.map(id=>byId('documents',id)).filter(Boolean);
+  const autres=notairesDe(t).filter(c=>c.id!==notId).map(partyLine);const txtN=[t.notaireVendeur&&'Notaire du vendeur : '+t.notaireVendeur,t.notaireAcquereur&&'Notaire de l\'acquéreur : '+t.notaireAcquereur].filter(Boolean);
+  const sujet=`Vente ${vn} / ${an} – ${adr}`;
+  const corps=`Bonjour Maître${nt&&nt.nom?' '+nt.nom:''},\n\nJe vous prie de trouver ci-joint les documents relatifs à la vente de ${vn} à ${an}, portant sur le bien situé ${adr}${n(t.prixAccepte)?`, au prix de ${eur(t.prixAccepte)}`:''}.\n\nPièces jointes :\n${docs.length?docs.map(d=>'- '+(d.nom||d.fichier)).join('\n'):'- (aucune pièce cochée)'}\n\nJe vous remercie de bien vouloir me tenir informée de la date de signature${t.etape&&/Compromis|Offre/.test(t.etape)?' du compromis puis de l\'acte authentique':' de l\'acte authentique'}.\n\nCoordonnées des parties :\nVendeur${V.length>1?'s':''} :\n${V.map(c=>'- '+partyLine(c)).join('\n')||'- à compléter'}\nAcquéreur${A.length>1?'s':''} :\n${A.map(c=>'- '+partyLine(c)).join('\n')||'- à compléter'}${autres.length||txtN.length?`\nAutres notaires :\n${[...autres,...txtN].map(x=>'- '+x).join('\n')}`:''}\n\nJe reste à votre disposition pour tout complément.\n\nBien cordialement,\n\n${sigTxt(ag)}`;
+  return{sujet,corps,to:nt&&nt.email||''}}
+async function openMailNotaire(t){const b=byId('biens',t.bienId)||{};const N=notairesDe(t);
+  const ids=new Set([t.vendeurId,t.acquereurId,...(b.vendeurs||[])].filter(Boolean));
+  const D=S.documents.filter(d=>d.transactionId===t.id||(d.bienId&&d.bienId===t.bienId)||(d.contactId&&ids.has(d.contactId)));
+  MN={t,docs:new Set(D.map(d=>d.id)),not:N[0]?N[0].id:''};
+  const draw=()=>{if(!MN||!$('#mnSujet'))return;const m=mailNotaire(t,[...MN.docs],MN.not);$('#mnSujet').value=m.sujet;$('#mnCorps').value=m.corps;MN.to=m.to};MN.redraw=draw;setTimeout(draw,30);
+  await ask(`<h2>Mail au notaire</h2>
+   <div class="form" style="margin-bottom:8px"><label>Notaire destinataire<select id="mnNot">${N.map(c=>`<option value="${esc(c.id)}">${esc(cName(c))}${c.email?' · '+esc(c.email):' · sans e-mail'}</option>`).join('')}<option value="" ${N.length?'':'selected'}>Autre (à saisir dans la messagerie)</option></select></label></div>
+   <div class="sub" style="font-weight:600;margin:6px 0">Pièces jointes du dossier (cochez celles à envoyer)</div>
+   <div style="max-height:140px;overflow:auto">${D.length?D.map(d=>`<label style="display:flex;gap:8px;align-items:center;font-size:13px;margin:3px 0"><input type="checkbox" data-mndoc="${esc(d.id)}" checked style="width:auto;min-height:0"> ${esc(d.nom||d.fichier)} <span class="sub">${esc(d.categorie||'')}</span></label>`).join(''):'<div class="sub">Aucun document dans le dossier (bien, vente, vendeurs, acquéreur). Ajoutez-les dans Documents.</div>'}</div>
+   <label class="sub" style="display:block;margin-top:10px">Objet<input id="mnSujet" style="width:100%"></label>
+   <label class="sub" style="display:block;margin-top:8px">Message<textarea id="mnCorps" style="width:100%;min-height:240px;font:inherit"></textarea></label>
+   <div class="acts" style="gap:8px;margin-top:10px"><button class="pri sm" data-mn="mail">Ouvrir dans la messagerie</button><button class="ghost sm" data-mn="copy">Copier le message</button></div>
+   <p class="sub">Les pièces jointes sont à joindre dans la messagerie (téléchargez-les depuis Documents).</p>`,'Fermer',false,'');
+  MN=null}
+document.addEventListener('change',e=>{if(!MN)return;const t=e.target;if(t.id==='mnNot'){MN.not=t.value;MN.redraw&&MN.redraw()}if(t.dataset&&t.dataset.mndoc){t.checked?MN.docs.add(t.dataset.mndoc):MN.docs.delete(t.dataset.mndoc);MN.redraw&&MN.redraw()}});
+document.addEventListener('click',async e=>{const b=e.target.closest('[data-mn]');if(!b||!MN)return;e.stopPropagation();const s=$('#mnSujet').value,c=$('#mnCorps').value;
+  if(b.dataset.mn==='copy'){try{await navigator.clipboard.writeText('Objet : '+s+'\n\n'+c);toast('Message copié')}catch(_){toast('Copie refusée')}return}
+  const a=document.createElement('a');a.href=`mailto:${encodeURIComponent(MN.to||'')}?subject=${encodeURIComponent(s)}&body=${encodeURIComponent(c)}`;document.body.appendChild(a);a.click();a.remove()},true);
+
+/* =========================================================
+   2. COÛT DE RÉNOVATION
+   ========================================================= */
+const COM=()=>Object.assign({renoM2:1500,recoPlafond:1000},(CFG.reglages&&CFG.reglages.commun)||{});
+
+function travaux(b){if(!b||!['À rénover','À rafraîchir'].includes(b.etatBien))return null;const s=n(b.surface);if(!s)return{manque:'surface'};
+  const coef=b.renoCoef===''||b.renoCoef==null?(b.etatBien==='À rafraîchir'?40:100):n(b.renoCoef);const m2=COM().renoM2;const budget=Math.round(s*m2*coef/100);
+  const fai=n(b.prix),net=n(b.prixNet)||(fai?fai-honoBien(b):0),notaire=Math.round(net*0.08);return{s,coef,m2,budget,fai,notaire,total:fai?fai+notaire+budget:0}}
+function travauxCard(b){const t=travaux(b);if(!t)return'';if(t.manque)return`<div class="card" style="margin-bottom:12px"><h3>Budget travaux estimé</h3><div class="sub">Renseignez la surface habitable pour estimer le budget travaux.</div></div>`;
+  return`<div class="card" style="margin-bottom:12px"><h3>Budget travaux estimé <span class="sub" style="font:500 13px Montserrat">${esc(b.etatBien)}</span></h3><div class="kpis" style="margin:0">
+   <div class="kpi"><b>${eur(t.budget)}</b><span>${nf.format(t.s)} m² × ${eur(t.m2)} × ${t.coef} %</span></div>${t.fai?`<div class="kpi"><b>${eur(t.fai)}</b><span>Prix F.A.I.</span></div><div class="kpi"><b>${eur(t.notaire)}</b><span>Frais de notaire (8 % du net vendeur)</span></div><div class="kpi alert"><b>${eur(t.total)}</b><span>Prix total avec travaux</span></div>`:''}</div>
+   <p class="sub" style="margin:8px 0 0">Coût au m² modifiable dans Paramètres. Coefficient (% de rénovation) modifiable sur la fiche du bien : 100 % pour une rénovation complète, 40 % par défaut pour un rafraîchissement.</p></div>`}
+
+/* =========================================================
+   9. OBJECTIFS ANNUELS
+   ========================================================= */
+function objData(y){y=y||today().slice(0,4);const ags=ui.agent==='Tout'?AG:[ui.agent];const ok=a=>ags.includes(a||defAgent());
+  const AF=affaires().filter(a=>a.etat==='Vendu'&&String(a.date).startsWith(y)&&ags.includes(a.agent));
+  const val={ca:AF.reduce((s,a)=>s+a.net,0),ventes:new Set(AF.map(a=>a.bienId)).size,
+    mandats:S.mandats.filter(m=>ok(m.agent)&&String(m.dateSignature||m.dateDebut||'').startsWith(y)).length,
+    estimations:S.estimations.filter(e=>ok(e.agent)&&EST_STATUTS.indexOf(e.statut)>=2&&e.statut!=='Sans suite'&&String(e.dateRdv||e.creeLe).startsWith(y)).length};
+  const obj={ca:ags.reduce((s,g)=>s+n(rg(g).objectif),0),ventes:ags.reduce((s,g)=>s+n(rg(g).objVentes),0),mandats:ags.reduce((s,g)=>s+n(rg(g).objMandats),0),estimations:ags.reduce((s,g)=>s+n(rg(g).objEstimations),0)};
+  return{val,obj,y}}
+function objCard(){const{val,obj,y}=objData();const L=[['ca','Chiffre d\'affaires net',eur],['mandats','Mandats',v=>nf.format(v)],['ventes','Ventes',v=>nf.format(v)],['estimations','Estimations',v=>nf.format(v)]].filter(x=>obj[x[0]]);
+  const now=new Date(),cur=String(now.getFullYear())===y,start=new Date(+y,0,1),end=new Date(+y+1,0,1),frac=cur?Math.max(.02,(now-start)/(end-start)):1,mLeft=cur?12-now.getMonth():0;
+  if(!L.length)return`<div class="card"><h3>Objectifs ${y}</h3><div class="sub">Fixez vos objectifs annuels (chiffre d'affaires, mandats, ventes, estimations) dans Paramètres.${canWrite?' <button class="more" data-go="parametres">Paramètres →</button>':''}</div></div>`;
+  return`<div class="card"><h3>Objectifs ${y} <span class="sub" style="font:500 13px Montserrat">${ui.agent==='Tout'?'Manon et Nathalie':esc(ui.agent)}</span></h3>${L.map(([k,l,f])=>{const v=val[k],o=obj[k],pc=Math.round(v/o*100),proj=cur?v/frac:v,rest=Math.max(0,o-v);
+    return`<div style="margin:10px 0"><div style="display:flex;justify-content:space-between;gap:8px;font-size:13px"><b>${l}</b><span><b>${f(v)}</b> / ${f(o)} · ${pc} %</span></div><div class="meter"><i class="${pc>=100?'':pc<frac*100*0.8?'hot':''}" style="width:${Math.min(100,pc)}%"></i></div>
+     <div class="sub">${rest?`Reste ${f(Math.round(rest))}`:'Objectif atteint'}${cur?` · projection fin ${y} au rythme actuel : <b>${f(Math.round(proj))}</b>${rest&&mLeft?` · à faire : <b>${f(Math.ceil(rest/mLeft*(k==='ca'?1:10))/(k==='ca'?1:10))}</b> par mois`:''}`:''}</div></div>`}).join('')}</div>`}
+
+/* =========================================================
+   16. DOCUMENTS DÉPOSÉS → FICHES DU BIEN (diagnostics, copropriété, plan, descriptive, synthétique)
+   Lecture locale des PDF (texte) + vérification par l'agent avant génération. Rien n'est inventé :
+   les champs non trouvés restent vides et n'apparaissent pas dans les fiches acquéreurs.
+   ========================================================= */
+const DIAG_F=[['carrez','Surface loi Carrez (m²)'],['habitable','Surface habitable (m²)'],['annee','Année de construction'],['dpe','Classe énergie (A à G)'],['ges','Classe climat GES (A à G)'],['conso','Consommation (kWh/m²/an)'],['emis','Émissions (kg CO₂/m²/an)'],['coutMin','Coût annuel de l\'énergie : minimum (€)'],['coutMax','Coût annuel de l\'énergie : maximum (€)'],['dpeRef','N° du DPE (ADEME)'],['dpeDate','Date du DPE'],['diagnostiqueur','Diagnostiqueur (cabinet, nom)'],
+  ['t_dpe','DPE : résultat et travaux recommandés (avec coûts)','a'],['t_elec','Électricité : chaque anomalie (laquelle, où, ce que cela implique)','a'],['t_amiante','Amiante : logement et parties communes','a'],['t_termites','Termites','a'],['t_erp','État des risques (ERP)','a'],['t_gaz','Gaz : chaque anomalie','a'],['t_plomb','Plomb (CREP), si concerné','a'],['t_autre','Autres diagnostics (Carrez, assainissement, mérule…)','a'],['conclusion','En conclusion','a'],['refs','Références des rapports (un par ligne)','a']];
+const COPRO_F=[['chargesT','Charges courantes par trimestre (€)'],['annee','Année de construction'],['marquants','Éléments marquants (bandeau)','a'],['residence','La résidence (lots, bâtiments, équipements)','a'],['syndic','Syndic'],['asl','ASL / association syndicale'],['exercice','Exercice comptable'],['appels','Appels de fonds (périodicité, dates)'],['t1','Charges du lot : 1er trimestre (€)'],['t2','2e trimestre (€)'],['t3','3e trimestre (€)'],['t4','4e trimestre (€)'],['reelles','Charges réelles et évolution','a'],['travauxFaits','Travaux déjà réalisés','a'],['ag','Décisions des dernières AG','a'],['pppt','PPPT : explication et situation de la copropriété','a'],['projets','Projets à suivre / points à connaître','a'],['asavoir','À savoir (location saisonnière, règles de la résidence)','a'],['conclusion','En conclusion','a'],['docs','Documents utilisés (un par ligne)','a']];
+async function pdfTextOf(file){try{return await pdfText(file)}catch(_){return''}}
+const rx1=(t,re,f=x=>x)=>{const m=t.match(re);return m?f(m[1]).toString().trim():''};
+const frN=s=>String(s).replace(/\s/g,'').replace(',','.');
+function extractDiag(t){const o={};const T=t.replace(/ /g,' ');
+  o.carrez=rx1(T,/(?:loi\s+)?carrez[^\d]{0,60}(\d{1,4}(?:[.,]\d{1,2})?)\s*m/i,frN);o.habitable=rx1(T,/surface\s+habitable[^\d]{0,40}(\d{1,4}(?:[.,]\d{1,2})?)\s*m/i,frN);
+  o.annee=rx1(T,/ann[ée]e\s+de\s+construction[^\d]{0,30}((?:18|19|20)\d{2})/i);
+  o.dpeRef=rx1(T,/N°\s*(?:DPE|ADEME)?\s*:?\s*(\d{4}[A-Z]\d{7}[A-Z])/i);o.dpeDate=rx1(T,/[ée]tabli(?:ssement)?\s+le\s*:?\s*(\d{2}\/\d{2}\/\d{4})/i);
+  o.conso=rx1(T,/(\d{1,3})\s*kWh\/m²?[\s.]*an/i);o.emis=rx1(T,/(\d{1,3})\s*kg\s*CO.?\s*\/m²?[\s.]*an/i);
+  const c=T.match(/entre\s+(\d[\d\s]{1,7})\s*€\s*et\s+(\d[\d\s]{1,7})\s*€/i);if(c){o.coutMin=c[1].replace(/\s/g,'');o.coutMax=c[2].replace(/\s/g,'')}
+  o.dpe=rx1(T,/classe\s+(?:[ée]nergie|DPE|[ée]nerg[ée]tique)\s*:?\s*([A-G])\b/i);o.ges=rx1(T,/classe\s+(?:climat|GES|[ée]missions?)\s*:?\s*([A-G])\b/i);
+  const lines=T.split(/\n+/).map(x=>x.trim()).filter(Boolean);const pick=(re,max=8)=>lines.filter(l=>re.test(l)).slice(0,max).join('\n');
+  o.t_elec=pick(/^B\.?\d|anomalie.*(?:électri|install)|(?:électri|install).*anomalie/i);o.t_gaz=pick(/^A[12]\b|anomalie.*gaz|gaz.*anomalie/i,6);
+  o.t_amiante=pick(/amiante/i,4);o.t_termites=pick(/termite/i,3);o.t_erp=pick(/(?:sismicit|radon|inondation|PPR|risque)/i,5);o.t_plomb=pick(/plomb|CREP/i,3);
+  o.diagnostiqueur=rx1(T,/(?:cabinet|soci[ée]t[ée]|diagnostiqueur)\s*:?\s*([A-Z][^\n]{2,50})/);
+  return o}
+function extractCopro(t){const o={};const T=t.replace(/ /g,' ');o.syndic=rx1(T,/syndic\s*:?\s*([A-Z][^\n,]{2,60})/);o.exercice=rx1(T,/exercice\s+(?:du\s+)?([0-9\/]{8,10}\s*(?:au|-)\s*[0-9\/]{8,10})/i);
+  o.annee=rx1(T,/(?:construit|construction)[^\d]{0,30}((?:18|19|20)\d{2})/i);const ap=T.match(/(?:appel\s+de\s+fonds|provision)[^\n€]{0,80}?(\d[\d\s]{0,6}[.,]\d{2})\s*€/i);if(ap)o.chargesT=frN(ap[1]);
+  if(/PPPT|plan\s+pluriannuel/i.test(T))o.pppt=(T.match(/[^\n]*(?:PPPT|plan pluriannuel)[^\n]*/gi)||[]).slice(0,3).join('\n');
+  o.ag=(T.match(/[^\n]*(?:r[ée]solution|adopt[ée]e|vote)[^\n]*/gi)||[]).slice(0,6).join('\n');return o}
+function contradictions(b,o,map){const L=[];for(const[k,bk,lab]of map){const a=o[k],v=b[bk];if(a&&v&&String(frN(a)).toLowerCase()!==String(frN(v)).toLowerCase())L.push(`${lab} : document ${a} / fiche du bien ${v}`)}return L}
+const DIAG_MAP=[['annee','annee','Année de construction'],['dpe','dpe','Classe énergie'],['ges','ges','Classe GES'],['habitable','surface','Surface habitable'],['carrez','carrez','Surface Carrez'],['coutMin','coutMin','Coût énergie min.'],['coutMax','coutMax','Coût énergie max.']];
+async function ficheEditor(title,F,o,warn,note){
+  const h=`<h2>${esc(title)}</h2>${note?`<p class="sub">${note}</p>`:''}${warn&&warn.length?`<div class="banner" style="margin:8px 0"><span class="g"><b>À vérifier — données contradictoires</b><br>${warn.map(esc).join('<br>')}</span></div>`:''}
+   <div style="max-height:58vh;overflow:auto;padding-right:4px"><div class="form">${F.map(([k,l,t])=>t==='a'?`<label class="w">${esc(l)}<textarea data-fe="${k}" style="min-height:70px">${esc(o[k]||'')}</textarea></label>`:`<label>${esc(l)}<input data-fe="${k}" value="${esc(o[k]||'')}"></label>`).join('')}</div></div>`;
+  const ok=await new Promise(res=>{ask(h,'Enregistrer et générer le PDF').then(res);});
+  if(!ok)return null;return o}
+function feRead(){const o={};document.querySelectorAll('[data-fe]').forEach(e=>o[e.dataset.fe]=e.value.trim());return o}
+/* le modal se ferme au clic : on lit les valeurs juste avant */
+document.addEventListener('click',e=>{const b=e.target.closest('#mbox [data-m="1"]');if(b&&document.querySelector('#mbox [data-fe]'))window.__fe=feRead()},true);
+async function editAndGen(kind,b,o,warn){const F=kind==='diag'?DIAG_F:COPRO_F;
+  const ok=await ficheEditor(kind==='diag'?'Fiche diagnostics : vérifiez avant génération':'Fiche copropriété : vérifiez avant génération',F,o,warn,'Les champs vides n\'apparaîtront pas dans la fiche. Rien n\'est déduit automatiquement au-delà de ce qui est lu dans les documents : complétez et corrigez si besoin.');
+  if(!ok)return;const v=window.__fe||{};window.__fe=null;
+  const up={[kind]:v};if(kind==='diag'){if(v.dpe)up.dpe=v.dpe.toUpperCase();if(v.ges)up.ges=v.ges.toUpperCase();if(v.annee&&!b.annee)up.annee=+v.annee;if(v.carrez)up.carrez=+v.carrez;if(v.habitable&&!b.surface)up.surface=+v.habitable;if(v.coutMin)up.coutMin=+v.coutMin;if(v.coutMax)up.coutMax=+v.coutMax}
+  if(kind==='copro'&&v.chargesT&&!b.charges)up.charges=Math.round(n(v.chargesT)*4);
+  up.fichesARegen=(b.fichesARegen||[]).filter(x=>x!==kind&&x!=='synth');await put('biens',b.id,up,{log:false});
+  const nb=Object.assign({},b,up);if(kind==='diag')await pdfDiag(nb);else await pdfCopro(nb)}
+async function deposerDoc(b){if(!assets)return toast('Dépôt indisponible dans cette vue');
+  const type=await new Promise(res=>{ask(`<h2>Déposer un document</h2><p class="sub">Choisissez le type de document : le CRM lit le PDF, vous montre ce qu'il a trouvé pour vérification, puis prépare la fiche.</p><div class="form"><label class="w">Type<select id="ddType"><option value="diag">Rapport de diagnostics (DDT complet)</option><option value="copro">Documents de copropriété (appels de fonds, PV d'AG, PPPT…)</option><option value="plan">Plan du bien (image ou PDF)</option><option value="fiche">Fiche descriptive remplie (PDF)</option><option value="autre">Autre document</option></select></label></div>`,'Choisir le fichier').then(ok=>res(ok?($('#ddType')||{}).value||window.__ddType:null))});
+  if(!type)return;const files=await pickFiles(type==='plan'?'image/*,application/pdf':'application/pdf,image/*',true);if(!files.length)return;
+  const cat={diag:'Diagnostics',copro:'Copropriété',plan:'Plans',fiche:'Mandats',autre:'Autre'}[type];
+  for(const f of files){try{toast('Envoi de '+f.name+'…');const r=await assets.upload(f,{type:f.type||'application/pdf'});await put('documents',null,{nom:f.name.replace(/\.[^.]+$/,''),categorie:cat,agent:defAgent(),assetId:r.id,fichier:f.name,mime:r.contentType,taille:r.sizeBytes,bienId:b.id},{log:false})}catch(e){toast(upErr(e))}}
+  if(type==='autre')return toast('Document ajouté');
+  if(type==='plan'){if(b.diag)return planEnergie(b,files[0]);toast('Plan ajouté. Renseignez la fiche diagnostics pour l\'encart énergie.');return planEnergie(b,files[0])}
+  if(type==='fiche')return importFicheRemplie(b,files[0]);
+  let txt='';for(const f of files)if(/pdf/i.test(f.type)||/\.pdf$/i.test(f.name))txt+=await pdfTextOf(f)+'\n';
+  if(txt.replace(/\s/g,'').length<200)toast('Document scanné ou illisible : complétez les champs à la main');
+  const ex=type==='diag'?extractDiag(txt):extractCopro(txt);const prev=b[type]||{};
+  const o=Object.assign({},prev);for(const[k,v]of Object.entries(ex))if(v&&!o[k])o[k]=v;
+  if(type==='diag'){const dl=S.documents.filter(d=>d.bienId===b.id&&d.categorie==='Diagnostics').map(d=>d.nom);if(!o.refs)o.refs=dl.join('\n')}else{const dl=S.documents.filter(d=>d.bienId===b.id&&d.categorie==='Copropriété').map(d=>d.nom);o.docs=dl.join('\n')}
+  const warn=type==='diag'?contradictions(b,ex,DIAG_MAP):contradictions(b,ex,[['annee','annee','Année de construction']]);
+  if(b[type]){await put('biens',b.id,{fichesARegen:[...new Set([...(b.fichesARegen||[]),type,'synth'])]},{log:false});toast('Nouveau document : les fiches concernées sont à régénérer')}
+  await editAndGen(type,byId('biens',b.id)||b,o,warn)}
+async function importFicheRemplie(b,f){try{await loadLib(PDFLIB_URL);const doc=await PDFLib.PDFDocument.load(await f.arrayBuffer(),{ignoreEncryption:true});const d={};
+    for(const fl of doc.getForm().getFields()){const k=fl.getName();try{if(typeof fl.isChecked==='function'){if(fl.isChecked())d[k]=true}else if(typeof fl.getText==='function'){const t=fl.getText();if(t)d[k]=t}}catch(_){}}
+    if(!Object.keys(d).length){toast('Aucun champ rempli lu : PDF scanné ou photo. Ouverture de la fiche vierge à compléter.')}
+    const m=S.mandats.find(x=>x.bienId===b.id);if(m){await put('mandats',m.id,{fiche:Object.assign({},m.fiche||{},d)},{log:false});openFiche(m.id)}
+    else{const mid=await put('mandats',null,{bienId:b.id,etat:'À signer',agent:b.agent||defAgent(),fiche:d},{log:false});setTimeout(()=>openFiche(mid),700)}
+  }catch(_){toast('Lecture impossible : ouvrez la fiche descriptive et complétez-la')}}
+/* --- mise en page PDF commune --- */
+const NAVY=[0,32,84],SKY=[151,175,212],RED=[197,72,70],INK=[14,26,49],GREY=[93,106,128];
+const pdfT=s=>String(s??'').replace(/[  ]/g,' ').replace(/[’]/g,"'").replace(/CO₂/g,'CO2').replace(/[≤]/g,'<=');
+function pHead(doc,title,b){doc.setFillColor(...NAVY);doc.rect(0,0,210,24,'F');doc.setTextColor(255);doc.setFont('helvetica','bold');doc.setFontSize(15);doc.text(pdfT(title),14,11);doc.setFont('helvetica','normal');doc.setFontSize(9);
+  doc.text(pdfT([b.type,b.adresse,[b.cp,b.ville].filter(Boolean).join(' ')].filter(Boolean).join(' · ')),14,18);doc.setFontSize(8);doc.text('La Cabane Immobilière',196,11,{align:'right'});doc.text(pdfT('Réf. '+(b.ref||'')),196,18,{align:'right'});return 32}
+function pFoot(doc,b,extra){const ag=b.agent||defAgent(),N=doc.getNumberOfPages();for(let i=1;i<=N;i++){doc.setPage(i);doc.setDrawColor(...SKY);doc.line(14,276,196,276);doc.setFontSize(7.5);doc.setTextColor(...GREY);
+  if(extra){doc.setFont('helvetica','italic');doc.text(pdfT(extra),105,280,{align:'center'});doc.setFont('helvetica','normal')}
+  doc.text(pdfT(sigLines(ag).join(' · ')),105,284,{align:'center'});doc.setFontSize(5.8);doc.text(doc.splitTextToSize(pdfT(rg(ag).mention||''),182),105,288,{align:'center'});doc.text(`${i}/${N}`,196,292,{align:'right'})}}
+function pBand(doc,y,items){items=items.filter(x=>x[1]);if(!items.length)return y;const w=182/items.length;items.forEach(([l,v],i)=>{const x=14+i*w;doc.setFillColor(237,242,250);doc.roundedRect(x+1,y,w-2,17,2,2,'F');doc.setTextColor(...NAVY);doc.setFont('helvetica','bold');doc.setFontSize(11.5);doc.text(pdfT(v),x+w/2,y+8,{align:'center'});doc.setFont('helvetica','normal');doc.setFontSize(7);doc.setTextColor(...GREY);doc.text(pdfT(l),x+w/2,y+13.5,{align:'center'})});return y+22}
+function pSec(doc,y,title,txt){if(!txt)return y;const L=doc.splitTextToSize(pdfT(txt),182);if(y+10+L.length*4.4>270){doc.addPage();y=20}doc.setTextColor(...NAVY);doc.setFont('helvetica','bold');doc.setFontSize(10.5);doc.text(pdfT(title),14,y);doc.setDrawColor(...SKY);doc.line(14,y+1.5,196,y+1.5);
+  doc.setFont('helvetica','normal');doc.setFontSize(9.2);doc.setTextColor(...INK);doc.text(L,14,y+6.5);return y+8+L.length*4.4}
+function pConcl(doc,y,txt){if(!txt)return y;const L=doc.splitTextToSize(pdfT(txt),172);const h=10+L.length*4.4;if(y+h>270){doc.addPage();y=20}doc.setFillColor(237,242,250);doc.setDrawColor(...NAVY);doc.roundedRect(14,y,182,h,2,2,'FD');doc.setTextColor(...NAVY);doc.setFont('helvetica','bold');doc.setFontSize(10);doc.text('En conclusion',19,y+6);doc.setFont('helvetica','normal');doc.setFontSize(9.2);doc.setTextColor(...INK);doc.text(L,19,y+11);return y+h+4}
+async function saveFicheDoc(doc,b,nom,kind){const blob=doc.output('blob');const fn=`${nom} – ${(nomsBien(b)||b.ref||'bien')}.pdf`.replace(/[\/\\:]/g,'-');
+  if(assets){try{const r=await assets.upload(new File([blob],fn,{type:'application/pdf'}),{type:'application/pdf'});const old=S.documents.find(d=>d.bienId===b.id&&d.fiche===kind);
+    const data={nom:nom+' (générée le '+dfr(today())+')',categorie:'Fiches générées',agent:b.agent||defAgent(),assetId:r.id,fichier:fn,mime:'application/pdf',taille:r.sizeBytes,bienId:b.id,fiche:kind};
+    if(old){await put('documents',old.id,data,{log:false});try{if(old.assetId)await assets.delete(old.assetId)}catch(_){}}else await put('documents',null,data,{log:false})}catch(_){}}
+  await saveFile(fn,blob);toast(nom+' générée et classée dans Documents')}
+async function pdfDiag(b){const o=b.diag||{};let doc;try{doc=await newPdf('portrait')}catch(_){return toast('Module PDF indisponible')}
+  let y=pHead(doc,'Fiche diagnostics',b);
+  y=pBand(doc,y,[['Surface Carrez',o.carrez&&o.carrez+' m²'],['DPE / GES',[o.dpe,o.ges].filter(Boolean).join(' / ')],['Coût annuel énergie',o.coutMin&&o.coutMax?`${nf.format(o.coutMin)} – ${nf.format(o.coutMax)} €`:''],['Construction',o.annee]]);
+  const syn=[['DPE',o.dpe?`Classe ${o.dpe}${o.ges?' / GES '+o.ges:''}${o.conso?` · ${o.conso} kWh/m²/an`:''}`:'',o.dpeDate||''],['Électricité',o.t_elec?o.t_elec.split('\n')[0].slice(0,80):'',''],['Amiante',o.t_amiante?o.t_amiante.split('\n')[0].slice(0,80):'',''],['Termites',o.t_termites?o.t_termites.split('\n')[0].slice(0,80):'',''],['État des risques',o.t_erp?o.t_erp.split('\n')[0].slice(0,80):'',''],['Gaz',o.t_gaz?o.t_gaz.split('\n')[0].slice(0,80):'',''],['Plomb',o.t_plomb?o.t_plomb.split('\n')[0].slice(0,80):'','']].filter(r=>r[1]);
+  if(syn.length){doc.setTextColor(...NAVY);doc.setFont('helvetica','bold');doc.setFontSize(10.5);doc.text('Synthèse des résultats',14,y);doc.autoTable({startY:y+2,head:[['Diagnostic','Résultat','Date']],body:syn.map(r=>r.map(pdfT)),theme:'grid',styles:{fontSize:8.6,cellPadding:1.8,textColor:INK},headStyles:{fillColor:NAVY,textColor:255},columnStyles:{0:{cellWidth:34,fontStyle:'bold'},2:{cellWidth:24}}});y=doc.lastAutoTable.finalY+7}
+  y=pSec(doc,y,'DPE — performance énergétique',[o.dpe&&`Classe énergie ${o.dpe}${o.conso?` (${o.conso} kWh/m²/an)`:''}${o.ges?`, classe climat ${o.ges}${o.emis?` (${o.emis} kg CO2/m²/an)`:''}`:''}.`,o.coutMin&&o.coutMax&&`Estimation des coûts annuels d'énergie : entre ${nf.format(o.coutMin)} € et ${nf.format(o.coutMax)} €.`,o.t_dpe].filter(Boolean).join('\n'));
+  y=pSec(doc,y,'Électricité',o.t_elec);y=pSec(doc,y,'Amiante',o.t_amiante);y=pSec(doc,y,'Termites',o.t_termites);y=pSec(doc,y,'État des risques',o.t_erp);y=pSec(doc,y,'Gaz',o.t_gaz);y=pSec(doc,y,'Plomb',o.t_plomb);y=pSec(doc,y,'Autres diagnostics',o.t_autre);
+  y=pConcl(doc,y,o.conclusion);y=pSec(doc,y,'Références des rapports',[o.refs,o.diagnostiqueur&&'Diagnostiqueur : '+o.diagnostiqueur,o.dpeRef&&'N° DPE : '+o.dpeRef].filter(Boolean).join('\n'));
+  pFoot(doc,b,'Seuls les rapports complets font foi. Document informatif, non contractuel.');await saveFicheDoc(doc,b,'Fiche diagnostics','diag')}
+async function pdfCopro(b){const o=b.copro||{};let doc;try{doc=await newPdf('portrait')}catch(_){return toast('Module PDF indisponible')}
+  let y=pHead(doc,'Fiche copropriété',b);const t=n(o.chargesT);
+  y=pBand(doc,y,[['Charges / trimestre',t?eur(t):''],['Charges / mois',t?eur(Math.round(t/3)):''],['Charges / an',t?eur(t*4):''],['Construction',o.annee]]);
+  if(o.marquants){y=pConcl(doc,y,o.marquants).valueOf()}
+  y=pSec(doc,y,'La résidence',o.residence);y=pSec(doc,y,'Gestion',[o.syndic&&'Syndic : '+o.syndic,o.asl&&'ASL : '+o.asl,o.exercice&&'Exercice : '+o.exercice,o.appels&&'Appels de fonds : '+o.appels].filter(Boolean).join('\n'));
+  const TR=[['1er trimestre',o.t1],['2e trimestre',o.t2],['3e trimestre',o.t3],['4e trimestre',o.t4]].filter(x=>n(x[1]));
+  if(TR.length){if(y>230){doc.addPage();y=20}doc.setTextColor(...NAVY);doc.setFont('helvetica','bold');doc.setFontSize(10.5);doc.text('Charges du lot par trimestre',14,y);doc.autoTable({startY:y+2,head:[['Période','Montant']],body:[...TR.map(x=>[x[0],pdfT(eur(x[1]))]),['Total annuel',pdfT(eur(TR.reduce((s,x)=>s+n(x[1]),0)))]],theme:'grid',styles:{fontSize:9},headStyles:{fillColor:NAVY},columnStyles:{1:{halign:'right'}}});y=doc.lastAutoTable.finalY+7}
+  y=pSec(doc,y,'Charges réelles et évolution',o.reelles);y=pSec(doc,y,'Travaux déjà réalisés',o.travauxFaits);y=pSec(doc,y,'Décisions des dernières AG',o.ag);y=pSec(doc,y,'PPPT (plan pluriannuel de travaux)',o.pppt);y=pSec(doc,y,'Projets à suivre / points à connaître',o.projets);y=pSec(doc,y,'À savoir',o.asavoir);
+  y=pConcl(doc,y,o.conclusion);y=pSec(doc,y,'Documents utilisés',o.docs);
+  pFoot(doc,b,'Document informatif établi à partir des documents de copropriété transmis. Seuls les documents originaux font foi.');await saveFicheDoc(doc,b,'Fiche copropriété','copro')}
+/* --- c) plan + étiquette énergie --- */
+const DPE_COL={A:'#009C6D',B:'#52B153',C:'#78BD76',D:'#F4E70F',E:'#F0B40F',F:'#EB8235',G:'#D7221F'},GES_COL={A:'#A4DBF8',B:'#8CB4D3',C:'#7792B1',D:'#5F708F',E:'#4A5170',F:'#343352',G:'#1E1838'};
+async function planImage(file){if(/pdf/i.test(file.type)||/\.pdf$/i.test(file.name)){const L=await getPdfLib();const d=await L.getDocument({data:new Uint8Array(await file.arrayBuffer()),isEvalSupported:false}).promise;const pg=await d.getPage(1);const vp=pg.getViewport({scale:2});const c=document.createElement('canvas');c.width=vp.width;c.height=vp.height;await pg.render({canvasContext:c.getContext('2d'),viewport:vp}).promise;return c}
+  const url=URL.createObjectURL(file);const im=new Image();await new Promise((r,j)=>{im.onload=r;im.onerror=j;im.src=url});return im}
+async function planEnergie(b,file){if(!file){const f=await pickFiles('image/*,application/pdf',false);file=f[0];if(!file)return}
+  const ok=await ask(`<h2>Plan avec étiquette énergie</h2><div class="form"><label>Titre / niveau<input id="plTitre" value="${esc((b.type||'Plan')+' – '+(b.ville||''))}"></label><label>Orientation du nord (degrés, 0 = haut)<input id="plNord" type="number" value="0"></label></div><p class="sub">L'encart « Performance énergétique » reprend la fiche diagnostics : ${b.diag&&b.diag.dpe?'DPE '+esc(b.diag.dpe)+(b.diag.ges?' / GES '+esc(b.diag.ges):''):'<b>aucune donnée DPE</b> (déposez d\'abord le rapport de diagnostics)'}.</p>`,'Générer');
+  if(!ok)return;const titre=window.__plT||'',nord=+(window.__plN||0);let src;try{src=await planImage(file)}catch(_){return toast('Plan illisible')}
+  const W=2480,H=1754,c=document.createElement('canvas');c.width=W;c.height=H;const x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,W,H);
+  x.fillStyle='#002054';x.font='700 54px Montserrat, sans-serif';x.fillText(titre,80,110);x.fillStyle='#97AFD4';x.fillRect(80,135,W-160,4);
+  const box={x:80,y:170,w:W-160-620,h:H-260};const sc=Math.min(box.w/src.width,box.h/src.height);const iw=src.width*sc,ih=src.height*sc;x.drawImage(src,box.x+(box.w-iw)/2,box.y+(box.h-ih)/2,iw,ih);
+  // boussole
+  const cx=W-380,cy=360;x.save();x.translate(cx,cy);x.rotate(nord*Math.PI/180);x.fillStyle='#002054';x.beginPath();x.moveTo(0,-110);x.lineTo(34,30);x.lineTo(0,10);x.lineTo(-34,30);x.closePath();x.fill();x.fillStyle='#C54846';x.font='700 56px Montserrat, sans-serif';x.textAlign='center';x.fillText('N',0,-125);x.restore();
+  x.strokeStyle='#97AFD4';x.lineWidth=4;x.beginPath();x.arc(cx,cy,140,0,Math.PI*2);x.stroke();
+  // encart énergie
+  const d=b.diag||{},ex=W-600,ey=520;x.fillStyle='#EDF2FA';x.fillRect(ex,ey,520,1060);x.fillStyle='#002054';x.font='700 38px Montserrat, sans-serif';x.textAlign='left';x.fillText('Performance énergétique',ex+30,ey+70);
+  const scale=(y0,cols,val,lab)=>{x.font='600 22px Montserrat, sans-serif';x.fillStyle='#5D6A80';x.fillText(lab,ex+30,y0-14);'ABCDEFG'.split('').forEach((l,i)=>{const w=150+i*38,yy=y0+i*50,on=l===val;x.fillStyle=cols[l];x.fillRect(ex+30,yy,w,42);x.fillStyle=i>3&&cols===GES_COL||cols===DPE_COL&&i===3?'#000':'#fff';if(cols===GES_COL)x.fillStyle=i<3?'#000':'#fff';x.font='700 28px Montserrat, sans-serif';x.fillText(l,ex+42,yy+31);if(on){x.strokeStyle='#002054';x.lineWidth=6;x.strokeRect(ex+26,yy-4,w+8,50);x.fillStyle='#002054';x.font='700 30px Montserrat, sans-serif';x.fillText('◀ '+l,ex+50+w,yy+31)}})};
+  scale(ey+140,DPE_COL,d.dpe,'Consommation énergie'+(d.conso?` : ${d.conso} kWh/m²/an`:''));scale(ey+560,GES_COL,d.ges,'Émissions GES'+(d.emis?` : ${d.emis} kg CO₂/m²/an`:''));
+  if(d.coutMin&&d.coutMax){x.fillStyle='#002054';x.font='600 26px Montserrat, sans-serif';x.fillText('Coût annuel estimé de l\'énergie :',ex+30,ey+990);x.font='700 30px Montserrat, sans-serif';x.fillText(`${nf.format(d.coutMin)} € à ${nf.format(d.coutMax)} €`,ex+30,ey+1030)}
+  x.fillStyle='#5D6A80';x.font='400 24px Montserrat, sans-serif';x.fillText(sigLines(b.agent).slice(0,4).join(' · '),80,H-40);
+  let doc;try{await loadLib(JSPDF_URL);doc=new window.jspdf.jsPDF({orientation:'landscape',unit:'mm',format:'a4'})}catch(_){return toast('Module PDF indisponible')}
+  doc.addImage(c.toDataURL('image/jpeg',0.92),'JPEG',0,0,297,210);await saveFicheDoc(doc,b,'Plan et performance énergétique','plan')}
+document.addEventListener('click',e=>{const b=e.target.closest('#mbox [data-m="1"]');if(b&&$('#plTitre')){window.__plT=$('#plTitre').value;window.__plN=$('#plNord').value}if(b&&$('#ddType'))window.__ddType=$('#ddType').value},true);
+/* --- e) fiche synthétique 1 page --- */
+async function pdfSynth(b){const m=S.mandats.find(x=>x.bienId===b.id)||{},f=m.fiche||{},d=b.diag||{},cp=b.copro||{};let doc;try{doc=await newPdf('portrait')}catch(_){return toast('Module PDF indisponible')}
+  const V=(b.vendeurs||[]).map(id=>byId('contacts',id)).filter(Boolean);let y=pHead(doc,'Fiche synthétique',b);
+  doc.setFontSize(8.5);doc.setTextColor(...GREY);doc.text(pdfT(['Secteur : '+(b.ville||''),V.length?'Vendeurs : '+V.map(c=>cName(c)).join(', '):''].filter(Boolean).join('   ·   ')),14,y);y+=4;
+  const acc=[f.code_portail&&'Code portail '+f.code_portail,f.code_hall&&'Hall '+f.code_hall,f.boite_a_cles&&'Boîte à clés '+f.boite_a_cles].filter(Boolean).join(' · ');if(acc){doc.text(pdfT('Accès : '+acc),14,y+3);y+=4}y+=3;
+  const typo=[b.type,b.pieces&&b.pieces+' pièces'].filter(Boolean).join(' · '),ext=(b.equipements||[]).filter(e=>['Jardin','Terrasse','Balcon','Piscine'].includes(e)).join(', ');
+  y=pBand(doc,y,[['Surface Carrez',(d.carrez||b.carrez)&&(d.carrez||b.carrez)+' m²'],['Typologie',typo],['Extérieur',ext],['Classe énergie',b.dpe||d.dpe],['Prix F.A.I.',b.prix&&eur(b.prix)]]);
+  const blk=[];const add=(t,body)=>{if(body&&body.length)blk.push([t,body])};
+  add('01 Prix et honoraires',[b.prixNet&&'Net vendeur : '+eur(b.prixNet),honoBien(b)&&'Honoraires : '+eur(honoBien(b)),b.prix&&'Prix F.A.I. : '+eur(b.prix)].filter(Boolean).join('\n'));
+  add('02 Le bien',[b.surface&&'Surface habitable '+b.surface+' m²',b.terrain&&'Terrain '+b.terrain+' m²',b.chambres&&b.chambres+' chambre(s)',b.sdb&&b.sdb+' salle(s) d\'eau/bains',b.annee&&'Construit en '+b.annee,b.etatBien&&'État : '+b.etatBien].filter(Boolean).join('\n'));
+  add('03 Énergie et équipements',[d.dpe&&`DPE ${d.dpe}${d.ges?' / GES '+d.ges:''}`,d.coutMin&&d.coutMax&&`Énergie : ${nf.format(d.coutMin)}–${nf.format(d.coutMax)} €/an`,(b.equipements||[]).length&&'Points forts : '+(b.equipements||[]).join(', ')].filter(Boolean).join('\n'));
+  add('04 Copropriété',[n(cp.chargesT)&&`Charges : ${eur(cp.chargesT)}/trimestre (${eur(Math.round(n(cp.chargesT)/3))}/mois)`,cp.syndic&&'Syndic : '+cp.syndic,b.charges&&!cp.chargesT&&'Charges annuelles : '+eur(b.charges)].filter(Boolean).join('\n'));
+  add('05 Mandants',V.map(c=>[cName(c),c.tel].filter(Boolean).join(' – ')).join('\n'));
+  doc.setFontSize(9);let col=0,yy=y,ymax=y;blk.forEach(([t,body],i)=>{const x0=14+col*93;const L=doc.splitTextToSize(pdfT(body),87);doc.setTextColor(...NAVY);doc.setFont('helvetica','bold');doc.setFontSize(9.5);doc.text(pdfT(t),x0,yy);doc.setFont('helvetica','normal');doc.setFontSize(8.6);doc.setTextColor(...INK);doc.text(L,x0,yy+5);ymax=Math.max(ymax,yy+7+L.length*3.9);col++;if(col===2){col=0;yy=ymax+4}});y=Math.max(ymax,yy)+4;
+  const P=[];['rdc','etage1','etage2','sous_sol','dependance','autre'].forEach(lv=>{for(let i=1;i<=8;i++){const nm=f[`piece_${lv}_${i}_nom`];if(nm)P.push([nm,{rdc:'RDC',etage1:'1er',etage2:'2e',sous_sol:'Sous-sol',dependance:'Dépendance',autre:f.piece_autre_niveau||'Autre'}[lv],f[`piece_${lv}_${i}_surf`]?f[`piece_${lv}_${i}_surf`]+' m²':'',f[`piece_${lv}_${i}_sol`]||'',f[`piece_${lv}_${i}_obs`]||''])}});
+  if(P.length){doc.setTextColor(...NAVY);doc.setFont('helvetica','bold');doc.setFontSize(9.5);doc.text('06 Détail des pièces',14,y);doc.autoTable({startY:y+1.5,head:[['Pièce','Niveau','Surface','Sol','Remarques']],body:P.map(r=>r.map(pdfT)),theme:'grid',styles:{fontSize:7.8,cellPadding:1.2},headStyles:{fillColor:NAVY},margin:{left:14,right:14}});y=doc.lastAutoTable.finalY+5}
+  const ann=[(b.equipements||[]).includes('Garage')&&'Garage',(b.equipements||[]).includes('Cave')&&'Cave',f.ap_communes_ascenseur&&'Ascenseur',f.ap_communes_local_velos&&'Local vélos',f.ap_communes_piscine_commune&&'Piscine commune'].filter(Boolean).join(', ');
+  y=pSec(doc,y,'07 Annexes et parties communes',ann);
+  y=pSec(doc,y,'08 Diagnostics à retenir',[d.t_elec&&'Électricité : '+d.t_elec.split('\n')[0],d.t_amiante&&'Amiante : '+d.t_amiante.split('\n')[0],d.t_termites&&'Termites : '+d.t_termites.split('\n')[0]].filter(Boolean).join('\n'));
+  y=pSec(doc,y,'09 Environnement',[f.env_axe&&`${f.env_axe}${f.env_axe_distance?' ('+f.env_axe_distance+')':''}`,...[1,2,3,4].map(i=>f[`repere_${i}_nom`]&&`${f[`repere_${i}_nom`]}${f[`repere_${i}_distance`]?' ('+f[`repere_${i}_distance`]+')':''}`)].filter(Boolean).join('\n'));
+  pFoot(doc,b,'Document informatif, non contractuel.');await saveFicheDoc(doc,b,'Fiche synthétique','synth')}
+function fichesCard(b){if(!b||!b.id)return'';const rg_=b.fichesARegen||[];const has=k=>S.documents.some(d=>d.bienId===b.id&&d.fiche===k);const lb=(k,l)=>`${l}${rg_.includes(k)?' <span class="tag al">à régénérer</span>':has(k)?' <span class="tag ok">faite</span>':''}`;
+  return`<div class="card" style="margin-bottom:12px"><h3>Documents et fiches du bien</h3><p class="sub" style="margin:0 0 8px">Déposez le rapport de diagnostics, les documents de copropriété, le plan ou la fiche descriptive : le CRM les classe dans Documents, lit les informations, vous les fait vérifier puis prépare la fiche en PDF.</p>
+   <div class="acts" style="flex-wrap:wrap;gap:8px">${canWrite?`<button class="pri sm" data-fb="depot">${ico('up')} Déposer un document</button>`:''}<button class="ghost sm" data-fb="diag">${lb('diag','Fiche diagnostics')}</button><button class="ghost sm" data-fb="copro">${lb('copro','Fiche copropriété')}</button><button class="ghost sm" data-fb="plan">${lb('plan','Plan + énergie')}</button><button class="ghost sm" data-fb="fiche">Fiche descriptive</button><button class="ghost sm" data-fb="synth">${lb('synth','Fiche synthétique')}</button><button class="ghost sm" data-fb="vierge">Fiche descriptive vierge (PDF)</button></div></div>`}
+document.addEventListener('click',async e=>{const t=e.target.closest('[data-fb]');if(!t||!D||D.c!=='biens')return;const b=byId('biens',D.id);if(!b)return;const k=t.dataset.fb;
+  if(k==='depot')return deposerDoc(b);
+  if(k==='diag'||k==='copro'){if(!b[k]&&!(await ask(`<h2>${k==='diag'?'Fiche diagnostics':'Fiche copropriété'}</h2><p>Aucun document lu pour ce bien. Voulez-vous saisir les informations à la main ? (Sinon, utilisez « Déposer un document ».)</p>`,'Saisir à la main')))return;return editAndGen(k,b,Object.assign({},b[k]||{}),[])}
+  if(k==='plan')return planEnergie(b);
+  if(k==='synth')return pdfSynth(b);
+  if(k==='vierge'){try{const blob=await (await fetch('fiche.pdf')).blob();saveFile('Fiche descriptive vierge – Maison Appartement.pdf',blob)}catch(_){toast('Téléchargement impossible')}return}
+  if(k==='fiche'){const m=S.mandats.find(x=>x.bienId===b.id);closeRec();return openFiche(m?m.id:null,{bienId:b.id})}});
+
+/* =========================================================
+   11. COMPTES RENDUS DE VISITE DICTÉS
+   ========================================================= */
+let DIC=null;
+const INT_MAP={chaud:'Très intéressé','tiède':'Intéressé',froid:'Pas intéressé'};
+function parseCR(txt){const T=String(txt||'').replace(/\s+/g,' ').trim();const lo=norm(T);const o={positifs:[],negatifs:[],suite:[],interet:'',prix:''};
+  const sec=(re)=>{const m=T.match(re);return m?m[1].split(/[.;\n]| et puis /).map(x=>x.trim()).filter(Boolean):null};
+  const P=sec(/points?\s+positifs?\s*:?\s*(.*?)(?=points?\s+n[ée]gatifs?|int[ée]r[êe]t|prix|suite|$)/i),N=sec(/points?\s+n[ée]gatifs?\s*:?\s*(.*?)(?=points?\s+positifs?|int[ée]r[êe]t|prix|suite|$)/i);
+  const S2=T.split(/(?<=[.!?])\s+|\s*;\s*|\n|,\s*(?:mais|par contre|en revanche)\s+/i).map(x=>x.trim()).filter(Boolean);
+  const NEG=/n'?aim(e|ent)? pas|pas aim|ne (lui|leur) pla[iî]t pas|trop |bruit|sombre|petit|travaux|cher|vis-?[àa]-?vis|dommage|probl[èe]me|manque|d[ée]faut|humidit|n[ée]gatif|inconv[ée]nient|bof|d[ée][çc]u/i,POS=/aim|pla[iî]t|appr[ée]ci|super|beau|belle|lumineu|coup de c(œ|oe)ur|bien plac|calme|parfait|agr[ée]able|top|s[ée]dui|positif|atout|charme|vue/i,SUI=/rappeler|relancer|contre-?visite|seconde visite|deuxi[èe]me visite|offre|envoyer|banque|courtier|financement|suite|revenir|r[ée]fl[ée]chi/i;
+  for(const s of S2){if(/^points?\s+(positifs?|n[ée]gatifs?)/i.test(s))continue;if(SUI.test(s))o.suite.push(s);if(NEG.test(s))o.negatifs.push(s);else if(POS.test(s))o.positifs.push(s)}
+  if(P)o.positifs=P;if(N)o.negatifs=N;
+  if(/froid|pas int[ée]ress|ne donne pas suite|pas pour (eux|lui|elle)|pas du tout/.test(lo))o.interet='froid';else if(/chaud|tres int[ée]ress|coup de c(œ|oe)ur|faire une offre|veut faire une offre|pret a faire/.test(lo))o.interet='chaud';else if(/ti[eè]de|int[ée]ress|reflechi|contre-?visite|revoir|seconde visite|deuxieme visite/.test(lo))o.interet='tiède';
+  const pm=T.match(/(\d{2,3}(?:[\s.]\d{3})+|\d{2,3}\s?(?:k|mille|000)|\d{5,7})\s*(?:€|euros?)?/i);if(pm&&/prix|offre|propos|budget|€|euro|mille|k\b/i.test(T)){let v=pm[1].replace(/[\s.]/g,'');if(/k|mille/i.test(v))v=String(parseInt(v)*1000);else if(/^\d{2,3}000$/.test(v))v=v;o.prix=v}
+  return o}
+async function openDictee(v){const SR=window.SpeechRecognition||window.webkitSpeechRecognition;DIC={v,rec:null,on:false};
+  const ok=await ask(`<h2>Dicter le compte rendu</h2><p class="sub">Parlez librement : ce qui a plu, ce qui a moins plu, l'intérêt (froid, tiède, chaud), le prix évoqué et la suite à donner.${SR?'':' <b>La dictée du navigateur n\'est pas disponible ici</b> : utilisez la dictée du clavier (Mac : appuyez deux fois sur fn ; iPhone : micro du clavier) dans la zone ci-dessous.'}</p>
+   ${SR?'<button class="pri sm" id="dicBtn">🎤 Démarrer la dictée</button> <span class="sub" id="dicSt"></span>':''}
+   <textarea id="dicTxt" style="width:100%;min-height:180px;margin-top:10px;font:inherit" placeholder="Ex. : Ils ont aimé la luminosité et le jardin. Par contre la cuisine est trop petite. Intérêt tiède, ils évoquent 280 000 €. À rappeler lundi après leur rendez-vous banque.">${esc(v.dictee||'')}</textarea>`,'Mettre en forme et classer');
+  try{DIC.rec&&DIC.rec.stop()}catch(_){}
+  const txt=window.__dicTxt!=null?window.__dicTxt:'';window.__dicTxt=null;DIC=null;if(!ok||!txt.trim())return;
+  const o=parseCR(txt);const up={dictee:txt};if(o.positifs.length)up.positifs=o.positifs.join('\n');if(o.negatifs.length)up.negatifs=o.negatifs.join('\n');if(o.suite.length)up.suite=o.suite.join(' ');if(o.interet)up.interet=INT_MAP[o.interet];if(o.prix)up.prixEvoque=+o.prix;
+  const ok2=await ask(`<h2>Compte rendu mis en forme</h2><div class="form">
+    <label class="w">Points positifs<textarea data-cr="positifs">${esc(up.positifs||'')}</textarea></label><label class="w">Points négatifs<textarea data-cr="negatifs">${esc(up.negatifs||'')}</textarea></label>
+    <label>Intérêt<select data-cr="interet">${INTERETS.map(x=>`<option value="${esc(x)}" ${x===(up.interet||'')?'selected':''}>${esc(x?x+(x==='Très intéressé'?' (chaud)':x==='Intéressé'?' (tiède)':x==='Pas intéressé'?' (froid)':''):'—')}</option>`).join('')}</select></label>
+    <label>Prix évoqué (€)<input data-cr="prixEvoque" value="${esc(up.prixEvoque||'')}"></label><label class="w">Suite à donner<textarea data-cr="suite">${esc(up.suite||'')}</textarea></label></div><p class="sub">Vérifiez puis validez : le compte rendu est enregistré sur la visite, ajouté à l'historique de l'acquéreur et au journal du bien${''}, avec une tâche de relance si l'intérêt est tiède ou chaud.</p>`,'Valider le compte rendu');
+  if(!ok2)return;Object.assign(up,window.__cr||{});window.__cr=null;if(up.prixEvoque)up.prixEvoque=n(up.prixEvoque)||'';
+  await put('visites',v.id,up);const nv=Object.assign({},v,up);await classerCR(nv);await avisTaskVisite(v.id,nv);toast('Compte rendu enregistré et classé');if(D&&D.c==='visites'){closeRec();openRec('visites',v.id)}}
+async function classerCR(v){const res=[v.interet&&'Intérêt : '+v.interet,v.positifs&&'+ '+v.positifs.replace(/\n/g,' ; '),v.negatifs&&'– '+v.negatifs.replace(/\n/g,' ; '),v.prixEvoque&&'Prix évoqué : '+eur(v.prixEvoque),v.suite&&'Suite : '+v.suite].filter(Boolean).join('\n');
+  if(v.acquereurId){const c=byId('contacts',v.acquereurId);if(c)await put('contacts',c.id,{historique:[...(c.historique||[]),{d:v.date||today(),type:'Visite',txt:`Visite de ${lbl('biens',v.bienId)}\n${res}`,par:meAgent()||''}]},{log:false})}
+  if(v.bienId){const b=byId('biens',v.bienId);if(b)await put('biens',b.id,{journal:`${dfr(v.date||today())} – Visite ${lbl('contacts',v.acquereurId)||''} : ${res.replace(/\n/g,' · ')}\n`+(b.journal||'')},{log:false})}
+  if(['Très intéressé','Intéressé'].includes(v.interet)){const chaud=v.interet==='Très intéressé';await put('taches','vrel-'+v.id,{titre:`Relancer ${lbl('contacts',v.acquereurId)||'l\'acquéreur'} (intérêt ${chaud?'chaud':'tiède'})`,echeance:joursOuvres(v.date&&v.date>today()?v.date:today(),chaud?1:3),priorite:chaud?'Haute':'Normale',statut:'À faire',contactId:v.acquereurId||'',bienId:v.bienId||'',agent:v.agent||defAgent(),description:res},{log:false})}}
+document.addEventListener('click',e=>{const t=e.target;if(t.id==='dicBtn'&&DIC){const SR=window.SpeechRecognition||window.webkitSpeechRecognition;if(DIC.on){try{DIC.rec.stop()}catch(_){}return}
+   try{const r=new SR();r.lang='fr-FR';r.continuous=true;r.interimResults=true;const base=$('#dicTxt').value?$('#dicTxt').value+' ':'';let fin='';
+    r.onresult=ev=>{let it='';for(let i=ev.resultIndex;i<ev.results.length;i++){const s=ev.results[i][0].transcript;if(ev.results[i].isFinal)fin+=s+' ';else it+=s}$('#dicTxt').value=base+fin+it};
+    r.onerror=ev=>{$('#dicSt').textContent=ev.error==='not-allowed'||ev.error==='service-not-allowed'?'Micro non autorisé dans cette vue : utilisez la dictée du clavier.':'Dictée interrompue ('+ev.error+')'};
+    r.onend=()=>{DIC&&(DIC.on=false);const b=$('#dicBtn');if(b)b.textContent='🎤 Reprendre la dictée'};r.start();DIC.rec=r;DIC.on=true;t.textContent='⏹ Arrêter';$('#dicSt').textContent='J\'écoute…'}catch(_){$('#dicSt').textContent='Dictée indisponible : utilisez la dictée du clavier.'}}},true);
+document.addEventListener('click',e=>{const b=e.target.closest('#mbox [data-m="1"]');if(!b)return;if($('#dicTxt'))window.__dicTxt=$('#dicTxt').value;if(document.querySelector('[data-cr]')){const o={};document.querySelectorAll('[data-cr]').forEach(x=>o[x.dataset.cr]=x.value.trim());window.__cr=o}},true);
+
+/* =========================================================
+   12. DEMANDE D'AVIS GOOGLE ET IMMODVISOR
+   ========================================================= */
+async function avisTaskVisite(id,v){if(!v.date||!v.acquereurId)return;const tid='avis-v-'+id,o=byId('taches',tid),e=addTo(v.date,1);if(o&&o.echeance===e)return;
+  await put('taches',tid,{titre:`Demander un avis à ${lbl('contacts',v.acquereurId)} (visite)`,echeance:e<today()?today():e,priorite:'Basse',statut:'À faire',contactId:v.acquereurId,bienId:v.bienId||'',agent:v.agent||defAgent(),description:'Ouvrez cette tâche puis « Préparer la demande d\'avis ».'},{log:false})}
+async function avisTaskVente(id,t){if(!t.dateActe)return;const tid='avis-t-'+id,o=byId('taches',tid),e=addTo(t.dateActe,7);if(o&&o.echeance===e)return;
+  const b=byId('biens',t.bienId)||{};const who=[...(b.vendeurs||[]),t.vendeurId,t.acquereurId].filter(Boolean);
+  await put('taches',tid,{titre:`Demander un avis aux clients de la vente (${lbl('biens',t.bienId)})`,echeance:e,priorite:'Normale',statut:'À faire',contactId:who[0]||'',bienId:t.bienId||'',agent:t.agent||defAgent(),description:'Vendeur(s) et acquéreur(s) : '+[...new Set(who)].map(x=>lbl('contacts',x)).join(', ')},{log:false})}
+function avisMsg(c,ag,ctx){const r=rg(ag);const L=[r.lienGoogle&&'Google : '+r.lienGoogle,r.lienImmodvisor&&'Immodvisor : '+r.lienImmodvisor].filter(Boolean);
+  return`Bonjour ${salut(c)},\n\nMerci encore pour votre confiance${ctx?' '+ctx:''}. Si vous avez apprécié mon accompagnement, un petit avis m'aiderait beaucoup — cela ne prend qu'une minute :\n${L.join('\n')||'[liens à renseigner dans Paramètres]'}\n\nBelle journée,\n${sigTxt(ag)}`}
+async function openAvis(task){const isV=/^avis-v-/.test(task.id),srcId=task.id.replace(/^avis-[vt]-/,'');const src=isV?byId('visites',srcId):byId('transactions',srcId);const ag=task.agent||defAgent();
+  let ids=[];if(isV&&src)ids=[src.acquereurId];else if(src){const b=byId('biens',src.bienId)||{};ids=[...(b.vendeurs||[]),src.vendeurId,src.acquereurId]}else ids=[task.contactId];
+  ids=[...new Set(ids.filter(Boolean))];const C=ids.map(id=>byId('contacts',id)).filter(Boolean);if(!C.length)return toast('Aucun contact lié');
+  const ctx=isV?`lors de la visite de ${src&&byId('biens',src.bienId)?((byId('biens',src.bienId).type||'ce bien').toLowerCase()+(byId('biens',src.bienId).ville?' à '+byId('biens',src.bienId).ville:'')):'ce bien'}`:'pour la vente de votre bien';
+  const r=rg(ag);window.__av={C,ag,ctx,task};
+  await ask(`<h2>Demande d'avis</h2>${!r.lienGoogle&&!r.lienImmodvisor?'<div class="banner"><span class="g">Renseignez vos liens Google et Immodvisor dans Paramètres (réglages de l\'agent).</span></div>':''}
+   ${C.map((c,i)=>`<div class="card" style="margin:8px 0;padding:10px"><b>${esc(cName(c))}</b> <span class="sub">${esc(c.tel||'')} ${esc(c.email||'')}</span>${c.avisDemande?` <span class="tag">demande envoyée le ${dfr(c.avisDemande)}</span>`:''}${c.avisLaisse?' <span class="tag ok">avis laissé</span>':''}
+    <textarea id="avT${i}" style="width:100%;min-height:150px;margin-top:6px;font:inherit">${esc(avisMsg(c,ag,ctx))}</textarea>
+    <div class="acts" style="gap:6px;margin-top:6px"><button class="pri sm" data-av="sms|${i}" ${c.tel?'':'disabled'}>SMS</button><button class="ghost sm" data-av="mail|${i}" ${c.email?'':'disabled'}>E-mail</button><button class="ghost sm" data-av="copy|${i}">Copier</button><label style="display:inline-flex;gap:6px;align-items:center;font-size:13px"><input type="checkbox" data-avok="${esc(c.id)}" ${c.avisLaisse?'checked':''} style="width:auto;min-height:0"> Avis laissé</label></div></div>`).join('')}`,'Fermer',false,'');window.__av=null}
+document.addEventListener('click',async e=>{const b=e.target.closest('[data-av]');if(!b||!window.__av)return;e.stopPropagation();const[k,i]=b.dataset.av.split('|');const{C,task}=window.__av;const c=C[+i],t=$('#avT'+i).value;
+  if(k==='copy'){try{await navigator.clipboard.writeText(t);toast('Message copié')}catch(_){toast('Copie refusée')}}
+  else{const tel=String(c.tel||'').replace(/[^\d+]/g,'');const u=k==='sms'?`sms:${tel}${/iPhone|iPad|Mac/.test(navigator.userAgent)?'&':'?'}body=${encodeURIComponent(t)}`:`mailto:${encodeURIComponent(c.email)}?subject=${encodeURIComponent('Votre avis compte beaucoup')}&body=${encodeURIComponent(t)}`;const a=document.createElement('a');a.href=u;document.body.appendChild(a);a.click();a.remove()}
+  if(canWrite){await put('contacts',c.id,{avisDemande:today(),historique:[...(c.historique||[]),{d:today(),type:k==='mail'?'E-mail':'SMS',txt:'Demande d\'avis Google / Immodvisor envoyée',par:meAgent()||''}]},{log:false});if(task&&byId('taches',task.id)&&byId('taches',task.id).statut!=='Terminé')await put('taches',task.id,{statut:'Terminé'},{log:false})}},true);
+document.addEventListener('change',async e=>{const t=e.target;if(!t.dataset||!t.dataset.avok||!canWrite)return;await put('contacts',t.dataset.avok,{avisLaisse:t.checked},{log:false});toast(t.checked?'Avis noté comme laissé':'Avis retiré')});
+
+/* =========================================================
+   13. KILOMÈTRES DEPUIS L'AGENDA (tournées)
+   Distances estimées à vol d'oiseau × 1,3 entre communes (pas d'accès aux services de calcul d'itinéraire).
+   ========================================================= */
+const COMMUNES={'la-baule-escoublac':[47.2866,-2.392],'la-baule':[47.2866,-2.392],'pornichet':[47.2603,-2.3389],'le pouliguen':[47.2702,-2.4294],'batz-sur-mer':[47.2775,-2.4806],'le croisic':[47.2924,-2.5141],'guerande':[47.3283,-2.4293],'la turballe':[47.3459,-2.5097],'piriac-sur-mer':[47.3797,-2.5446],'mesquer':[47.3994,-2.4589],'saint-molf':[47.3917,-2.425],'saint-lyphard':[47.398,-2.307],'herbignac':[47.4489,-2.3181],'saint-andre-des-eaux':[47.315,-2.3105],'saint-nazaire':[47.2735,-2.2138],'trignac':[47.3175,-2.1889],'montoir-de-bretagne':[47.3285,-2.1497],'saint-brevin-les-pins':[47.2468,-2.1658],'pornic':[47.1155,-2.1031],'la chapelle-des-marais':[47.4467,-2.2433],'saint-joachim':[47.383,-2.195],'donges':[47.3189,-2.0752],'savenay':[47.3608,-1.9416],'nantes':[47.2184,-1.5536],'asserac':[47.4294,-2.3881],'camoel':[47.4925,-2.4053],'penestin':[47.4814,-2.4767],'la roche-bernard':[47.5194,-2.3025],'missillac':[47.4828,-2.16],'pontchateau':[47.4378,-2.09],'besne':[47.4,-2.09],'prinquiau':[47.3617,-2.0247],'saint-malo-de-guersac':[47.3528,-2.1767],'saint-michel-chef-chef':[47.1811,-2.1481],'la plaine-sur-mer':[47.1389,-2.1917],'prefailles':[47.1322,-2.2183],'vannes':[47.6582,-2.7608],'rennes':[48.1173,-1.6778],'sable-sur-sarthe':[47.8397,-0.3333],'saint-herblain':[47.2122,-1.6497],'reze':[47.1922,-1.5697],'saint-sebastien-sur-loire':[47.2079,-1.5014],'orvault':[47.2711,-1.6225],'carquefou':[47.2972,-1.4914]};
+const comKey=s=>norm(s).replace(/['’]/g,' ').replace(/\b(st|ste)\b/g,m=>m==='st'?'saint':'sainte').replace(/\s+/g,'-').replace(/-+/g,'-');
+function findCommune(txt){if(!txt)return'';const k=comKey(txt);if(COMMUNES[k])return k;let best='';for(const c of Object.keys(COMMUNES))if(k.includes(c)&&c.length>best.length)best=c;return best}
+const COM_NOM={'guerande':'Guérande','asserac':'Assérac','camoel':'Camoël','penestin':'Pénestin','pontchateau':'Pontchâteau','besne':'Besné','prefailles':'Préfailles','reze':'Rezé','saint-andre-des-eaux':'Saint-André-des-Eaux','sable-sur-sarthe':'Sablé-sur-Sarthe','saint-sebastien-sur-loire':'Saint-Sébastien-sur-Loire','la-baule-escoublac':'La Baule-Escoublac','la-baule':'La Baule','le-pouliguen':'Le Pouliguen','le-croisic':'Le Croisic','la-turballe':'La Turballe','la-chapelle-des-marais':'La Chapelle-des-Marais','la-roche-bernard':'La Roche-Bernard','la-plaine-sur-mer':'La Plaine-sur-Mer'};
+const comLbl=k=>COM_NOM[k]||k.split('-').map(w=>['sur','des','de','les','le','la','en','chef'].includes(w)?w:w[0].toUpperCase()+w.slice(1)).join('-').replace(/^./,m=>m.toUpperCase());
+function kmEntre(a,b){if(!a||!b||a===b)return 0;const[p,q]=[COMMUNES[a],COMMUNES[b]];const R=6371,dl=(q[0]-p[0])*Math.PI/180,dg=(q[1]-p[1])*Math.PI/180;const h=Math.sin(dl/2)**2+Math.cos(p[0]*Math.PI/180)*Math.cos(q[0]*Math.PI/180)*Math.sin(dg/2)**2;return Math.round(2*R*Math.asin(Math.sqrt(h))*1.3)}
+function rdvLieux(from,to){const L=[];const add=(date,heure,agent,txt,lib)=>{const c=findCommune(txt);if(c&&date>=from&&date<=to)L.push({date,heure:heure||'',agent:agent||defAgent(),c,lib})};
+  S.visites.forEach(v=>{const b=byId('biens',v.bienId)||{};add(v.date,v.heure,v.agent||b.agent,[v.adresseBien,b.ville,b.adresse].filter(Boolean).join(' '),(v.type||'Visite')+' '+(b.ref||''))});
+  S.estimations.forEach(e=>{const b=byId('biens',e.bienId)||{};add(e.dateRdv,e.heureRdv,e.agent,[e.ville,e.adresse,b.ville].filter(Boolean).join(' '),'Estimation')});
+  S.rdv.forEach(r=>{const b=byId('biens',r.bienId)||{},c=byId('contacts',r.contactId)||{};add(r.date,r.heure,r.agent,[r.lieu,b.ville,c.ville].filter(Boolean).join(' '),r.type||r.titre||'Rendez-vous')});return L}
+async function kmDepuisAgenda(manual){if(!canWrite)return;const to=today(),from=addTo(to,-60);const L=rdvLieux(from,to);const by={};L.forEach(x=>{(by[x.agent+'|'+x.date]=by[x.agent+'|'+x.date]||[]).push(x)});let nb=0,miss=new Set();
+  for(const[k,arr]of Object.entries(by)){const[ag,date]=k.split('|');const dep=findCommune(rg(ag).depart);if(!dep){miss.add(ag);continue}
+    arr.sort((a,b)=>a.heure.localeCompare(b.heure));let km=0,pos=dep;const et=[];for(const x of arr){km+=kmEntre(pos,x.c);pos=x.c;et.push(`${x.lib.trim()} (${comLbl(x.c)})`)}km+=kmEntre(pos,dep);
+    const id=`auto-${ag}-${date}`,o=byId('trajets',id);if(o&&o.corrige)continue;if(o&&n(o.km)===km&&o.motif==='Tournée : '+et.join(', '))continue;
+    await put('trajets',id,{date,agent:ag,motif:'Tournée : '+et.join(', '),km,depart:'Domicile',arrivee:[...new Set(arr.map(x=>comLbl(x.c)))].join(' → ')+' → retour',ar:false,auto:true},{log:false});nb++}
+  if(manual)toast(nb?`${nb} tournée(s) ajoutée(s) ou mise(s) à jour`:(miss.size?'Renseignez votre commune de départ dans Paramètres':'Aucun nouveau trajet à calculer'))}
+
+async function migrateV3(){if(!db||!canWrite||(CFG.meta&&CFG.meta.v3))return;
+  try{const R=CFG.reglages||{};if(R.Nathalie&&n(R.Nathalie.cv)===5){CFG.reglages=Object.assign({},R,{Nathalie:Object.assign({},R.Nathalie,{cv:8})});await db.doc('config/reglages').set(CFG.reglages)}
+    CFG.meta=Object.assign({},CFG.meta||{},{v3:true});await db.doc('config/meta').set(CFG.meta)}catch(_){}}
+/* =========================================================
+   10. VENTES RÉELLES DU SECTEUR (DVF)
+   Pas d'accès direct possible depuis le CRM : import du fichier CSV DVF de la commune (data.gouv.fr).
+   ========================================================= */
+const INSEE={'la-baule-escoublac':'44055','la-baule':'44055','pornichet':'44132','le-pouliguen':'44135','guerande':'44069','batz-sur-mer':'44010','le-croisic':'44049','la-turballe':'44211','piriac-sur-mer':'44125','mesquer':'44097','saint-nazaire':'44184'};
+const dvfCache={};
+function csvParse(txt){const sep=txt.slice(0,2000).split('\n')[0].includes('|')?'|':txt.slice(0,2000).split('\n')[0].split(';').length>txt.slice(0,2000).split('\n')[0].split(',').length?';':',';
+  const rows=[];let row=[],f='',q=false;for(let i=0;i<txt.length;i++){const ch=txt[i];if(q){if(ch==='"'){if(txt[i+1]==='"'){f+='"';i++}else q=false}else f+=ch}else if(ch==='"')q=true;else if(ch===sep){row.push(f);f=''}else if(ch==='\n'){row.push(f.replace(/\r$/,''));rows.push(row);row=[];f=''}else f+=ch}
+  if(f||row.length){row.push(f);rows.push(row)}return rows}
+async function importDVF(){const f=(await pickFiles('.csv,.txt,text/csv',false))[0];if(!f)return;toast('Lecture du fichier DVF…');
+  const R=csvParse(await f.text());if(R.length<2)return toast('Fichier DVF vide ou illisible');const H=R[0].map(h=>norm(h).replace(/\s+/g,'_'));const ix=(...ks)=>{for(const k of ks){const i=H.indexOf(k);if(i>=0)return i}return-1};
+  const I={id:ix('id_mutation'),date:ix('date_mutation'),nat:ix('nature_mutation'),val:ix('valeur_fonciere'),num:ix('adresse_numero','no_voie'),voie:ix('adresse_nom_voie','voie'),typev:ix('type_de_voie'),com:ix('nom_commune','commune'),type:ix('type_local'),surf:ix('surface_reelle_bati'),pieces:ix('nombre_pieces_principales'),terr:ix('surface_terrain')};
+  if(I.date<0||I.val<0||I.type<0)return toast('Colonnes DVF non reconnues (date, valeur foncière, type local)');
+  const num=v=>parseFloat(String(v||'').replace(/\s/g,'').replace(',','.'))||0;const dt=v=>{v=String(v||'');const m=v.match(/^(\d{2})\/(\d{2})\/(\d{4})/);return m?`${m[3]}-${m[2]}-${m[1]}`:v.slice(0,10)};
+  const G={};for(const r of R.slice(1)){if(r.length<5)continue;if(I.nat>=0&&!/vente/i.test(r[I.nat]||''))continue;const key=I.id>=0?r[I.id]:[r[I.date],r[I.val],r[I.com]].join('|');(G[key]=G[key]||[]).push(r)}
+  const by={};let k=0;
+  for(const L of Object.values(G)){const dw=L.filter(r=>/^(maison|appartement)$/i.test(r[I.type]||''));if(dw.length!==1)continue;const r=dw[0];const prix=num(r[I.val]),surf=num(r[I.surf]);if(!prix||!surf)continue;
+    const c=comKey(r[I.com]);const d=dt(r[I.date]);const terr=L.reduce((s,x)=>s+(I.terr>=0?num(x[I.terr]):0),0);
+    const adr=[r[I.num],I.typev>=0?r[I.typev]:'',r[I.voie]].filter(Boolean).join(' ').toLowerCase();
+    (by[c+'-'+d.slice(0,4)]=by[c+'-'+d.slice(0,4)]||{commune:c,annee:d.slice(0,4),rows:[]}).rows.push([d,prix,/^m/i.test(r[I.type])?'M':'A',surf,num(r[I.pieces])||'',terr||'',adr]);k++}
+  for(const[id,o]of Object.entries(by)){let old=[];try{const g=await db.collection('dvf').get();const doc=g.docs.find(x=>x.id===id);if(doc)old=doc.data().rows||[]}catch(_){}
+    const seen=new Set(old.map(x=>x.slice(0,4).join('|')));const rows=[...old,...o.rows.filter(x=>!seen.has(x.slice(0,4).join('|')))];await db.collection('dvf').doc(id).set({commune:o.commune,annee:o.annee,maj:today(),rows});delete dvfCache[o.commune]}
+  toast(`${k} ventes importées (${Object.keys(by).map(x=>comLbl(by[x].commune)+' '+by[x].annee).join(', ')})`);render();if(D)openRec(D.c,D.id)}
+async function dvfRows(c){if(dvfCache[c])return dvfCache[c];try{const g=await db.collection('dvf').get();const rows=[];g.docs.forEach(d=>{const o=d.data();if(o.commune===c)rows.push(...o.rows)});return dvfCache[c]=rows}catch(_){return[]}}
+const med=a=>{if(!a.length)return 0;const s=[...a].sort((x,y)=>x-y),m=s.length>>1;return s.length%2?s[m]:(s[m-1]+s[m])/2},quant=(a,q)=>{const s=[...a].sort((x,y)=>x-y);return s.length?s[Math.min(s.length-1,Math.floor(q*(s.length-1)))]:0};
+async function comparables(o){const c=findCommune([o.ville,o.adresse].filter(Boolean).join(' '));if(!c)return{c:'',L:[]};const rows=await dvfRows(c);const ty=o.type==='Appartement'?'A':o.type?'M':'';const s=n(o.surface),lim=addTo(today(),-365*3);
+  const pick=f=>rows.filter(r=>r[0]>=lim&&(!ty||r[2]===ty)&&(!s||(r[3]>=s*(1-f)&&r[3]<=s*(1+f))));let L=pick(.25);if(L.length<5)L=pick(.5);if(L.length<5&&s)L=rows.filter(r=>r[0]>=lim&&(!ty||r[2]===ty));
+  L=L.sort((a,b)=>b[0].localeCompare(a[0]));const pm=L.map(r=>r[1]/r[3]);return{c,L,n:rows.length,med:Math.round(med(pm)),p25:Math.round(quant(pm,.25)),p75:Math.round(quant(pm,.75)),s}}
+function dvfCard(o,kind){const id='dvf_'+Math.random().toString(36).slice(2);setTimeout(()=>dvfFill(id,o),30);return`<div class="card" style="margin-bottom:12px" id="${id}"><h3>Ventes réelles du secteur (DVF)</h3><div class="sub">Chargement…</div></div>`}
+async function dvfFill(id,o){const el=document.getElementById(id);if(!el)return;const r=await comparables(o);const c=r.c;const ins=INSEE[c];
+  const imp=canWrite?`<button class="ghost sm" data-dvfimp="1">${ico('up')} Importer un fichier DVF</button>`:'';const dl=`<a class="btn sm" href="${ins?`https://files.data.gouv.fr/geo-dvf/latest/csv/${new Date().getFullYear()-1}/communes/44/${ins}.csv`:'https://files.data.gouv.fr/geo-dvf/latest/csv/'}" target="_blank" rel="noopener" data-stop="1">Télécharger le fichier de ${c?esc(comLbl(c)):'la commune'}</a>`;
+  if(!c){el.innerHTML=`<h3>Ventes réelles du secteur (DVF)</h3><div class="sub">Commune non reconnue : renseignez la ville.</div>`;return}
+  if(!r.n){el.innerHTML=`<h3>Ventes réelles du secteur (DVF)</h3><p class="sub">Aucune donnée DVF importée pour ${esc(comLbl(c))}. Téléchargez le fichier CSV de la commune (données publiques « Demandes de valeurs foncières », data.gouv.fr), une année par fichier, puis importez-le.</p><div class="acts" style="gap:8px">${dl}${imp}</div>`;return}
+  el.innerHTML=`<h3>Ventes réelles du secteur (DVF) <span class="sub" style="font:500 13px Montserrat">${esc(comLbl(c))} · ${r.L.length} vente(s) comparable(s), 3 dernières années</span></h3>
+   ${r.L.length?`<div class="kpis" style="margin:0 0 10px"><div class="kpi"><b>${eur(r.med)}</b><span>Prix médian au m²</span></div><div class="kpi"><b>${eur(r.p25)} – ${eur(r.p75)}</b><span>Fourchette au m² (1er–3e quartile)</span></div>${r.s?`<div class="kpi alert"><b>${eur(Math.round(r.med*r.s/1000)*1000)}</b><span>Valeur indicative (${nf.format(r.s)} m²)</span></div>`:''}</div>
+   <div class="scroll"><table><thead><tr><th>Date</th><th>Type</th><th class="num">Surface</th><th class="num">Pièces</th><th class="num">Prix</th><th class="num">€/m²</th><th>Adresse</th></tr></thead><tbody>${r.L.slice(0,12).map(x=>`<tr><td>${dfr(x[0])}</td><td>${x[2]==='A'?'Appartement':'Maison'}</td><td class="num">${nf.format(x[3])} m²</td><td class="num">${x[4]||''}</td><td class="num">${eur(x[1])}</td><td class="num">${eur(Math.round(x[1]/x[3]))}</td><td class="sub">${esc(x[6]||'')}</td></tr>`).join('')}</tbody></table></div>`:'<div class="sub">Pas de vente comparable (même type, surface proche) dans les données importées.</div>'}
+   <div class="acts" style="gap:8px;margin-top:8px">${dl}${imp}</div><p class="sub" style="margin:6px 0 0">Source : DVF (DGFiP, data.gouv.fr). Prix hors frais, mobilier possible inclus. Données publiques, sans nom de personne.</p>`}
+document.addEventListener('click',e=>{if(e.target.closest('[data-dvfimp]'))importDVF()});
+
+/* =========================================================
+   6. RAPPORT DE FIN DE MANDAT (bilan PDF + proposition de renouvellement)
+   ========================================================= */
+async function ensureBilanTasks(){if(!canWrite)return;for(const m of S.mandats){if(!m.dateFin||!['Actif','Expire bientôt','Expiré'].includes(mandatEtat(m)))continue;const b=byId('biens',m.bienId);if(!b||['Vendu','Compromis signé','Acte authentique prévu'].includes(b.statut))continue;
+  for(const[tid,ech,t]of[['bilan-'+m.id,addTo(m.dateFin,-30),'Préparer le bilan de fin de mandat (J-30)'],['bilan2-'+m.id,m.dateFin,'Mandat arrivé à échéance : bilan et renouvellement']]){if(ech>addTo(today(),30)||byId('taches',tid))continue;
+    await put('taches',tid,{titre:`${t} – ${lbl('biens',m.bienId)}`,echeance:ech<today()?today():ech,priorite:'Haute',statut:'À faire',bienId:m.bienId,contactId:m.vendeurId||'',agent:m.agent||b.agent||defAgent(),description:'Ouvrez la tâche puis « Bilan de fin de mandat (PDF) » pour préparer le rendez-vous avec le vendeur.'},{log:false})}}}
+async function bilanMandat(m){const b=byId('biens',m.bienId);if(!b)return toast('Bien introuvable');const ag=m.agent||b.agent||defAgent();
+  const V=S.visites.filter(v=>v.bienId===b.id).sort((a,c)=>String(a.date).localeCompare(c.date)),O=S.transactions.filter(t=>t.bienId===b.id&&(n(t.prixOffre)||n(t.prixAccepte)||/Offre/.test(t.etape||''))),P=(S.posts||[]).filter(p=>p.bienId===b.id);
+  const dvf=await comparables({ville:b.ville,adresse:b.adresse,type:b.type,surface:b.surface});const debut=b.dateEnLigne||m.dateSignature||m.dateDebut||b.creeLe;
+  const valDVF=dvf.L&&dvf.L.length&&dvf.s?Math.round(dvf.med*dvf.s/1000)*1000:0;
+  const chaud=V.filter(v=>v.interet==='Très intéressé').length,froid=V.filter(v=>v.interet==='Pas intéressé').length;
+  const analyse=[V.length?`${V.length} visite(s) réalisée(s)${chaud?`, dont ${chaud} avec un intérêt marqué`:''}${froid?`, ${froid} sans intérêt`:''}.`:'Aucune visite enregistrée sur la période.',O.length?`${O.length} offre(s) reçue(s).`:'Aucune offre reçue.',valDVF&&n(b.prix)?`Les ventes réelles comparables (DVF) situent le bien autour de ${eur(valDVF)} (${eur(dvf.med)}/m²), pour un prix affiché de ${eur(b.prix)}.`:''].filter(Boolean).join(' ');
+  window.__bil=null;const ok=await ask(`<h2>Bilan de fin de mandat</h2><p class="sub">${esc(lbl('biens',b.id))} · mandat ${esc(m.numero||'')} ${m.dateFin?'· fin le '+dfr(m.dateFin):''}</p><div class="form">
+    <label>Prix conseillé (€)<input data-bil="prix" value="${esc(valDVF||b.prix||'')}"></label><label>Type de mandat proposé<select data-bil="type">${['Exclusif','Semi-exclusif','Simple'].map(x=>`<option ${x===(m.type==='Simple'?'Exclusif':m.type||'Exclusif')?'selected':''}>${x}</option>`).join('')}</select></label>
+    <label>Durée proposée<select data-bil="duree"><option>3 mois</option><option>6 mois</option><option>12 mois</option></select></label>
+    <label class="w">Analyse (modifiable)<textarea data-bil="analyse" style="min-height:110px">${esc(analyse)}</textarea></label></div>`,'Générer le PDF');if(!ok)return;const f=window.__bil||{};
+  let doc;try{doc=await newPdf('portrait')}catch(_){return toast('Module PDF indisponible')}
+  let y=pHead(doc,'Bilan de fin de mandat',b);const jours=debut?ecart(debut,today()):0;
+  y=pBand(doc,y,[['Commercialisation',jours?(jours>=60?Math.round(jours/30)+' mois':jours+' jours'):''],['Visites',String(V.length)],['Offres reçues',String(O.length)],['Publications',String(P.length)],['Prix affiché',b.prix&&eur(b.prix)]]);
+  y=pSec(doc,y,'Le mandat',[`Mandat ${m.type||''}${m.numero?' n° '+m.numero:''}${m.dateSignature?', signé le '+dfr(m.dateSignature):''}${m.dateFin?', échéance le '+dfr(m.dateFin):''}.`,debut&&`En commercialisation depuis le ${dfr(debut)}.`].filter(Boolean).join('\n'));
+  if(V.length){if(y>220){doc.addPage();y=20}doc.setTextColor(...NAVY);doc.setFont('helvetica','bold');doc.setFontSize(10.5);doc.text('Visites et retours des visiteurs',14,y);
+    doc.autoTable({startY:y+2,head:[['Date','Visiteur','Intérêt','Retours']],body:V.map(v=>[dfr(v.date),pdfT(lbl('contacts',v.acquereurId)||'—'),pdfT(v.interet||''),pdfT([v.positifs&&'+ '+v.positifs,v.negatifs&&'– '+v.negatifs].filter(Boolean).join('\n').slice(0,300))]),theme:'grid',styles:{fontSize:8,cellPadding:1.5},headStyles:{fillColor:NAVY},columnStyles:{0:{cellWidth:20},1:{cellWidth:34},2:{cellWidth:24}}});y=doc.lastAutoTable.finalY+7}
+  y=pSec(doc,y,'Offres reçues',O.map(t=>`${dfr(t.dateOffre)||''} : ${eur(t.prixOffre||t.prixAccepte)} – ${t.etape||''}`).join('\n')||'Aucune offre reçue.');
+  const J=String(b.journal||'').split('\n').filter(Boolean).slice(0,8);
+  y=pSec(doc,y,'Publications et actions menées',[P.length&&`${P.length} publication(s) sur les réseaux sociaux (${[...new Set(P.map(p=>p.reseau))].join(', ')})${P.reduce((s,p)=>s+n(p.vues),0)?`, ${nf.format(P.reduce((s,p)=>s+n(p.vues),0))} vues au total`:''}.`,...J].filter(Boolean).join('\n'));
+  if(dvf.L&&dvf.L.length)y=pSec(doc,y,'Comparaison avec les ventes du secteur (DVF)',`${dvf.L.length} vente(s) comparable(s) à ${comLbl(dvf.c)} sur 3 ans : prix médian ${eur(dvf.med)}/m² (fourchette ${eur(dvf.p25)} – ${eur(dvf.p75)}/m²).${valDVF?` Valeur indicative pour ${nf.format(dvf.s)} m² : ${eur(valDVF)}.`:''}`);
+  y=pSec(doc,y,'Analyse',f.analyse);
+  y=pConcl(doc,y,`Proposition de renouvellement : mandat ${f.type||'Exclusif'} de ${f.duree||'3 mois'}, au prix de ${eur(f.prix||b.prix)} honoraires inclus. Nous en parlons ensemble lors de notre rendez-vous.`);
+  pFoot(doc,b,'Document de travail préparé pour le rendez-vous avec le vendeur.');await saveFicheDoc(doc,b,'Bilan de fin de mandat','bilan')}
+document.addEventListener('click',e=>{const b=e.target.closest('#mbox [data-m="1"]');if(b&&document.querySelector('[data-bil]')){const o={};document.querySelectorAll('[data-bil]').forEach(x=>o[x.dataset.bil]=x.value);window.__bil=o}},true);
+
+/* =========================================================
+   15. PROSPECTION : REGISTRE D'ADRESSES, COURRIERS EN LOT, CAMPAGNES
+   ========================================================= */
+const ADR_ORIG=['Adresse donnée','Démarche (porte-à-porte, repérage)','DPE (ADEME)'],ADR_STAT=['À contacter','Courrier envoyé','Relancé','Rendez-vous obtenu','Mandat obtenu','Sans suite'];
+function vProspectionReg(){const tab=ui.prosTab||'registre';const seg=`<div class="seg" style="margin-bottom:14px">${[['registre','Registre d\'adresses'],['campagnes','Campagnes et retours'],['actions','Actions et prospects']].map(([k,l])=>`<button data-prost="${k}" aria-pressed="${tab===k}">${l}</button>`).join('')}</div>`;
+  if(tab==='actions')return vProspection().replace('<div class="kpis">',seg+'<div class="kpis">');
+  const A=S.adresses.filter(mine);
+  if(tab==='campagnes')return pageHead('Prospection','Courriers envoyés, retours et résultats par campagne et par secteur.')+seg+campStats(A);
+  const k=[['Adresses',A.length],['À contacter',A.filter(a=>a.statut==='À contacter'&&!a.opposition).length],['Courriers envoyés',A.filter(a=>a.dateEnvoi).length],['Rendez-vous / mandats',A.filter(a=>['Rendez-vous obtenu','Mandat obtenu'].includes(a.statut)).length]];
+  return pageHead('Prospection','Registre des adresses (données, démarche, DPE), courriers en lot et suivi des retours.',(canWrite?`<button class="ghost" data-dpeimp="1">${ico('up')} Importer des DPE (ADEME)</button><button class="ghost" data-courriers="1">${ico('pdf')} Courriers en lot</button>`:'')+addBtn('adresses','Nouvelle adresse'))+seg
+   +`<div class="kpis">${k.map(x=>`<div class="kpi"><b>${x[1]}</b><span>${x[0]}</span></div>`).join('')}</div>`+listBlock('adresses')
+   +`<p class="sub" style="margin-top:8px">RGPD : seules l'adresse, l'origine et, si connu, le nom du propriétaire sont conservés. Cochez « Opposition » si la personne ne souhaite plus être contactée : elle est exclue des courriers. Supprimez la fiche pour une demande d'effacement.</p>`}
+function campStats(A){const C={};A.filter(a=>a.campagne).forEach(a=>{const c=C[a.campagne]=C[a.campagne]||{n:0,rep:0,rdv:0,man:0,villes:{},date:a.dateEnvoi||''};c.n++;const rep=a.retour&&a.retour!=='Pas de réponse';if(rep)c.rep++;const rdv=['Rendez-vous obtenu','Mandat obtenu'].includes(a.statut)||['Rendez-vous','Estimation','Mandat'].includes(a.resultat);if(rdv)c.rdv++;if(a.statut==='Mandat obtenu'||a.resultat==='Mandat')c.man++;
+   const v=a.ville||'—';const s=c.villes[v]=c.villes[v]||{n:0,rep:0,rdv:0,man:0};s.n++;if(rep)s.rep++;if(rdv)s.rdv++;if(a.statut==='Mandat obtenu'||a.resultat==='Mandat')s.man++});
+  const pc=(a,b)=>b?Math.round(a/b*100)+' %':'–';const ks=Object.keys(C).sort((a,b)=>String(C[b].date).localeCompare(C[a].date));
+  if(!ks.length)return'<div class="card"><div class="sub">Aucune campagne pour l\'instant : générez des courriers en lot depuis le registre d\'adresses.</div></div>';
+  return ks.map(k=>{const c=C[k];return`<div class="card" style="margin-bottom:14px"><h3>${esc(k)} <span class="sub" style="font:500 13px Montserrat">${c.date?'envoyée le '+dfr(c.date):''}</span></h3><div class="kpis" style="margin:0 0 10px"><div class="kpi"><b>${c.n}</b><span>Courriers</span></div><div class="kpi"><b>${c.rep} · ${pc(c.rep,c.n)}</b><span>Retours</span></div><div class="kpi"><b>${c.rdv} · ${pc(c.rdv,c.n)}</b><span>Rendez-vous</span></div><div class="kpi"><b>${c.man} · ${pc(c.man,c.n)}</b><span>Mandats</span></div></div>
+   <div class="scroll"><table><thead><tr><th>Secteur</th><th class="num">Courriers</th><th class="num">Taux de retour</th><th class="num">Rendez-vous</th><th class="num">Mandats</th></tr></thead><tbody>${Object.entries(c.villes).sort((a,b)=>b[1].n-a[1].n).map(([v,s])=>`<tr><td>${esc(v)}</td><td class="num">${s.n}</td><td class="num">${pc(s.rep,s.n)}</td><td class="num">${s.rdv}</td><td class="num">${s.man}</td></tr>`).join('')}</tbody></table></div></div>`}).join('')}
+async function importDPEAdresses(){const f=(await pickFiles('.csv,.txt,text/csv',false))[0];if(!f)return;const R=csvParse(await f.text());if(R.length<2)return toast('Fichier vide');
+  const H=R[0].map(h=>norm(h).replace(/[^a-z0-9]+/g,'_'));const ix=(...re)=>H.findIndex(h=>re.some(r=>r.test(h)));
+  const I={adr:ix(/^adresse.*ban/,/^adresse_brut/,/^adresse/),cp:ix(/code_postal.*ban/,/code_postal/),ville:ix(/nom_+commune.*ban/,/commune/),dpe:ix(/etiquette_dpe/,/classe.*energ/),ges:ix(/etiquette_ges/,/classe.*ges/),date:ix(/date_etablissement/,/date.*dpe/),type:ix(/type_batiment/,/type_logement/),num:ix(/^n_?dpe$/,/numero_dpe/)};
+  if(I.adr<0)return toast('Colonne adresse introuvable (fichier ADEME DPE attendu)');const seen=new Set(S.adresses.map(a=>norm(a.adresse)+'|'+String(a.cp||'')));let k=0,skip=0;
+  for(const r of R.slice(1)){const adr=(r[I.adr]||'').trim();if(!adr)continue;let cp=I.cp>=0?r[I.cp]:'',ville=I.ville>=0?r[I.ville]:'';const m=adr.match(/^(.*?)\s+(\d{5})\s+(.+)$/);const a0=m?m[1]:adr;if(m){cp=cp||m[2];ville=ville||m[3]}
+    const key=norm(a0)+'|'+cp;if(seen.has(key)){skip++;continue}seen.add(key);const d=I.date>=0?String(r[I.date]).slice(0,10):'';const t=I.type>=0?r[I.type]:'';
+    await put('adresses',null,{adresse:a0,cp,ville:capW(ville),origine:'DPE (ADEME)',dpe:(I.dpe>=0?String(r[I.dpe]).trim().toUpperCase():'').slice(0,1),ges:(I.ges>=0?String(r[I.ges]).trim().toUpperCase():'').slice(0,1),dpeDate:/^\d{4}-/.test(d)?d:'',typeBien:/appart/i.test(t)?'Appartement':/maison/i.test(t)?'Maison':'',date:today(),agent:defAgent(),statut:'À contacter',notes:I.num>=0&&r[I.num]?'N° DPE '+r[I.num]:''},{log:false});k++;if(k%40===0)await new Promise(r=>setTimeout(r,50))}
+  toast(`${k} adresse(s) ajoutée(s)${skip?`, ${skip} déjà présente(s)`:''}`)}
+function lettreTexte(a,ag){const L=[];const cl=a.dpe;
+  if(a.origine==='DPE (ADEME)'){L.push(`Je me permets de vous écrire au sujet de votre bien situé ${a.adresse}${a.ville?' à '+a.ville:''}, qui a récemment fait l'objet d'un diagnostic de performance énergétique${cl?` (classe ${cl})`:''}.`);
+    if(cl==='G')L.push('Depuis le 1er janvier 2025, les logements classés G ne peuvent plus être proposés à la location (nouveaux baux et renouvellements). Que vous envisagiez des travaux, une vente ou simplement d\'y voir plus clair, je peux vous aider à évaluer les options et leur impact sur la valeur de votre bien.');
+    else if(cl==='F')L.push('Les logements classés F ne pourront plus être proposés à la location à partir du 1er janvier 2028. C\'est le bon moment pour faire le point sur la valeur de votre bien et sur les options qui s\'offrent à vous : travaux, location ou vente.');
+    else if(cl==='E')L.push('Les logements classés E seront concernés par l\'interdiction de mise en location à partir du 1er janvier 2034. Anticiper permet de choisir sereinement entre travaux, location ou vente.');
+    else L.push('Un DPE récent est souvent le signe d\'un projet en préparation. Si vous réfléchissez à vendre, je serais ravie de vous accompagner.')}
+  else if(/^Démarche/.test(a.origine))L.push(`Je suis passée récemment dans votre rue, ${a.adresse}${a.ville?' à '+a.ville:''}, un secteur très recherché par les acquéreurs que j'accompagne.`,'Si vous envisagez de vendre, aujourd\'hui ou dans les mois à venir, je serais ravie d\'en parler avec vous.');
+  else L.push(`Je me permets de vous contacter au sujet de votre bien situé ${a.adresse}${a.ville?' à '+a.ville:''} : on m'a indiqué que vous pourriez envisager un projet de vente.`,'Si c\'est le cas, je serais ravie de vous accompagner, en toute discrétion.');
+  L.push('Je vous propose une estimation gratuite et sans engagement, réalisée sur place, appuyée sur les ventes réelles du secteur. Vous pouvez me joindre directement au '+(rg(ag).sigTel||'')+' ou par e-mail à '+(rg(ag).sigEmail||'')+'.');
+  L.push('Dans l\'attente du plaisir d\'échanger avec vous, je vous prie d\'agréer, Madame, Monsieur, l\'expression de mes salutations distinguées.');return L}
+async function courriersEnLot(){const all=rowsOf('adresses').filter(a=>!a.opposition&&['À contacter','Relancé'].includes(a.statut||'À contacter'));
+  if(!all.length)return ask('<h2>Courriers en lot</h2><p>Aucune adresse « À contacter » dans la liste affichée (filtres compris). Les adresses avec opposition RGPD sont exclues.</p>','OK',false,'');
+  window.__camp=null;const ok=await ask(`<h2>Courriers en lot</h2><p>${all.length} courrier(s) pour les adresses « À contacter » de la liste affichée (filtres compris). Le texte est adapté à l'origine de l'adresse (lettre spéciale DPE selon la classe énergie) et signé par l'agent de chaque adresse.</p><div class="form"><label class="w">Nom de la campagne<input id="campNom" value="${esc('Courriers '+(ui.f.adresses&&ui.f.adresses.origine?ui.f.adresses.origine.replace(/ \(.*/,'')+' ':'')+MOIS_LONG[new Date().getMonth()]+' '+new Date().getFullYear())}"></label></div><p class="sub">Les adresses passent en « Courrier envoyé » et une relance est proposée dans un mois.</p>`,'Générer le PDF');
+  if(!ok)return;const camp=(window.__camp||'Campagne').trim();let doc;try{doc=await newPdf('portrait')}catch(_){return toast('Module PDF indisponible')}
+  all.forEach((a,i)=>{if(i)doc.addPage();const ag=a.agent||defAgent();doc.setFillColor(...NAVY);doc.rect(0,0,210,6,'F');doc.setTextColor(...NAVY);doc.setFont('helvetica','bold');doc.setFontSize(13);doc.text(pdfT(rg(ag).sigNom||ag),14,22);doc.setFont('helvetica','normal');doc.setFontSize(8.5);doc.setTextColor(...GREY);doc.text(pdfT(sigLines(ag).slice(1).join(' · ')),14,27);
+    doc.setTextColor(...INK);doc.setFontSize(10.5);doc.text(pdfT([a.proprietaire||'Madame, Monsieur',a.adresse,[a.cp,a.ville].filter(Boolean).join(' ')].filter(Boolean)),118,52);
+    doc.setFontSize(9.5);doc.text(pdfT((a.ville?a.ville+', le ':'Le ')+new Date().toLocaleDateString('fr-FR',{day:'numeric',month:'long',year:'numeric'})),118,78);
+    doc.setFont('helvetica','bold');doc.setFontSize(10.5);doc.text('Madame, Monsieur,',14,96);doc.setFont('helvetica','normal');let y=106;for(const p of lettreTexte(a,ag)){const L=doc.splitTextToSize(pdfT(p),182);doc.text(L,14,y);y+=L.length*5.2+4}
+    doc.text(pdfT(sigLines(ag).slice(0,4)),118,y+10);doc.setFontSize(6);doc.setTextColor(...GREY);doc.text(doc.splitTextToSize(pdfT(rg(ag).mention||''),182),105,282,{align:'center'});
+    doc.setFontSize(6.5);doc.text(pdfT('Conformément au RGPD, vous pouvez vous opposer à tout nouvel envoi en me le signalant par téléphone ou par e-mail.'),105,290,{align:'center'})});
+  await saveFile(`courriers-${norm(camp).replace(/\W+/g,'-')}.pdf`,doc.output('blob'));
+  for(const a of all)await put('adresses',a.id,{statut:'Courrier envoyé',campagne:camp,dateEnvoi:today()},{log:false});
+  const tid='camp-'+norm(camp).replace(/\W+/g,'-').slice(0,40);await put('taches',tid,{titre:`Relancer la campagne « ${camp} » (${all.length} courriers)`,echeance:addTo(today(),30),priorite:'Normale',statut:'À faire',agent:defAgent(),description:'Un mois après l\'envoi : appeler ou repasser aux adresses sans retour, puis noter le retour et le résultat dans le registre.'},{log:false});
+  toast(`${all.length} courriers générés · relance prévue le ${dfr(addTo(today(),30))}`)}
+document.addEventListener('click',e=>{const b=e.target.closest('#mbox [data-m="1"]');if(b&&$('#campNom'))window.__camp=$('#campNom').value},true);
+document.addEventListener('click',e=>{const t=e.target.closest('[data-prost],[data-dpeimp],[data-courriers]');if(!t)return;if(t.dataset.prost){ui.prosTab=t.dataset.prost;render()}else if(t.dataset.dpeimp)importDPEAdresses();else courriersEnLot()});
+
+/* =========================================================
+   3. RÉSEAUX SOCIAUX : JOURNAL, STATISTIQUES, SYNTHÈSE, RESTE À POSTER
+   Pas d'accès direct aux statistiques Meta/TikTok/LinkedIn : import CSV (Meta Business Suite) ou saisie rapide.
+   ========================================================= */
+const RESEAUX=['Instagram','Facebook','TikTok','LinkedIn'],POST_TYPES=['Nouveau bien','Vendu','Sous compromis','Conseil','Coulisses','Témoignage','Autre'];
+function rsJournal(){const P=S.posts.filter(mine);const tot=k=>P.reduce((s,p)=>s+n(p[k]),0);
+  const byType={};P.forEach(p=>{const t=p.type||'Autre';const o=byType[t]=byType[t]||{n:0,v:0,l:0,e:0};o.n++;o.v+=n(p.vues);o.l+=n(p.likes);o.e+=n(p.partages)});
+  const bestT=Object.entries(byType).filter(x=>x[1].n).sort((a,b)=>(b[1].v+b[1].l*5)/b[1].n-(a[1].v+a[1].l*5)/a[1].n);
+  const top=[...P].sort((a,b)=>(n(b.vues)+n(b.likes)*5+n(b.partages)*10)-(n(a.vues)+n(a.likes)*5+n(a.partages)*10)).slice(0,5);
+  const byBien={};P.filter(p=>p.bienId).forEach(p=>{const o=byBien[p.bienId]=byBien[p.bienId]||{};o[p.reseau]=(o[p.reseau]||0)+1});
+  const t=today(),lastP=id=>P.filter(p=>p.bienId===id).map(p=>p.date).sort().pop()||'';
+  const enCom=S.biens.filter(mine).filter(b=>SUIVI_VENDEUR.includes(b.statut)||b.statut==='En commercialisation');
+  const sansPost=enCom.filter(b=>b.statut==='En commercialisation'&&!P.some(p=>p.bienId===b.id)),vendSans=S.biens.filter(mine).filter(b=>b.statut==='Vendu'&&b.dateVente&&b.dateVente>=addTo(t,-180)&&!P.some(p=>p.bienId===b.id&&p.type==='Vendu')),vieux=enCom.filter(b=>{const l=lastP(b.id);return l&&l<addTo(t,-30)});
+  const li=(b,extra)=>`<div class="it" data-open="biens" data-id="${esc(b.id)}"><span class="dot r"></span><div class="g"><span class="b">${esc(lbl('biens',b.id))}</span> <span class="sub">${extra||''}</span></div></div>`;
+  return`<h2 style="margin:30px 0 12px">Suivi des publications</h2>
+  <div class="kpis"><div class="kpi"><b>${P.length}</b><span>Publications</span></div><div class="kpi"><b>${nf.format(tot('vues'))}</b><span>Vues</span></div><div class="kpi"><b>${nf.format(tot('likes'))}</b><span>J'aime</span></div><div class="kpi"><b>${nf.format(tot('commentaires'))}</b><span>Commentaires</span></div><div class="kpi"><b>${nf.format(tot('partages'))}</b><span>Partages / envois</span></div></div>
+  <div class="grid g2" style="margin-bottom:18px"><div class="card"><h3>Reste à poster</h3>
+    <div class="sub" style="font-weight:600;margin:4px 0">Biens en commercialisation sans publication (${sansPost.length})</div><div class="list">${sansPost.slice(0,8).map(b=>li(b,'aucune publication')).join('')||'<div class="sub">Tout est publié.</div>'}</div>
+    <div class="sub" style="font-weight:600;margin:10px 0 4px">Biens vendus sans post « Vendu » (${vendSans.length})</div><div class="list">${vendSans.slice(0,6).map(b=>li(b,'vendu le '+dfr(b.dateVente))).join('')||'<div class="sub">Rien à signaler.</div>'}</div>
+    <div class="sub" style="font-weight:600;margin:10px 0 4px">Dernier post il y a plus de 30 jours (${vieux.length})</div><div class="list">${vieux.slice(0,6).map(b=>li(b,'dernier post le '+dfr(lastP(b.id)))).join('')||'<div class="sub">Rien à signaler.</div>'}</div></div>
+   <div class="card"><h3>Ce qui marche le mieux</h3>${bestT.length?`<div class="bars">${bestT.map(([k,o])=>`<div class="r"><span>${esc(k)}</span><i style="width:${(o.v+o.l*5)/o.n/Math.max(1,(bestT[0][1].v+bestT[0][1].l*5)/bestT[0][1].n)*100}%"></i><span class="num">${nf.format(Math.round(o.v/o.n))} vues · ${nf.format(Math.round(o.l/o.n))} j'aime / post</span></div>`).join('')}</div>`:'<div class="sub">Ajoutez des publications et leurs statistiques pour voir quel type de contenu fonctionne le mieux.</div>'}
+    <div class="sub" style="font-weight:600;margin:12px 0 4px">Top publications</div><div class="list">${top.map(p=>`<div class="it" data-open="posts" data-id="${esc(p.id)}"><span class="dot n"></span><div class="g"><span class="b">${esc(p.reseau||'')} · ${esc(p.type||'')}</span> <span class="sub">${dfr(p.date)}${p.bienId?' · '+esc(lbl('biens',p.bienId)):''}</span><div class="sub">${nf.format(n(p.vues))} vues · ${nf.format(n(p.likes))} j'aime · ${nf.format(n(p.commentaires))} comm. · ${nf.format(n(p.partages))} partages</div></div></div>`).join('')||'<div class="sub">—</div>'}</div>
+    <div class="sub" style="font-weight:600;margin:12px 0 4px">Publié par bien et par réseau</div><div class="scroll"><table><thead><tr><th>Bien</th>${RESEAUX.map(r=>`<th class="num">${r}</th>`).join('')}</tr></thead><tbody>${Object.entries(byBien).slice(0,12).map(([id,o])=>`<tr data-open="biens" data-id="${esc(id)}"><td>${esc(lbl('biens',id))}</td>${RESEAUX.map(r=>`<td class="num">${o[r]||''}</td>`).join('')}</tr>`).join('')||`<tr><td colspan="5" class="sub">—</td></tr>`}</tbody></table></div></div></div>
+  <div class="filters"><span class="g" style="font-weight:700;color:var(--acc)">Journal des publications</span><span style="flex:1"></span>${canWrite?`<button class="ghost sm" data-postimp="1">${ico('up')} Importer les statistiques (CSV Meta)</button>`:''}${addBtn('posts','Ajouter une publication')}</div>${listBlock('posts')}
+  <p class="sub" style="margin-top:8px">Les statistiques ne peuvent pas être lues directement sur Facebook, Instagram, TikTok ou LinkedIn depuis le CRM : exportez le CSV depuis Meta Business Suite (Statistiques → Contenu → Exporter) puis importez-le, ou saisissez les chiffres à la main.</p>`}
+async function importPostsCSV(){const f=(await pickFiles('.csv,text/csv',false))[0];if(!f)return;const R=csvParse(await f.text());if(R.length<2)return toast('Fichier vide');
+  const H=R[0].map(h=>norm(h));const ix=(...re)=>H.findIndex(h=>re.some(r=>r.test(h)));
+  const I={date:ix(/date de publication|publish time|heure de publication|^date/),lien:ix(/permalien|permalink|lien/),type:ix(/type de publication|post type/),vues:ix(/^vues|^views|impressions|couverture|reach/),likes:ix(/j.aime|likes|reactions|réactions/),com:ix(/commentaires|comments/),part:ix(/partages|shares|envois/),desc:ix(/description|titre|message|legende|caption/),compte:ix(/nom du compte|account name|page/),reseau:ix(/plateforme|platform/)};
+  if(I.date<0)return toast('Colonne date introuvable (export Meta Business Suite attendu)');const num=v=>parseInt(String(v||'').replace(/\D/g,''))||0;let k=0,u=0;
+  for(const r of R.slice(1)){const raw=r[I.date]||'';const m=raw.match(/(\d{4})-(\d{2})-(\d{2})|(\d{2})\/(\d{2})\/(\d{4})/);if(!m)continue;const d=m[1]?`${m[1]}-${m[2]}-${m[3]}`:(+m[5]>12?`${m[6]}-${m[4]}-${m[5]}`:`${m[6]}-${m[5]}-${m[4]}`);
+    const lien=I.lien>=0?r[I.lien]:'';const res=I.reseau>=0&&/insta/i.test(r[I.reseau])||/instagram/i.test(lien)?'Instagram':'Facebook';const ex=lien&&S.posts.find(p=>p.lien===lien);
+    const data={date:d,reseau:res,lien,vues:num(r[I.vues]),likes:num(r[I.likes]),commentaires:num(r[I.com]),partages:num(r[I.part]),notes:I.desc>=0?String(r[I.desc]).slice(0,300):''};
+    if(!ex){const desc=norm(data.notes);const b=S.biens.find(b=>(b.g3mandat&&desc.includes(String(b.g3mandat)))||(b.ville&&desc.includes(norm(b.ville))&&b.type&&desc.includes(norm(b.type))));if(b)data.bienId=b.id;data.type=/vendu/.test(desc)?'Vendu':/compromis/.test(desc)?'Sous compromis':b?'Nouveau bien':'';data.agent=defAgent()}
+    if(ex){await put('posts',ex.id,{vues:data.vues,likes:data.likes,commentaires:data.commentaires,partages:data.partages},{log:false});u++}else{await put('posts',null,data,{log:false});k++}}
+  toast(`${k} publication(s) ajoutée(s), ${u} mise(s) à jour`)}
+document.addEventListener('click',e=>{if(e.target.closest('[data-postimp]'))importPostsCSV()});
+
+/* =========================================================
+   4. ARGUMENTAIRES (réponses aux objections téléphoniques)
+   ========================================================= */
+const ARG_DEF=[
+ {id:'h1',g:'Honoraires',t:'« C\'est trop cher »',acc:'Je comprends tout à fait : c\'est une somme, et il est normal de vouloir savoir à quoi elle correspond.',args:['Mes honoraires ne sont dus qu\'à la signature chez le notaire : si le bien ne se vend pas, vous ne payez rien.','Ils couvrent tout le travail : estimation appuyée sur les ventes réelles du secteur, photos et annonce soignées, diffusion, tri des acquéreurs, visites, négociation, suivi du dossier jusqu\'à l\'acte.','Un bien bien présenté et bien négocié se vend souvent au bon prix : l\'écart obtenu en négociation compte souvent davantage que les honoraires eux-mêmes.','Vous avez un seul interlocuteur, disponible, qui vous rend compte régulièrement de chaque visite et de chaque retour.'],q:'Qu\'est-ce qui compte le plus pour vous dans cette vente : le prix net, le délai ou la tranquillité ?',c:'Je vous propose que l\'on regarde ensemble, chiffres à l\'appui, ce que vous toucherez net vendeur. Vous décidez ensuite en toute connaissance de cause.'},
+ {id:'h2',g:'Honoraires',t:'« Une autre agence prend moins »',acc:'Merci de me le dire, c\'est une information utile et je préfère qu\'on en parle franchement.',args:['La vraie question est ce qui vous restera net vendeur : un prix bien défendu en négociation compte souvent plus que quelques points d\'honoraires.','Comparons ce qui est inclus : estimation argumentée, qualité de l\'annonce et des photos, diffusion, sélection des acquéreurs et vérification de leur financement, suivi jusqu\'à l\'acte.','Je travaille en binôme, au sein du réseau 3G Immo : votre bien bénéficie de deux agents et de la force d\'un réseau.','Je m\'engage sur un suivi régulier : un compte rendu après chaque visite et un point tous les quinze jours.'],q:'Si les deux propositions vous paraissaient équivalentes sur le prix net, qu\'est-ce qui ferait la différence pour vous ?',c:'Je vous propose de comparer les deux offres poste par poste ; je suis confiante sur ce que je peux vous apporter.'},
+ {id:'h3',g:'Honoraires',t:'« Je vends seul »',acc:'C\'est tout à fait possible, et je respecte ce choix. Beaucoup de vendeurs commencent ainsi.',args:['Vendre seul demande beaucoup de temps : répondre aux appels, filtrer les curieux, organiser les visites, sécuriser le financement des acquéreurs.','Je vérifie la solidité de chaque acquéreur avant la visite, ce qui évite les compromis qui n\'aboutissent pas.','La négociation est plus sereine avec un intermédiaire : vous n\'êtes pas seul face à l\'acquéreur.','Je prépare le dossier pour le notaire (diagnostics, documents de copropriété, titre de propriété) pour éviter les retards.'],q:'Si dans quelques semaines vous n\'avez pas eu de proposition sérieuse, seriez-vous d\'accord pour que l\'on en reparle ?',c:'Je reste à votre disposition ; je vous propose déjà une estimation gratuite, pour que vous ayez un repère fiable, quel que soit votre choix.'},
+ {id:'p1',g:'Baisse de prix',t:'Le vendeur refuse de baisser',acc:'Je comprends : c\'est votre bien, vous y êtes attaché, et il a de la valeur.',args:['Les retours des visiteurs sont réguliers sur un point : le prix par rapport aux biens comparables. Je vous les ai rapportés fidèlement.','Les ventes réelles du secteur (données publiques DVF) situent le marché à un niveau que je peux vous montrer, bien par bien.','Un bien qui reste longtemps en ligne perd en attractivité : les acquéreurs se demandent pourquoi il ne se vend pas, et négocient davantage.','Un ajustement maintenant, bien calibré, permet souvent de vendre plus vite et dans de meilleures conditions qu\'une baisse plus forte plus tard.'],q:'À quel prix seriez-vous serein de vendre, en sachant ce que montrent les ventes du secteur ?',c:'Je vous propose d\'ajuster le prix à [montant], pour une période de [x] semaines, et de faire le point ensemble à l\'issue.'},
+ {id:'p2',g:'Baisse de prix',t:'L\'acquéreur veut négocier',acc:'C\'est bien normal de vouloir acheter au juste prix, et je vais transmettre votre proposition au vendeur.',args:['Le prix a été fixé à partir des ventes réelles du secteur : je peux vous montrer les références.','Le bien a des atouts concrets : [atouts : extérieur, vue, état, emplacement, DPE…].','Une offre réaliste a beaucoup plus de chances d\'être acceptée rapidement, avant qu\'un autre acquéreur ne se positionne.','Un financement solide (accord de principe, apport) renforce votre offre autant que le prix.'],q:'Quel montant vous permettrait de faire une offre écrite dès aujourd\'hui ?',c:'Je vous propose de formaliser votre offre par écrit ; je la présente au vendeur et je vous rappelle très vite.'},
+ {id:'e1',g:'Exclusivité',t:'« Je préfère un mandat simple »',acc:'Je comprends : on a l\'impression qu\'avec plusieurs intermédiaires, on multiplie les chances.',args:['En exclusivité, je m\'engage davantage : plus de diffusion, plus de suivi, plus de temps consacré à votre bien.','Un seul interlocuteur, une seule annonce au bon prix : pas d\'annonces différentes à des prix différents, qui inquiètent les acquéreurs.','Je peux défendre votre prix en négociation, sans concurrence entre intermédiaires qui pousse à la baisse.','L\'exclusivité est limitée dans le temps et vous gardez la maîtrise : nous faisons le point régulièrement.'],q:'Qu\'est-ce qui vous rassurerait pour me confier l\'exclusivité pendant [durée] ?',c:'Je vous propose une exclusivité de [durée], avec un compte rendu après chaque visite et un point tous les quinze jours.'},
+ {id:'e2',g:'Exclusivité',t:'« Je veux plusieurs agences »',acc:'C\'est une question légitime, et je préfère vous expliquer ma façon de travailler.',args:['Avec le réseau 3G Immo, votre bien est visible largement, sans multiplier les annonces ni les interlocuteurs.','Quand un même bien apparaît plusieurs fois à des prix différents, les acquéreurs attendent et négocient plus fort.','En exclusivité, je peux investir davantage : photos soignées, mise en avant, relances ciblées des acquéreurs de mon fichier.','Vous gagnez en tranquillité : un seul planning de visites, un seul suivi, un seul dossier pour le notaire.'],q:'Si je vous montre concrètement le plan de commercialisation, seriez-vous prêt à essayer pendant [durée] ?',c:'Je vous propose de démarrer en exclusivité pour [durée] ; si vous n\'êtes pas satisfait, nous en reparlons librement.'}];
+const ARGS=()=>{const o=(CFG.argumentaires&&CFG.argumentaires.list)||[];return ARG_DEF.map(d=>Object.assign({},d,o.find(x=>x.id===d.id)||{}))};
+function vArgumentaires(){const L=ARGS(),cur=L.find(x=>x.id===ui.argId)||L[0],ed=ui.argEdit&&canWrite;const groups=[...new Set(L.map(x=>x.g))];
+  const nav=groups.map(g=>`<div class="sub" style="font-weight:700;margin:10px 0 4px;letter-spacing:.08em;text-transform:uppercase">${esc(g)}</div>${L.filter(x=>x.g===g).map(x=>`<button class="${x.id===cur.id?'pri':'ghost'} sm" style="display:block;width:100%;text-align:left;margin:3px 0" data-arg="${x.id}">${esc(x.t)}</button>`).join('')}`).join('');
+  const body=ed?`<div class="form"><label class="w">Phrase d'accueil<textarea data-arge="acc">${esc(cur.acc)}</textarea></label>${cur.args.map((a,i)=>`<label class="w">Argument ${i+1}<textarea data-arge="a${i}">${esc(a)}</textarea></label>`).join('')}<label class="w">Argument ${cur.args.length+1} (facultatif)<textarea data-arge="a${cur.args.length}"></textarea></label><label class="w">Question de relance<textarea data-arge="q">${esc(cur.q)}</textarea></label><label class="w">Conclusion<textarea data-arge="c">${esc(cur.c)}</textarea></label></div><div class="acts" style="gap:8px;margin-top:10px"><button class="pri" data-argsave="1">Enregistrer</button><button class="ghost" data-argreset="1">Revenir au modèle d'origine</button><button class="ghost" data-argedit="0">Annuler</button></div>`
+   :`<div style="font-size:18px;line-height:1.6"><div class="sub" style="font-weight:700;letter-spacing:.1em">ACCUEIL</div><p style="margin:4px 0 18px;font-size:20px;color:var(--acc)">${esc(cur.acc)}</p>
+    <div class="sub" style="font-weight:700;letter-spacing:.1em">ARGUMENTS</div><ol style="margin:6px 0 18px;padding-left:22px">${cur.args.map(a=>`<li style="margin:8px 0">${esc(a)}</li>`).join('')}</ol>
+    <div class="sub" style="font-weight:700;letter-spacing:.1em">QUESTION POUR RELANCER</div><p style="margin:4px 0 18px;padding:10px 14px;border-left:4px solid var(--sky);background:var(--skySoft);border-radius:6px">${esc(cur.q)}</p>
+    <div class="sub" style="font-weight:700;letter-spacing:.1em">CONCLUSION</div><p style="margin:4px 0">${esc(cur.c)}</p></div>${canWrite?'<button class="ghost sm" style="margin-top:14px" data-argedit="1">Modifier ce modèle</button>':''}`;
+  return pageHead('Argumentaires','Réponses aux objections, à lire pendant l\'appel : honoraires, baisse de prix, exclusivité.')+`<div class="argg"><div class="card">${nav}</div><div class="card"><h3 style="font-size:20px">${esc(cur.t)} <span class="sub" style="font:500 13px Montserrat">${esc(cur.g)}</span></h3>${body}</div></div>`}
+document.addEventListener('click',async e=>{const t=e.target.closest('[data-arg],[data-argedit],[data-argsave],[data-argreset]');if(!t)return;const ds=t.dataset;
+  if(ds.arg){ui.argId=ds.arg;ui.argEdit=false;render();return}if(ds.argedit!=null){ui.argEdit=ds.argedit==='1';render();return}
+  const L=(CFG.argumentaires&&CFG.argumentaires.list)||[];const id=ui.argId||ARG_DEF[0].id;let nl=L.filter(x=>x.id!==id);
+  if(ds.argsave){const v={};document.querySelectorAll('[data-arge]').forEach(x=>v[x.dataset.arge]=x.value.trim());const args=Object.keys(v).filter(k=>/^a\d+$/.test(k)).sort((a,b)=>+a.slice(1)-+b.slice(1)).map(k=>v[k]).filter(Boolean);nl.push({id,acc:v.acc,args,q:v.q,c:v.c})}
+  CFG.argumentaires={list:nl};try{await db.doc('config/argumentaires').set(CFG.argumentaires);toast(ds.argsave?'Modèle enregistré':'Modèle d\'origine rétabli')}catch(_){toast('Enregistrement impossible')}ui.argEdit=false;render()});
+
+/* ---------- export complet (données + fichiers) pour la web app ---------- */
+async function exportZipWeb(){try{await loadLib('https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js')}catch(_){return toast('Module ZIP indisponible')}
+  const z=new JSZip(),data={version:1,exporte:new Date().toISOString(),config:JSON.parse(JSON.stringify(CFG))};COLS.forEach(c=>data[c]=S[c]);
+  const ids=new Set();S.biens.forEach(b=>(b.photos||[]).forEach(p=>/^[A-Za-z0-9_-]{8,64}$/.test(p)&&ids.add(p)));S.documents.forEach(d=>d.assetId&&ids.add(d.assetId));
+  z.file('donnees.json',JSON.stringify(data));let k=0,ko=0;const L=[...ids];
+  for(const id of L){try{const r=await fetch('/_blob/'+id);if(!r.ok)throw 0;z.file('fichiers/'+id,await r.blob());k++}catch(_){ko++}if((k+ko)%10===0)toast(`Préparation : ${k+ko}/${L.length} fichiers`)}
+  const blob=await z.generateAsync({type:'blob'});await saveFile(`la-cabane-crm-export-${today()}.zip`,blob);toast(`Export prêt : ${COLS.reduce((s,c)=>s+S[c].length,0)} éléments, ${k} fichiers${ko?` (${ko} illisibles)`:''}`)}
+document.addEventListener('click',e=>{if(e.target.closest('[data-zipexp]'))exportZipWeb()});
+
+/* ---------- synchronisation 3G IMMO ---------- */
+const G3_URL='https://lvvgbfyhtoatcflsskhg.supabase.co/functions/v1/annonces',G3_KEY='sb_publishable_nh-Z5zfOdY3gNT1sUf58dQ_3XikyHPd';
+const G3_TYPE={1:'Maison',2:'Appartement',5:'Terrain',9:'Immeuble',10:'Local commercial'},G3_SOUS={2:'Villa',71:'Longère'};
+const G3_STATUT={32:'Compromis signé',33:'Sous offre'};
+let g3Busy=false,g3Msg='';
+const can3g=()=>!!window.__WEB;
+async function g3Fetch(){
+  const tmp=(await desk.os.tmpdir()).replace(/[\\\/]$/,'');const sep=tmp.includes('\\')?'\\':'/';const f=tmp+sep+'lacabane-3g.json';
+  const r=await desk.childProcess.exec(`curl -s -m 40 -H "apikey: ${G3_KEY}" -o "${f}" "${G3_URL}"`,{timeout:60000});
+  if(r.code!==0)throw new Error('curl '+r.code);
+  const j=JSON.parse(await desk.fs.readFile(f,'utf8'));if(!j||!Array.isArray(j.annonces))throw new Error('format');return j.annonces}
+async function g3Photo(url){
+  if(!assets||!/^https:\/\//.test(url))return'';
+  const tmp=(await desk.os.tmpdir()).replace(/[\\\/]$/,'');const sep=tmp.includes('\\')?'\\':'/';const f=tmp+sep+'lacabane-3g-photo';
+  const r=await desk.childProcess.exec(`curl -s -L -m 40 -o "${f}" "${url.replace(/"/g,'')}"`,{timeout:60000});if(r.code!==0)return'';
+  const bytes=await desk.fs.readFile(f);if(!bytes||bytes.length<500)return'';
+  const isPng=bytes[0]===0x89&&bytes[1]===0x50;const type=isPng?'image/png':'image/jpeg';
+  try{const up=await assets.upload(new Blob([bytes],{type}),{type});return up.id}catch(_){return''}}
+function g3Map(a){
+  const v=x=>{const f=parseFloat(String(x??'').replace(',','.'));return isFinite(f)&&f>0?f:''};
+  const eq=[];if(n(a.nb_garages)||n(a.nb_parkings_interieur))eq.push('Garage');if(n(a.nb_parkings_exterieur))eq.push('Parking');if(n(a.nb_balcons))eq.push('Balcon');
+  const desc=String(a.description_annonce||'');if(/piscine/i.test(desc))eq.push('Piscine');if(/jardin/i.test(desc))eq.push('Jardin');if(/terrasse/i.test(desc))eq.push('Terrasse');if(/vue mer/i.test(desc))eq.push('Vue mer');if(/plain[- ]pied/i.test(desc))eq.push('Plain-pied');
+  const ag=/nathalie/i.test(a.agent||'')?'Nathalie':/manon/i.test(a.agent||'')?'Manon':'';
+  return{ref:'3G-'+(a.num_mandat||a.i),type:G3_SOUS[a.sous_type]||G3_TYPE[a.type]||'Autre',agent:ag,prix:v(a.prix),surface:v(a.surface_bien),terrain:v(a.surface_terrain),pieces:v(a.nb_pieces),chambres:v(a.nb_chambres),
+    sdb:(n(a.nb_salle_bain)+n(a.nb_salle_eau))||'',annee:v(a.annee_construction),dpe:LETTRES.includes(a.dpe_note_energie)?a.dpe_note_energie:'',ges:LETTRES.includes(a.dpe_note_co2||a.dpe_note_co)?(a.dpe_note_co2||a.dpe_note_co):'',
+    taxeFonciere:v(a.taxe_fonciere),charges:v(a.montant_charges),cp:String(a.adresse_bien_cp||a.code_postal||''),ville:String(a.adresse_bien_ville||a.ville_diffusion||''),description:desc,equipements:[...new Set(eq)],
+    dateEnLigne:String(a.created_at||'').slice(0,10),g3id:String(a.i),g3mandat:String(a.num_mandat||''),g3accroche:String(a.accroche||''),g3photo:String(a.photo1||a.photo||''),en3g:true}}
+async function sync3g(manual,fromFile){
+  if(!db||!canWrite||g3Busy)return;if(!fromFile&&!can3g())return;
+  if(!manual&&!fromFile&&!window.__WEB){try{if((await desk.permissions.state('full-access'))!=='granted')return}catch(_){return}}
+  g3Busy=true;const set=t=>{g3Msg=t;const e=$('#g3Status');if(e)e.textContent=t};set('mise à jour en cours…');
+  try{
+    const list=(fromFile||await g3Fetch()).filter(a=>a&&/^\d+$/.test(String(a.i))&&String(a.transaction||'1')==='1');
+    let nw=0,up=0,ph=0;const seen=new Set();
+    for(const a of list){const id='3g-'+a.i;seen.add(id);const d=g3Map(a);const old=byId('biens',id);
+      if(!old){d.statut=G3_STATUT[d.g3accroche]||'En commercialisation';d.adresse=d.ville;}
+      else{if(d.g3accroche!==(old.g3accroche||'')&&G3_STATUT[d.g3accroche])d.statut=G3_STATUT[d.g3accroche];if(!d.agent)delete d.agent;d.equipements=[...new Set([...(old.equipements||[]),...d.equipements])]}
+      if(can3g()&&d.g3photo&&(!old||old.g3photo!==d.g3photo||!(old.photos||[]).length)){const pid=await g3Photo(d.g3photo);if(pid){d.photos=[pid,...((old&&old.photos)||[]).filter(x=>x!==(old&&old.g3cover))];d.g3cover=pid;ph++}}
+      const changed=!old||Object.keys(d).some(k=>JSON.stringify(d[k])!==JSON.stringify(old[k]));
+      if(changed){await put('biens',id,d,{id,log:false});old?up++:nw++;await new Promise(r=>setTimeout(r,60))}
+      if(d.g3mandat&&!S.mandats.some(m=>m.bienId===id)){await put('mandats',null,{numero:d.g3mandat,bienId:id,type:String(a.type_mandat)==='3'?'Exclusif':'Simple',etat:'Signé',agent:d.agent||defAgent(),dateDebut:d.dateEnLigne,dateSignature:d.dateEnLigne,prix:d.prix,notes:'Importé depuis 3G IMMO'},{log:false})}}
+    let gone=0;for(const b of S.biens.filter(b=>b.g3id&&b.en3g&&!seen.has(b.id))){await put('biens',b.id,{en3g:false},{log:false});gone++}
+    await db.doc('config/sync3g').set({at:new Date().toISOString(),count:list.length,par:meAgent()||''});
+    if(nw||up||gone)logAct('a synchronisé 3G IMMO','biens','',`${nw} nouveau(x), ${up} mis à jour`);
+    set(`${list.length} annonces · ${nw} nouvelle${nw>1?'s':''}, ${up} mise${up>1?'s':''} à jour${gone?', '+gone+' retirée'+(gone>1?'s':'')+' de 3G':''} · ${new Date().toLocaleTimeString('fr-FR',{hour:'2-digit',minute:'2-digit'})}`);
+    if(manual||fromFile||nw)toast(`3G IMMO : ${nw} nouveau${nw>1?'x':''} bien${nw>1?'s':''}, ${up} mis à jour`)}
+  catch(e){set(fromFile?'fichier 3G illisible':(/EPERM/.test(String(e&&e.message))?'autorisation refusée':'3G IMMO injoignable pour le moment'));if(manual||fromFile)toast('Mise à jour 3G impossible : '+g3Msg)}
+  g3Busy=false}
+const G3_LINK=G3_URL+'?apikey='+G3_KEY,G3_FICHES='https://lvvgbfyhtoatcflsskhg.supabase.co/rest/v1/fiches_public?select=bien,donnees&apikey='+G3_KEY,G3_VENTES='https://lvvgbfyhtoatcflsskhg.supabase.co/rest/v1/ventes?select=bien,donnees,vendu_le&order=vendu_le.desc&apikey='+G3_KEY;
+async function import3gFile(){
+  const f=(await pickFiles('.json,application/json,text/plain,.txt,.html,.htm',false))[0];if(!f)return;
+  let txt=await f.text(),j=null;
+  try{j=JSON.parse(txt)}catch(_){const d=document.createElement('div');d.innerHTML=txt.replace(/<script[\s\S]*?<\/script>/gi,'');const t=(d.textContent||'').trim();const i=t.indexOf('{');try{j=JSON.parse(t.slice(i))}catch(_){}}
+  if(Array.isArray(j)&&j.length&&j[0]&&'vendu_le' in j[0])return importVentes(j);
+  if(Array.isArray(j)&&j.length&&j[0]&&'donnees' in j[0])return importFiches(j);
+  const list=j&&(Array.isArray(j)?j:j.annonces);
+  if(!Array.isArray(list)||!list.length)return ask('<h2>Fichier non reconnu</h2><p>Ouvrez le flux 3G avec le bouton « 1. Ouvrir le flux 3G », enregistrez la page (Cmd + S), puis importez ce fichier.</p>','OK',false,'');
+  await sync3g(false,list);if(j&&Array.isArray(j.vendus))await import3gVendus(j.vendus)}
+async function import3gVendus(V){let k=0;const lim=String(+today().slice(0,4)-1)+'-01-01';
+  for(const v of V){const id='3g-'+v.i,b=byId('biens',id);
+    if(b){if(b.statut!=='Vendu'){try{await put('biens',id,{statut:'Vendu',dateVente:b.dateVente||today(),en3g:false},{log:false});k++}catch(_){}}continue}
+    if(String(v.created_at||'')<lim||['1462415383','1462414949'].includes(String(v.i)))continue;
+    const ag=/nathalie/i.test(v.agent||'')?'Nathalie':/manon/i.test(v.agent||'')?'Manon':defAgent();const ville=capW(String(v.adresse_bien_ville||v.ville_diffusion||'').trim());
+    try{await put('biens',id,{ref:'3G-'+(v.num_mandat||v.i),type:G3_SOUS[v.sous_type]||G3_TYPE[v.type]||'Autre',adresse:ville||'Adresse à compléter',ville,cp:String(v.adresse_bien_cp||''),agent:ag,statut:'Vendu',dateVente:'',prix:n(v.prix)||'',honoPct:4,g3id:String(v.i),g3mandat:String(v.num_mandat||''),en3g:false,dateEnLigne:String(v.created_at||'').slice(0,10)},{id,log:false});k++}catch(_){}}
+  if(k)toast(k+' bien(s) vendu(s) détecté(s) sur 3G : complétez prix et date de vente');}
+async function importVentes(rows){let cre=0,maj=0;
+  for(const r of rows){const d=r.donnees||{},gid=String(r.bien||d.i||'');const date=String(r.vendu_le||'').slice(0,10);
+    const g=(x,...k)=>{for(const z of k)if(x[z]!=null&&x[z]!=='')return x[z];return''};
+    const agTxt=String(g(d,'agent','agent_nom','negociateur')),ag=/nathalie/i.test(agTxt)?'Nathalie':/manon/i.test(agTxt)?'Manon':'';
+    const prix=n(String(g(d,'prix','prix_vente','prix_fai')).replace(/\s/g,''))||'';
+    const up={statut:'Vendu',dateVente:date};if(ag)up.agent=ag;if(prix)up.prix=prix;
+    const pc=n(g(d,'hono_pct')),net=n(g(d,'prix_net'));if(pc)up.honoPct=pc;if(net)up.prixNet=net;
+    let b=S.biens.find(x=>gid&&(String(x.g3id||'')===gid||x.id==='vente-'+gid));
+    if(!b&&d.num_mandat)b=S.biens.find(x=>String(x.g3mandat||'')===String(d.num_mandat));
+    if(b){if(b.statut!=='Vendu'||b.dateVente!==date){if(!n(b.honoraires)||b.honoAuto){const nb=Object.assign({},b,up);up.honoraires=honoCalc(nb.prix,nb.honoPct,nb.prixNet);up.honoAuto=true}await put('biens',b.id,up,{log:false});maj++}continue}
+    const tc=g(d,'type'),type=isNaN(+tc)?(String(tc)||'Autre'):(G3_SOUS[d.sous_type]||G3_TYPE[tc]||'Autre');
+    const ville=String(g(d,'ville','ville_diffusion','adresse_bien_ville')),cp=String(g(d,'cp','code_postal','adresse_bien_cp'));
+    const nb=Object.assign({ref:d.num_mandat?'3G-'+d.num_mandat:'Vente '+(gid||''),type,adresse:String(g(d,'adresse'))||ville||'Adresse à compléter',ville,cp,agent:ag||defAgent(),
+      surface:n(g(d,'surf_hab','surface_bien'))||'',pieces:n(g(d,'pieces','nb_pieces'))||'',g3id:gid||'',en3g:false,creeLe:today()},up);
+    if(n(nb.prix)){nb.honoraires=honoCalc(nb.prix,nb.honoPct,nb.prixNet);nb.honoAuto=true}
+    try{await put('biens',gid?'vente-'+gid:null,nb,{id:gid?'vente-'+gid:undefined,log:false});cre++}catch(_){}}
+  ask(`<h2>Ventes importées</h2><p>${cre} vente(s) ajoutée(s), ${maj} bien(s) passé(s) en « Vendu ».</p><p class="sub">Elles comptent dans les Finances au mois de leur date de vente. Vérifiez les honoraires et l'agent sur chaque fiche si besoin.</p>`,'OK',false,'')}
+async function importFiches(rows){let k=0,miss=0;
+  for(const r of rows){const d=r.donnees||{};const b=S.biens.find(x=>String(x.g3id||'')===String(r.bien)||String(x.ref||'')==='3G-'+String(r.bien));if(!b){miss++;continue}
+    const up={},pct=n(d.hono_pct),net=n(d.prix_net);if(pct&&pct!==n(b.honoPct))up.honoPct=pct;if(net&&net!==n(b.prixNet))up.prixNet=net;
+    if(d.adresse&&(!b.adresse||/^\d{5}\b|^[^\d]*$/.test(b.adresse)))up.adresse=String(d.adresse);
+    const nb=Object.assign({},b,up);if(n(nb.prix)&&(!n(b.honoraires)||b.honoAuto)){const h=honoCalc(nb.prix,nb.honoPct,nb.prixNet);if(h!==n(b.honoraires)){up.honoraires=h;up.honoAuto=true}}
+    if(Object.keys(up).length){try{await put('biens',b.id,up,{log:false});k++}catch(_){}}}
+  ask(`<h2>Fiches du site importées</h2><p>${k} bien(s) mis à jour (pourcentage d'honoraires, prix net vendeur, adresse).${miss?` ${miss} fiche(s) sans bien correspondant : importez d'abord le flux 3G.`:''}</p><p class="sub">Les honoraires sont calculés à partir du prix et du pourcentage indiqué sur le site (4 % par défaut).</p>`,'OK',false,'')}
+function g3Banner(){
+  const last=CFG.sync3g&&CFG.sync3g.at?new Date(CFG.sync3g.at):null;
+  const when=last?last.toLocaleDateString('fr-FR',{day:'2-digit',month:'2-digit'})+' à '+last.toLocaleTimeString('fr-FR',{hour:'2-digit',minute:'2-digit'})+(CFG.sync3g.par?' par '+esc(CFG.sync3g.par):''):'jamais';
+  return`<div class="banner i"><span class="g"><b>Annonces 3G IMMO</b> : dernière synchronisation ${when}. <span id="g3Status">${esc(g3Msg)}</span><br><span class="sub">Pour mettre à jour : 1. ouvrez le flux 3G (et 1 bis. les fiches du site pour les % d'honoraires), 2. enregistrez chaque page qui s'affiche (Cmd + S), 3. importez le ou les fichiers ici. Vos ajouts dans le CRM sont conservés.</span></span>${canWrite?`<a class="btn" href="${esc(G3_LINK)}" target="_blank" rel="noopener" data-stop="1">1. Ouvrir le flux 3G</a><a class="btn" href="${esc(G3_VENTES)}" target="_blank" rel="noopener" data-stop="1" title="Biens vendus enregistrés sur le site">1 ter. Ouvrir les ventes du site</a><a class="btn" href="${esc(G3_FICHES)}" target="_blank" rel="noopener" data-stop="1" title="Pourcentage d'honoraires et adresse saisis sur le site">1 bis. Ouvrir les fiches du site</a><button class="pri sm" data-imp3g="1">${ico('up')} 3. Importer le fichier 3G</button>`:''}</div>`}
+
+/* ---------- Gmail : demandes du site ---------- */
+let webBusy=false;
+function parseWeb(m){
+  const body=String(m.plaintextBody||m.snippet||''),subj=String(m.subject||'');
+  const grab=k=>{const x=body.match(new RegExp('^\\s*'+k+'\\s*:\\s*(.+)$','mi'));const v=x?x[1].trim():'';return/^-( m²)?$/.test(v)?'':v};
+  const nm=(body.match(/\bname\s*\n+\s*(.+)/i)||[])[1]||grab('Contact')||subj.split(/\s+[-—]\s+/).slice(1).join(' ');
+  const msg=(body.match(/\bmessage\s*\n+([\s\S]*?)\n+\s*email\s*\n/i)||[])[1]||body;
+  const mail=grab('Email')||((body.match(/\bemail\s*\n+\s*(\S+@\S+)/i)||[])[1]||'');
+  let adresse=grab('Adresse'),ville=grab('Commune')||grab('Ville'),cp='';
+  const am=adresse.match(/^(.*?),?\s*(\d{5})\s+(.+)$/);if(am){adresse=am[1].trim();cp=am[2];ville=ville||am[3].trim()}
+  const parts=nm.trim().split(/\s+/);const prenom=parts.length>1?parts[0]:'';const nom=parts.length>1?parts.slice(1).join(' '):parts[0]||'';
+  const kind=subj.split(/\s+[-—]\s+/)[0].trim();
+  return{prenom:prenom.replace(/^./,x=>x.toUpperCase()),nom:nom.replace(/^./,x=>x.toUpperCase()),tel:grab('Téléphone')||grab('Telephone')||grab('Tél'),email:mail,adresse,cp,ville,kind,msg:msg.trim().slice(0,4000),projet:[kind,grab('Type de bien'),grab('Projet')].filter(Boolean).join(' · '),url:typeof m.viewUrl==='string'&&m.viewUrl.startsWith('https://mail.google.com/')?m.viewUrl:'',date:String(m.date||'').slice(0,10)||today()}}
+async function webToCrm(tid,p){
+  const isEst=/estimation|projet de vente/i.test(p.kind),isAcq=/informations|alerte/i.test(p.kind);
+  let c=S.contacts.find(x=>(p.email&&norm(x.email)===norm(p.email))||(telN(p.tel).length>=9&&telN(x.tel)===telN(p.tel)));
+  const h={d:p.date,type:'E-mail',txt:'Demande depuis le site : '+p.projet+(p.url?'\n'+p.url:''),par:'Site web'};
+  let cid;
+  if(c){cid=c.id;await put('contacts',cid,{historique:[...(c.historique||[]),h],relance:today()},{log:false})}
+  else cid=await put('contacts',null,{prenom:p.prenom,nom:p.nom||'Demande site',tel:p.tel,email:p.email,adresse:p.adresse,cp:p.cp,ville:p.ville,categorie:isAcq?'Prospect acquéreur':isEst?'Estimation':'Prospect vendeur',origine:'Site web',agent:'Manon',relance:today(),historique:[h],notes:p.msg},{id:'web-'+tid,log:false});
+  await put('actions',null,{date:p.date,type:isEst?'Demande d\'estimation':'Site web',contactId:cid,agent:'Manon',resultat:'À relancer',relance:today(),adresse:[p.adresse,p.ville].filter(Boolean).join(', '),notes:p.msg},{id:'web-'+tid,log:false});
+  if(isEst)await put('estimations',null,{contactId:cid,adresse:p.adresse,ville:p.ville,statut:'Demande reçue',agent:'Manon',commentaires:p.msg},{id:'web-'+tid,log:false});
+  logAct('a envoyé une demande','contacts',cid,(p.prenom+' '+p.nom).trim(),'Site web')}
+async function importWeb(){
+  if(!mcp||!db||!canWrite||webBusy||!loaded)return;webBusy=true;
+  const set=t=>{webStatus=t;const e=$('#webStatus');if(e)e.textContent=t};set('vérification en cours…');
+  try{const r=await mcp.callTool('Gmail','search_threads',{query:'from:submissions@formsubmit.co newer_than:120d',pageSize:30,view:'THREAD_VIEW_MINIMAL'},{cache:false});
+    const th=(r.payload&&r.payload.threads)||[];const done=new Set(((CFG.webImport||{}).ids)||[]);
+    const fresh=th.filter(x=>x&&x.id&&!done.has(x.id)&&!byId('contacts','web-'+x.id)&&!byId('actions','web-'+x.id));let k=0;
+    for(const x of fresh){const g=await mcp.callTool('Gmail','get_thread',{threadId:x.id,messageFormat:'PLAIN_TEXT'},{cache:false});const m=((g.payload&&g.payload.messages)||[])[0];if(!m)continue;await webToCrm(x.id,parseWeb(m));done.add(x.id);k++}
+    th.forEach(x=>x&&x.id&&done.add(x.id));if(fresh.length||!CFG.webImport)await db.doc('config/webImport').set({ids:[...done].slice(-400)});
+    set((k?k+' nouvelle'+(k>1?'s':'')+' demande'+(k>1?'s':'')+' ajoutée'+(k>1?'s':''):'à jour')+' · vérifié à '+new Date().toLocaleTimeString('fr-FR',{hour:'2-digit',minute:'2-digit'}));
+    if(k)toast(k+' demande'+(k>1?'s':'')+' du site ajoutée'+(k>1?'s':'')+' (Prospection)')}
+  catch(e){const c=e&&e.code;set({needs_reauth:'reconnectez Gmail dans claude.ai (Paramètres → Connecteurs)',server_not_connected:'Gmail n\'est pas connecté pour ce compte',not_in_manifest:'accès Gmail non autorisé pour cette page',approval_required:'cliquez sur « Vérifier » pour autoriser Gmail'}[c]||'Gmail injoignable pour le moment')}
+  webBusy=false}
+
+/* ---------- reprise de l'ancienne version ---------- */
+async function migrate(){
+  if(!db||!canWrite||(CFG.meta&&CFG.meta.v>=2))return;
+  try{const snap=await db.collection('prospects').get();
+    for(const d of snap.docs){const o=d.data();if(byId('contacts',d.id))continue;const parts=String(o.nom||'').trim().split(/\s+/);
+      const prenom=parts.length>1?parts[0].replace(/^./,x=>x.toUpperCase()):'',nom=(parts.length>1?parts.slice(1).join(' '):parts[0]||'Sans nom').replace(/^./,x=>x.toUpperCase());
+      const isEst=/estimation/i.test(o.projet||'');
+      await put('contacts',null,{prenom,nom,tel:o.tel||'',email:o.email||'',adresse:o.adresse||'',ville:o.ville||'',categorie:isEst?'Estimation':'Prospect vendeur',origine:o.source==='Site web'?'Site web':(ORIGINES.includes(o.source)?o.source:'Autre'),agent:o.agent||'Manon',relance:o.relance||'',notes:o.notes||'',historique:[{d:String(o.recuLe||o.maj||today()).slice(0,10),type:'E-mail',txt:'Demande reçue : '+(o.projet||''),par:o.source||''}],creeLe:String(o.recuLe||o.maj||today()).slice(0,10)},{id:d.id,log:false});
+      await put('actions',null,{date:String(o.recuLe||today()).slice(0,10),type:isEst?'Demande d\'estimation':'Site web',contactId:d.id,agent:o.agent||'Manon',resultat:'À relancer',relance:o.relance||today(),adresse:[o.adresse,o.ville].filter(Boolean).join(', ')},{id:d.id,log:false});
+      if(isEst)await put('estimations',null,{contactId:d.id,adresse:o.adresse||'',ville:o.ville||'',statut:'Demande reçue',agent:o.agent||'Manon',commentaires:o.notes||''},{id:d.id,log:false})}
+    await db.doc('config/meta').set({v:2,migre:new Date().toISOString()})}catch(_){}}
+
+/* ---------- identité ---------- */
+function askIdentity(){
+  if(window.__me&&meId&&db){const m=window.__me();if(m&&m.agent){if(CFG.users[meId]!==m.agent){CFG.users=Object.assign({},CFG.users,{[meId]:m.agent});db.doc('config/users').set(CFG.users).catch(()=>{})}return}}
+  if(!meId||meAgent()||!db)return;
+  $('#mbox').innerHTML=`<h2>Bienvenue dans le CRM</h2><p>Qui êtes-vous ? Vos actions seront signées à votre nom.</p><div class="acts" style="margin-top:14px">${AG.map(g=>`<button class="ghost" data-iam="${g}" style="flex-direction:column;padding:14px 22px">${av(g,'lg')}Je suis ${g}</button>`).join('')}</div>`;
+  $('#modal').classList.add('on')}
+async function setIdentity(g){CFG.users=Object.assign({},CFG.users,{[meId]:g});$('#modal').classList.remove('on');try{await db.doc('config/users').set(CFG.users)}catch(_){}toast('Bonjour '+g+' !');render()}
+
+/* ---------- recherche globale ---------- */
+function gsearch(q){
+  const box=$('#gres');q=norm(q);if(q.length<2){box.classList.remove('on');return}
+  const res=[];const add=(c,r,t,s)=>res.push({c,id:r.id,t,s});
+  S.contacts.forEach(r=>{if(norm(cName(r)+' '+r.tel+' '+telN(r.tel)+' '+r.email+' '+r.ville).includes(q))add('contacts',r,cName(r),[r.categorie,r.tel].filter(Boolean).join(' · '))});
+  S.biens.forEach(r=>{if(norm(r.ref+' '+r.adresse+' '+r.ville+' '+r.type).includes(q))add('biens',r,r.adresse||r.ref,[r.ref,r.ville,r.statut].filter(Boolean).join(' · '))});
+  S.mandats.forEach(r=>{if(norm('mandat '+r.numero+' '+lbl('biens',r.bienId)).includes(q))add('mandats',r,'Mandat '+(r.numero||''),lbl('biens',r.bienId))});
+  S.transactions.forEach(r=>{if(norm('vente offre '+lbl('biens',r.bienId)+' '+lbl('contacts',r.acquereurId)+' '+r.notaireVendeur+' '+r.notaireAcquereur).includes(q))add('transactions',r,LBL.transactions(r),r.etape)});
+  S.recherches.forEach(r=>{if(norm('acquereur '+lbl('contacts',r.contactId)+' '+r.villes).includes(q))add('recherches',r,'Recherche · '+lbl('contacts',r.contactId),r.villes||'')});
+  S.documents.forEach(r=>{if(norm('document '+r.nom+' '+r.categorie).includes(q))add('documents',r,r.nom,r.categorie)});
+  box.innerHTML=res.length?res.slice(0,14).map(x=>`<button data-open="${x.c}" data-id="${esc(x.id)}" role="option">${ico(E[x.c].icon)}<span><span class="b">${esc(x.t)}</span><small>${esc(E[x.c].one)}${x.s?' · '+esc(x.s):''}</small></span></button>`).join(''):'<div class="empty" style="padding:16px">Aucun résultat</div>';
+  box.classList.add('on')}
+
+/* ---------- événements ---------- */
+document.addEventListener('click',async e=>{
+  const t=e.target;
+  if(t.closest('[data-stop]'))return;
+  if(!t.closest('.gsearch'))$('#gres').classList.remove('on');
+  if(t.closest('#burger')){$('#side').classList.toggle('on');return}
+  if(t.closest('#side a'))$('#side').classList.remove('on');
+  const el=t.closest('button,[data-open],[data-go],[data-day],[data-href],[data-fset],[data-finper],input[type=checkbox]');if(!el)return;
+  const ds=el.dataset;
+  if(ds.href){window.open(ds.href,'_blank','noopener');return}
+  if(ds.sel){const c=ds.c,set=ui.sel[c]||(ui.sel[c]=new Set());if(el.checked)set.add(ds.sel);else set.delete(ds.sel);const box=$('#t_'+c);if(box)box.innerHTML=tableHTML(c,rowsOf(c));return}
+  if(ds.selall){const c=ds.selall,set=ui.sel[c]||(ui.sel[c]=new Set());const rows=rowsOf(c);if(el.checked)rows.forEach(r=>set.add(r.id));else rows.forEach(r=>set.delete(r.id));const box=$('#t_'+c);if(box)box.innerHTML=tableHTML(c,rows);return}
+  if(ds.fclear){ui.f[ds.fclear]={};render();return}
+  if(ds.selnone){ui.sel[ds.selnone]=new Set();const box=$('#t_'+ds.selnone);if(box)box.innerHTML=tableHTML(ds.selnone,rowsOf(ds.selnone));return}
+  if(ds.bulkdel){const c=ds.bulkdel,ids=[...(ui.sel[c]||[])].filter(id=>byId(c,id));if(!ids.length)return;
+    const names=ids.slice(0,6).map(id=>esc(LBL[c](byId(c,id)))).join('<br>');
+    if(!(await ask(`<h2>Supprimer ${ids.length} élément${ids.length>1?'s':''} ?</h2><p>${names}${ids.length>6?'<br>… et '+(ids.length-6)+' autre'+(ids.length-6>1?'s':''):''}</p><p>Cette suppression est définitive.</p>`,'Supprimer',true)))return;
+    let k=0;toast('Suppression en cours…');
+    for(const id of ids){const r=byId(c,id);try{if(c==='documents'&&r&&r.assetId&&assets){try{await assets.delete(r.assetId)}catch(_){}}if(!db){S[c]=S[c].filter(x=>x.id!==id)}else await db.collection(c).doc(id).delete();if(c==='visites')for(const t of ['vprev-'+id,'vret-'+id,'vveil-'+id,'vpiece-'+id,'vrel-'+id,'avis-v-'+id])if(byId('taches',t)&&db){try{await db.collection('taches').doc(t).delete()}catch(_){}}k++}catch(_){}await new Promise(r2=>setTimeout(r2,50))}
+    logAct('a supprimé',c,'',k+' '+E[c].title.toLowerCase());ui.sel[c]=new Set();rerender();toast(k+' élément'+(k>1?'s':'')+' supprimé'+(k>1?'s':''));return}
+  if(ds.a){ui.agent=ds.a;try{localStorage.setItem('lc_agent',ui.agent)}catch(_){}render();return}
+  if(ds.iam){if(meId)await setIdentity(ds.iam);return}
+  if(ds.close){closeRec();return}
+  if(ds.save){saveRec(el);return}
+  if(ds.del){if(!D)return;const{c,id}=D;const r=byId(c,id);if(await ask(`<h2>Supprimer ${esc(E[c].one==='acquéreur'?'cette recherche':'cet élément')} ?</h2><p><b>${esc(LBL[c](r))}</b> sera supprimé définitivement.${c==='contacts'?' Les biens, visites et ventes liés resteront, sans ce contact.':''}</p>`,'Supprimer',true)){if(c==='documents'&&r.assetId&&assets){try{await assets.delete(r.assetId)}catch(_){}}await removeRec(c,id);closeRec();toast('Supprimé')}return}
+  if(ds.new){let pr={};try{pr=ds.preset?JSON.parse(ds.preset):{}}catch(_){}if(D&&D.id){closeRec()}openRec(ds.new,null,pr);return}
+  if(ds.open&&ds.id){e.preventDefault();$('#gres').classList.remove('on');$('#gq').value='';if(D&&D.id===ds.id)return;openRec(ds.open,ds.id);return}
+  if(ds.go){location.hash=ds.go;return}
+  if(ds.fset){const[c,k,v]=ds.fset.split('|');ui.f[c]=Object.assign({},ui.f[c],{[k]:ui.f[c]&&ui.f[c][k]===v?'':v});render();return}
+  if(ds.day){if(t.closest('.ev'))return;if(canWrite)openRec('rdv',null,{date:ds.day});return}
+  if(ds.tdone){const x=byId('taches',ds.tdone);if(x&&canWrite){await put('taches',x.id,{statut:'Terminé'});toast('Tâche terminée')}return}
+  if(ds.xls){exportXLS(ds.xls);return}if(ds.pdf){exportPDF(ds.pdf);return}if(ds.xlsall){exportAll();return}
+  if(ds.backup){const o={};COLS.forEach(c=>o[c]=S[c]);o.config=CFG;saveFile(`la-cabane-sauvegarde-${today()}.json`,JSON.stringify(o,null,1));return}
+  if(ds.imp){const f=await pickFiles(ds.imp==='contacts'?'.xlsx,.xls,.csv,.vcf,text/vcard,text/x-vcard':'.xlsx,.xls,.csv',false);if(f[0]){if(/\.vcf$/i.test(f[0].name)||/vcard/i.test(f[0].type))importVcf(f[0]);else importFile(ds.imp,f[0])}return}
+  if(ds.fiche){if(ds.fiche==='new'){openFiche(null,{});return}if(D&&D.c==='mandats'){const id=D.id;closeRec();openFiche(id);return}if(D&&D.c==='biens'){const id=D.id,m=S.mandats.find(x=>x.bienId===id);closeRec();openFiche(m?m.id:null,{bienId:id});return}return}
+  if(ds.mpdf){const pr={};if(D&&D.c==='biens')pr.bienId=D.id;if(D&&D.c==='mandats'){const m=byId('mandats',D.id);pr.bienId=m&&m.bienId;pr.mandatId=D.id}importMandatPdf(pr);return}
+  if(ds.finper){const[a,b]=ds.finper.split('|');ui.fin.y=a;ui.fin.m=b||'';render();scrollTo({top:0,behavior:'smooth'});return}
+  if(ds.oldsale){openRec('biens',null,{statut:'Vendu',agent:ui.agent==='Tout'?defAgent():ui.agent,dateVente:'',honoPct:4});return}
+  if(ds.upload==='photos'){uploadPhotos();return}
+  if(ds.upload==='docs'){let pr={};try{pr=JSON.parse(ds.preset||'{}')}catch(_){}uploadDoc(pr);return}
+  if(ds.cover!=null&&D){const b=byId('biens',D.id);const ph=[...(b.photos||[])];const[x]=ph.splice(+ds.cover,1);ph.unshift(x);await put('biens',D.id,{photos:ph},{log:false});return}
+  if(ds.unphoto!=null&&D){if(!(await ask('<h2>Retirer cette photo ?</h2>','Retirer',true)))return;const b=byId('biens',D.id);const ph=[...(b.photos||[])];const[x]=ph.splice(+ds.unphoto,1);await put('biens',D.id,{photos:ph},{log:false});if(assets&&x){try{await assets.delete(x)}catch(_){}}return}
+  if(ds.hist&&D){const txt=$('#hTxt').value.trim();if(!txt)return toast('Écrivez ce qui s\'est dit');const c=byId('contacts',D.id);const d=$('#hDate').value||today();await put('contacts',D.id,{historique:[...(c.historique||[]),{d,type:$('#hType').value,txt,par:meAgent()||''}],dernierContact:!c.dernierContact||d>c.dernierContact?d:c.dernierContact});toast('Échange ajouté');return}
+  if(ds.act&&D){const r=byId(D.c,D.id);
+    if(ds.act==='point'){const f=$('#dForm');f.elements.dernierPoint.value=today();const j=f.elements.journal;j.value=dfr(today())+' – Point vendeur : \n'+j.value;j.closest('details').open=true;j.focus();j.setSelectionRange(dfr(today()).length+18,dfr(today()).length+18);toast('Notez l\'échange puis Enregistrer');return}
+    if(ds.act==='fichepdf'){fichePDF(r);return}
+    if(ds.act==='qr'){showQr(r);return}
+    if(ds.act==='bonvisite'){bonVisite(r);return}
+    if(ds.act==='mailnot'){openMailNotaire(r);return}
+    if(ds.act==='dictee'){openDictee(r);return}
+    if(ds.act==='avis'){openAvis(r);return}
+    if(ds.act==='bilan'){const m=D.c==='mandats'?r:byId('mandats',r.id.replace(/^bilan2?-/,''));if(m)bilanMandat(m);return}
+    if(ds.act==='msgveille'){msgVeille(D.c==='taches'?byId('visites',r.id.slice(6)):r,D.c==='taches'?r.id:null);return}
+    if(ds.act==='tdone'){await put('taches',r.id,{statut:'Terminé'});closeRec();toast('Tâche terminée');return}
+    if(ds.act==='est2bien'){const ct=byId('contacts',r.contactId);const pr={adresse:r.adresse,ville:r.ville,statut:r.prixConseille?'Estimé':'À estimer',prix:r.prixConseille||'',vendeurs:r.contactId?[r.contactId]:[],agent:r.agent};closeRec();openRec('biens',null,pr);return}
+    if(ds.act==='est2mandat'){const pr={bienId:r.bienId||'',vendeurId:r.contactId||'',prix:r.prixConseille||'',agent:r.agent,etat:'À signer'};if(r.statut!=='Mandat obtenu')await put('estimations',r.id,{statut:'Mandat obtenu'},{log:false});closeRec();openRec('mandats',null,pr);return}
+    if(ds.act==='rgpd'){const o={contact:r,biens:S.biens.filter(b=>(b.vendeurs||[]).includes(r.id)),recherches:S.recherches.filter(x=>x.contactId===r.id),estimations:S.estimations.filter(x=>x.contactId===r.id),visites:S.visites.filter(x=>x.acquereurId===r.id),transactions:S.transactions.filter(x=>x.acquereurId===r.id||x.vendeurId===r.id),rendezvous:S.rdv.filter(x=>x.contactId===r.id),documents:S.documents.filter(x=>x.contactId===r.id).map(d=>({nom:d.nom,categorie:d.categorie}))};saveFile(`donnees-${norm(cName(r)).replace(/\W+/g,'-')}.json`,JSON.stringify(o,null,1));return}}
+  if(ds.unref!=null){const box=el.closest('[data-refs]');const inp=box.querySelector('input');const arr=JSON.parse(inp.value||'[]').filter(x=>x!==ds.unref);inp.value=JSON.stringify(arr);el.closest('.rc').remove();return}
+  if(ds.tag!=null){const box=el.closest('[data-tags]');const inp=box.querySelector('input');let arr=JSON.parse(inp.value||'[]');arr=arr.includes(ds.tag)?arr.filter(x=>x!==ds.tag):[...arr,ds.tag];inp.value=JSON.stringify(arr);el.setAttribute('aria-pressed',arr.includes(ds.tag));return}
+  if(ds.pmode){ui.pv.mode=ds.pmode;render();return}
+  if(ds.step){const x=byId('transactions',ds.step);const i=ETAPES.indexOf(x.etape)+ +ds.dir;if(i>=0&&i<ETAPES.length)moveEtape(x.id,ETAPES[i]);return}
+  if(ds.cmode){ui.cal.mode=ds.cmode;render();return}
+  if(ds.cnav!=null){const c=ui.cal,k=+ds.cnav;if(!k)c.d=today();else if(c.mode==='mois'){const d=new Date(c.d+'T12:00:00');d.setMonth(d.getMonth()+k,1);c.d=ymd(d)}else c.d=addTo(c.d,k*(c.mode==='semaine'?7:1));render();return}
+  if(ds.ftab){ui.fin.tab=ds.ftab;render();return}
+  if(ds.kmag){kmDepuisAgenda(true);return}
+  if(ds.savecom){const box=document.querySelector('[data-com]');CFG.reglages=Object.assign({},CFG.reglages,{commun:{renoM2:+box.querySelector('[name=renoM2]').value||1500,recoPlafond:+box.querySelector('[name=recoPlafond]').value||1000}});try{await db.doc('config/reglages').set(CFG.reglages);toast('Réglages enregistrés')}catch(_){toast('Enregistrement impossible')}return}
+  if(ds.savereg){const g=ds.savereg,box=document.querySelector(`[data-reg="${g}"]`),v={};Object.keys(DEF_REG).forEach(k=>{const el=box.querySelector(`[name=${k}]`);if(!el)return;v[k]=STR_REG.has(k)?el.value.trim():(+el.value||0)});CFG.reglages=Object.assign({},CFG.reglages,{[g]:v});try{await db.doc('config/reglages').set(CFG.reglages);toast('Réglages enregistrés')}catch(_){toast('Enregistrement impossible')}return}
+  if(ds.web){importWeb();return}
+  if(ds.sync3g){sync3g(true);return}
+  if(ds.imp3g){import3gFile();return}
+  if(ds.rsph!=null){RS.photo=+ds.rsph;render();return}
+  if(ds.rsfile){const f=(await pickFiles('image/jpeg,image/png,image/webp',false))[0];if(f){RS.src=URL.createObjectURL(f);RS.srcName=f.name;render()}return}
+  if(ds.rsnofile){RS.src='';RS.srcName='';render();return}
+  if(ds.rsdl){const cv=$('#rsCanvas');if(!cv||!rsSource())return toast('Choisissez d\'abord une photo');cv.toBlob(bl=>{const b=byId('biens',RS.bienId);saveFile(`cabane-${norm((b&&(b.g3mandat||b.ville))||'photo').replace(/\W+/g,'-')}.jpg`,bl)},'image/jpeg',0.92);return}
+  if(ds.rssave){const cv=$('#rsCanvas');if(!cv||!rsSource()||!assets)return;cv.toBlob(async bl=>{try{const up=await assets.upload(bl,{type:'image/jpeg'});const b=byId('biens',RS.bienId);await put('biens',b.id,{photos:[...(b.photos||[]),up.id]},{log:false});toast('Image ajoutée aux photos du bien')}catch(e){toast(upErr(e))}},'image/jpeg',0.92);return}
+  if(ds.rsgen){rsGenerate(!!RS.desc);return}
+  if(ds.rscopy){const t=$('#rsDesc').value;if(!t)return;try{await navigator.clipboard.writeText(t);toast('Texte copié')}catch(_){toast('Copie refusée : sélectionnez le texte et copiez-le')}return}
+  if(ds.rskeep){const b=byId('biens',RS.bienId);if(b){await put('biens',b.id,{postReseaux:$('#rsDesc').value},{log:false});toast('Texte enregistré sur la fiche du bien')}return}
+  if(ds.install){installApp();return}
+  if(ds.notif&&desk&&desk.permissions){try{const r=await desk.permissions.request(['notifications']);notifOK=r.notifications==='granted';toast(notifOK?'Rappels activés':'Notifications refusées')}catch(_){toast('Impossible d\'activer les notifications')}return}
+});
+document.addEventListener('change',e=>{const t=e.target,ds=t.dataset;
+  if(D&&D.c==='visites'&&t.name==='acquereurId'&&t.value){const c=byId('contacts',t.value),f=$('#dForm');if(c&&f){if(!f.elements.email.value)f.elements.email.value=c.email||'';if(!f.elements.tel.value)f.elements.tel.value=c.tel||'';}}
+  if(D&&D.c==='visites'&&t.name==='bienId'){const f=$('#dForm');if(f&&f.elements.adresseBien)f.elements.adresseBien.value=adrBien(t.value)}
+  if(ds.filter){ui.f[ds.filter]=Object.assign({},ui.f[ds.filter],{[ds.k]:t.value});render();return}
+  if(ds.addref&&t.value){const box=t.closest('[data-refs]');const inp=box.querySelector('input');const arr=JSON.parse(inp.value||'[]');if(!arr.includes(t.value)){arr.push(t.value);inp.value=JSON.stringify(arr);const sp=document.createElement('span');sp.className='rc';sp.innerHTML=`${esc(lbl(box.dataset.col,t.value))}<button type="button" data-unref="${esc(t.value)}" aria-label="Retirer">×</button>`;box.insertBefore(sp,t)}t.value='';return}
+  if(t.id==='rsBien'){RS.bienId=t.value;RS.photo=0;RS.src='';const b=byId('biens',t.value);RS.desc=b&&b.postReseaux||'';render();return}
+  if(t.id==='rsGrad'){RS.grad=t.checked;drawRS();return}
+  if(t.id==='statP'){ui.stat.p=t.value;render();return}
+  if(t.id==='finY'){ui.fin.y=t.value;render();return}
+  if(t.id==='finM'){ui.fin.m=t.value;render();return}});
+document.addEventListener('input',e=>{const t=e.target;
+  if(t.id==='rsTexte'){RS.texte=t.value;clearTimeout(drawRS.t);drawRS.t=setTimeout(drawRS,150);return}
+  if(t.id==='rsLogo'){RS.logo=+t.value;$('#rsLogoV').textContent=t.value;clearTimeout(drawRS.t);drawRS.t=setTimeout(drawRS,60);return}
+  if(t.id==='rsDesc'){RS.desc=t.value;return}if(t.dataset.q){const c=t.dataset.q;ui.q[c]=t.value;const box=$('#t_'+c);if(box)box.innerHTML=tableHTML(c,rowsOf(c));return}if(t.id==='gq')gsearch(t.value)});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'){if($('#modal').classList.contains('on'))return;if(D)closeRec();$('#gres').classList.remove('on')}
+  if(e.key==='Enter'&&e.target.matches('tr[data-open]'))openRec(e.target.dataset.open,e.target.dataset.id);
+  if((e.metaKey||e.ctrlKey)&&e.key.toLowerCase()==='k'){e.preventDefault();$('#gq').focus()}});
+$('#ov').addEventListener('click',closeRec);
+document.addEventListener('dragstart',e=>{const c=e.target.closest&&e.target.closest('[data-drag]');if(c){e.dataTransfer.setData('text/plain',c.dataset.drag);e.dataTransfer.effectAllowed='move'}});
+document.addEventListener('dragover',e=>{const c=e.target.closest&&e.target.closest('[data-drop]');if(c){e.preventDefault();c.classList.add('dragover')}});
+document.addEventListener('dragleave',e=>{const c=e.target.closest&&e.target.closest('[data-drop]');if(c)c.classList.remove('dragover')});
+document.addEventListener('drop',e=>{const c=e.target.closest&&e.target.closest('[data-drop]');if(c){e.preventDefault();c.classList.remove('dragover');moveEtape(e.dataTransfer.getData('text/plain'),c.dataset.drop)}});
+window.addEventListener('hashchange',()=>{render();window.scrollTo(0,0)});
+
+/* ---------- démarrage ---------- */
+render();
+(async()=>{
+  for(let i=0;i<40&&!window.claude;i++)await new Promise(r=>setTimeout(r,100));
+  const timer=setTimeout(()=>{if(!loaded){loaded=true;render();toast('Connexion lente : les données peuvent être incomplètes.')}},10000);
+  const C=window.claude;
+  if(C){try{db=await C.use('db')}catch(_){}try{userCap=await C.use('user')}catch(_){}try{mcp=await C.use('mcp')}catch(_){}try{assets=await C.use('assets')}catch(_){}try{downloads=await C.use('downloads')}catch(_){}try{rsSample=await C.use('sample')}catch(_){}deskInit()}
+  if(userCap){try{if(await userCap.can('data.write')===false)canWrite=false}catch(_){}try{meId=await userCap.id()}catch(_){}}
+  if(!db){clearTimeout(timer);loaded=true;render();return}
+  const subs=[...COLS.map(c=>['c',c]),['d','reglages'],['d','users'],['d','webImport'],['d','meta'],['d','sync3g'],['d','argumentaires']];let got=0;
+  const done=()=>{if(++got>=subs.length&&!loaded){clearTimeout(timer);loaded=true;render();askIdentity();autoBackup().then(()=>migrate()).then(()=>migrateV3()).then(()=>{setTimeout(importWeb,600);setTimeout(ensureVisitTasks,1500);setTimeout(()=>kmDepuisAgenda(false),2500);setTimeout(ensureBilanTasks,3500);if(window.__WEB&&(!CFG.sync3g||!CFG.sync3g.at||CFG.sync3g.at.slice(0,10)!==today()))setTimeout(()=>sync3g(false),5000)})}};
+  for(const[k,name]of subs){let first=true;const fin=()=>{if(first){first=false;done()}};
+    if(k==='c')db.collection(name).onSnapshot(s=>{S[name]=s.docs.map(d=>Object.assign({},d.data(),{id:d.id}));if(!s.metadata.fromCache)fin();if(loaded)rerender()},er=>{fin();if(er&&er.code==='revoked'){canWrite=false;rerender()}});
+    else db.doc('config/'+name).onSnapshot(d=>{CFG[name]=d.exists?d.data():(['webImport','meta','sync3g','argumentaires'].includes(name)?null:{});if(!d.metadata.fromCache)fin();if(loaded)rerender()},()=>fin())}
+  setInterval(()=>{if(document.visibilityState==='visible')importWeb()},600000);
+  setInterval(checkReminders,60000);setTimeout(checkReminders,5000);
+})();
