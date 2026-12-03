@@ -163,7 +163,7 @@ const S={};COLS.forEach(c=>S[c]=[]);
 const CFG={reglages:{},users:{},webImport:null,meta:null,sync3g:null,argumentaires:null};
 let db=null,userCap=null,mcp=null,assets=null,downloads=null,desk=null;
 let canWrite=true,loaded=false,meId=null;
-const ui={sel:{},agent:'Tout',f:{},q:{},cal:{mode:'mois',d:today()},stat:{p:'annee'},fin:{y:String(new Date().getFullYear()),tab:'depenses'},pv:{}};
+const ui={sel:{},agent:'Tout',f:{},q:{},cal:{mode:matchMedia('(max-width:700px)').matches?'semaine':'mois',d:today()},stat:{p:'annee'},fin:{y:String(new Date().getFullYear()),tab:'depenses'},pv:{}};
 try{const a=localStorage.getItem('lc_agent');if(a)ui.agent=a}catch(e){}
 const byId=(c,id)=>id?S[c].find(r=>r.id===id):null;
 const mine=r=>ui.agent==='Tout'||!r.agent||r.agent===ui.agent;
@@ -375,8 +375,32 @@ function rowsOf(c){
   return S[c].filter(mine).filter(r=>Object.entries(F2).every(([k,v])=>{if(!v)return true;const x=fVal(c,r,k);return Array.isArray(x)?x.includes(v):x===v}))
    .filter(r=>{if(!q)return true;const extra=c==='recherches'||c==='estimations'?cName(byId('contacts',r.contactId)):c==='visites'||c==='transactions'?lbl('contacts',r.acquereurId)+' '+lbl('biens',r.bienId):c==='biens'?(r.vendeurs||[]).map(id=>lbl('contacts',id)).join(' '):'';return norm(Object.values(r).filter(v=>typeof v!=='object').join(' ')+' '+extra).includes(q)})
    .sort(LIST[c].sort)}
+
+/* ---------- affichage téléphone ---------- */
+const isMob=()=>matchMedia('(max-width:700px)').matches;
+const telHref=t=>String(t||'').replace(/[^\d+]/g,'');
+const waHref=t=>{let d=telHref(t);if(d.startsWith('0'))d='33'+d.slice(1);return'https://wa.me/'+d.replace('+','')};
+const qAct=c=>c&&c.tel?`<span class="qa" data-stop="1"><a href="tel:${esc(telHref(c.tel))}" aria-label="Appeler">${ico('phone')}</a><a href="sms:${esc(telHref(c.tel))}" aria-label="SMS">SMS</a><a href="${esc(waHref(c.tel))}" target="_blank" rel="noopener" aria-label="WhatsApp">WA</a></span>`:'';
+const mPhoto=b=>b&&b.photos&&b.photos[0]?`<img class="mph" src="${photoUrl(b.photos[0])}" alt="" loading="lazy">`:'<span class="mph"></span>';
+const MCARD={
+ biens:r=>`${mPhoto(r)}<div class="mg"><b>${esc([r.type,r.pieces?(r.type==='Appartement'?'T'+r.pieces:r.pieces+' p.'):'' ,r.surface?r.surface+' m²':''].filter(Boolean).join(' · ')||'Bien')}</b><div class="sub">${esc(r.ville||'')}${nomsBien(r)?' · '+esc(nomsBien(r)):''}</div><div class="mrow">${n(r.prix)?`<span class="mp">${eur(r.prix)}</span>`:''}${tag(r.statut)}</div></div>`,
+ contacts:r=>`<span class="mav">${esc(((r.prenom||'')[0]||'')+((r.nom||'')[0]||'')).toUpperCase()||'?'}</span><div class="mg"><b>${esc(cName(r))}</b><div class="sub">${esc([r.categorie,r.ville].filter(Boolean).join(' · '))}</div></div>${qAct(r)}`,
+ recherches:r=>{const c=byId('contacts',r.contactId);return`<span class="mav">${esc(((c&&c.prenom||'')[0]||'')+((c&&c.nom||'')[0]||'')).toUpperCase()||'?'}</span><div class="mg"><b>${esc(c?cName(c):'Prospect')}</b><div class="sub">${esc([(r.types||[]).join(', '),(r.villes||[]).slice(0,3).join(', ')].filter(Boolean).join(' · '))}</div><div class="mrow">${n(r.budgetMax)?`<span class="mp">≤ ${eur(r.budgetMax)}</span>`:''}</div></div>${qAct(c)}`},
+ visites:r=>{const b=byId('biens',r.bienId),c=byId('contacts',r.acquereurId);return`${mPhoto(b)}<div class="mg"><b>${dfr(r.date)}${r.heure?' · '+esc(r.heure):''}</b><div class="sub">${esc(b?[b.type,b.ville].filter(Boolean).join(' · '):'')}</div><div class="sub">${esc(c?cName(c):'')}</div></div>${qAct(c)}`},
+ mandats:r=>{const b=byId('biens',r.bienId);return`${mPhoto(b)}<div class="mg"><b>Mandat ${esc(r.numero||'')}</b><div class="sub">${esc(b?[b.type,b.ville].filter(Boolean).join(' · '):'')}</div><div class="mrow">${r.type?tag(r.type):''}${r.dateFin?`<span class="sub">fin ${dfr(r.dateFin)}</span>`:''}</div></div>`},
+ estimations:r=>{const c=byId('contacts',r.contactId);return`<span class="mav">€</span><div class="mg"><b>${esc(c?cName(c):'Estimation')}</b><div class="sub">${esc([r.adresse,r.ville].filter(Boolean).join(', '))}</div><div class="mrow">${r.dateRdv?`<span class="sub">RDV ${dfr(r.dateRdv)}${r.heureRdv?' '+esc(r.heureRdv):''}</span>`:''}${r.statut?tag(r.statut):''}</div></div>${qAct(c)}`},
+ taches:r=>`<span class="mav">${r.statut==='Terminé'?'✓':'•'}</span><div class="mg"><b>${esc(r.titre||'')}</b><div class="sub">${r.echeance?`<span class="${r.echeance<today()&&r.statut!=='Terminé'?'late':''}">${dfr(r.echeance)}</span>`:''}</div></div>`};
+function mobileList(c,rows){const f=MCARD[c];const tot=S[c].filter(mine).length,pl=c==='recherches'?'prospects acquéreurs':E[c].title.toLowerCase();
+  return`<div class="cntbar"><b>${nf.format(rows.length)}</b> ${rows.length>1?pl:E[c].one}${rows.length!==tot?` <span class="sub">sur ${nf.format(tot)}</span>`:''}</div><div class="mlist">${rows.map(r=>`<div class="mcard" data-open="${c}" data-id="${esc(r.id)}" tabindex="0">${f(r)}</div>`).join('')}</div>`}
+function mobileChrome(p){const v=$('#view');const f=$('#fab');if(!f)return;const pri=v.querySelector('.ph .acts .pri[data-new], .ph .acts button.pri');
+  const gq=$('#gq');if(gq){gq.dataset.ph=gq.dataset.ph||gq.placeholder;gq.placeholder=isMob()?'Rechercher…':gq.dataset.ph}
+  if(pri&&isMob()){f.hidden=false;f.setAttribute('aria-label',pri.textContent.trim());f.onclick=()=>pri.click()}else f.hidden=true;
+  document.querySelectorAll('#bnav a[data-p]').forEach(a=>a.setAttribute('aria-current',a.dataset.p===p||(a.dataset.p==='plus'&&!['tableau','biens','contacts','agenda','taches'].includes(p))?'page':'false'));
+  const u=urgentCount(),bc=$('#bnav .cnt');if(bc){bc.textContent=u||'';bc.hidden=!u}}
+matchMedia('(max-width:700px)').addEventListener('change',()=>{if(loaded)render()});
 function tableHTML(c,rows){
   if(!rows.length)return`${Object.values(ui.f[c]||{}).some(Boolean)?`<div class="selbar"><span>Filtres actifs</span><button class="ghost sm" data-fclear="${c}">Effacer les filtres</button></div>`:''}<div class="empty">${S[c].filter(mine).length?'Aucun résultat pour ces filtres.':'Aucun élément pour le moment.'+(canWrite?` <br><br><button class="pri" data-new="${c}">${ico('plus')} Ajouter ${E[c].un}</button>`:'')}</div>`;
+  if(isMob()&&MCARD[c])return mobileList(c,rows);
   const L=LIST[c];const sel=ui.sel[c]||(ui.sel[c]=new Set());
   for(const id of [...sel])if(!byId(c,id))sel.delete(id);
   const all=rows.length&&rows.every(r=>sel.has(r.id));
@@ -389,7 +413,8 @@ function listBlock(c,opt={}){
   const L=LIST[c],F2=ui.f[c]||{};
   const inHead=Object.values(FCOL[c]||{});
   const fl=L.filters.map(k=>{const fd=E[c].fields.find(f=>f.k===k);const lab=FLABEL[k]||(fd?fd.l:k);return fSelect(c,k,lab,inHead.includes(k)?'mf':'')}).join('');
-  return`<div class="filters"><input type="search" data-q="${c}" placeholder="Rechercher…" value="${esc(ui.q[c]||'')}" aria-label="Rechercher">${fl}
+  const nAct=Object.values(F2).filter(Boolean).length;
+  return`<div class="filters ${ui.fopen===c?'fopen':''}"><input type="search" data-q="${c}" placeholder="Rechercher…" value="${esc(ui.q[c]||'')}" aria-label="Rechercher"><button class="ghost sm ftog" data-ftog="${c}">Filtres${nAct?' ('+nAct+')':''} ▾</button><span class="fsel">${fl}</span>
    <span style="flex:1"></span><button class="ghost sm" data-xls="${c}">${ico('xls')} Excel</button><button class="ghost sm" data-pdf="${c}">${ico('pdf')} PDF</button>
    ${opt.imp&&canWrite?`<button class="ghost sm" data-imp="${c}">${ico('up')} Importer</button>`:''}${c==='contacts'&&canWrite&&window.__gContacts?`<button class="ghost sm" data-gimp="1">${ico('up')} Google Contacts</button>`:''}</div>
    <div class="tw" id="t_${c}">${tableHTML(c,rowsOf(c))}</div>`}
@@ -442,7 +467,7 @@ function openRec(c,id,preset){
   const dr=$('#drawer');
   dr.innerHTML=`<div class="dh"><div class="t"><div class="sub" style="margin:0 0 4px">${esc(E[c].title)}</div><h2 id="dTitle">${esc(id?LBL[c](r):'Nouveau : '+E[c].one)}</h2><div class="sub" id="dSub">${id?subLine(c,r):''}</div></div><button class="ghost" data-close="1" aria-label="Fermer">${ico('x')}</button></div>
    <div class="db" id="dBody">${id?`<div id="dSyn">${synHTML(c,r)}</div>`:''}${formHTML(c,r,!id)}<div id="dExtra">${id?extraHTML(c,r):''}</div></div>
-   <div class="df">${id&&canWrite?`<button class="ghost" data-del="1" style="color:var(--red)">Supprimer</button>`:''}${id?footActions(c,r):''}<span class="sp"></span><button class="ghost" data-close="1">Fermer</button>${canWrite?`<button class="pri" data-save="1">Enregistrer</button>`:''}</div>`;
+   <div class="df">${id?`<button class="ghost fa-t" type="button" data-fat="1">Actions ▾</button>`:''}<div class="fa-l">${id?footActions(c,r):''}${id&&canWrite?`<button class="ghost" data-del="1" style="color:var(--red)">Supprimer</button>`:''}</div><span class="sp"></span><button class="ghost" data-close="1">Fermer</button>${canWrite?`<button class="pri" data-save="1">Enregistrer</button>`:''}</div>`;
   dr.classList.add('on');$('#ov').classList.add('on');document.body.style.overflow='hidden';
   setTimeout(()=>{const f=dr.querySelector('#dForm input:not([readonly]):not([type=checkbox]),#dForm select');if(f&&!id)f.focus()},60)}
 function closeRec(){$('#drawer').classList.remove('on');$('#ov').classList.remove('on');document.body.style.overflow='';D=null}
@@ -636,9 +661,9 @@ function vTableau(){
   let last='';
   return`${pageHead((meAgent()?`<span class="hello">${av(meAgent(),'lg')}<span>Bonjour ${esc(meAgent())}</span></span>`:'<span class="hello"><span class="duo">'+av('Manon','lg')+av('Nathalie','lg')+'</span><span>Bonjour</span></span>'),esc(jourLong(t)).replace(/^./,m=>m.toUpperCase())+(ui.agent!=='Tout'?' · activité de '+esc(ui.agent):' · Manon et Nathalie'),addBtn('contacts','Nouveau contact')+(canWrite?`<button class="ghost" data-new="biens">${ico('plus')} Nouveau bien</button>`:''))}
   ${remindBanner()}${dupBanner('tableau')}
-  <div class="kpis">${k.map(x=>`<div class="kpi" data-go="${x[2]}"><b>${x[1]}</b><span>${x[0]}</span></div>`).join('')}</div>
-  <div style="margin-bottom:22px">${objCard()}</div>
-  <div class="grid g2">
+  <div class="dash"><div class="dkpi"><div class="kpis">${k.map(x=>`<div class="kpi" data-go="${x[2]}"><b>${x[1]}</b><span>${x[0]}</span></div>`).join('')}</div>
+  <div style="margin-bottom:22px">${objCard()}</div></div>
+  <div class="grid g2 dgrid">
    <div class="card"><h3>Rendez-vous à venir <button class="more" data-go="agenda">Agenda →</button></h3>${ev.length?ev.map(e=>{const sep=e.date!==last?`<div class="sub" style="margin:10px 0 4px;font-weight:600;text-transform:capitalize">${e.date===t?'Aujourd\'hui':esc(jourLong(e.date))}</div>`:'';last=e.date;return sep+evHTML(e)}).join('').replace(/class="ev /g,'style="margin-bottom:4px" class="ev '):'<div class="sub">Aucun rendez-vous dans les 7 prochains jours.</div>'}${g&&g.err&&gErr[g.err]?`<div class="sub" style="margin-top:8px">${esc(gErr[g.err])}</div>`:''}</div>
    <div class="card"><h3>Tâches du jour <button class="more" data-go="taches">Toutes →</button></h3>${tj.length?`<div class="list">${tj.map(x=>`<div class="it"><input type="checkbox" data-tdone="${esc(x.id)}" aria-label="Terminer"><div class="g" data-open="taches" data-id="${esc(x.id)}"><span class="b">${esc(x.titre)}</span> ${x.priorite==='Haute'?tag('Haute'):''}<div class="sub">${esc([lbl('contacts',x.contactId),lbl('biens',x.bienId)].filter(Boolean).join(' · '))}</div></div></div>`).join('')}</div>`:'<div class="sub">Rien de prévu aujourd\'hui.</div>'}</div>
    <div class="card"><h3>Relances en retard <span class="sub" style="font:500 13px Montserrat">${rel.length||''}</span></h3>${rel.length?`<div class="list">${rel.slice(0,10).map(relHTML).join('')}</div>`:'<div class="sub">Aucune relance en retard. Bravo.</div>'}</div>
@@ -646,7 +671,7 @@ function vTableau(){
    <div class="card"><h3>Derniers contacts <button class="more" data-go="contacts">Tous →</button></h3>${lastC.length?`<div class="list">${lastC.map(c=>`<div class="it" data-open="contacts" data-id="${esc(c.id)}"><span class="dot"></span><div class="g"><span class="b">${esc(cName(c))}</span> ${tag(c.categorie)}<div class="sub">${esc([c.origine,dfr(c.creeLe)].filter(Boolean).join(' · '))}</div></div></div>`).join('')}</div>`:'<div class="sub">Aucun contact.</div>'}</div>
    <div class="card"><h3>Biens récemment ajoutés <button class="more" data-go="biens">Tous →</button></h3>${lastB.length?`<div class="list">${lastB.map(b=>{const k2=matchesForBien(b).length;return`<div class="it" data-open="biens" data-id="${esc(b.id)}">${b.photos&&b.photos[0]?`<img class="thumb" src="${photoUrl(b.photos[0])}" alt="">`:'<span class="thumb"></span>'}<div class="g"><span class="b">${esc(b.adresse||b.ref)}</span> ${tag(b.statut)}<div class="sub">${esc([b.ville,b.type].filter(Boolean).join(' · '))} · ${eur(b.prix)}${k2?` · <span class="late">${k2} acquéreur${k2>1?'s':''}</span>`:''}</div></div></div>`}).join('')}</div>`:'<div class="sub">Aucun bien.</div>'}</div>
    <div class="card" style="grid-column:1/-1"><h3>Dernières activités</h3>${lastA.length?`<div class="list">${lastA.map(a=>`<div class="it" ${a.refId&&byId(a.col,a.refId)?`data-open="${esc(a.col)}" data-id="${esc(a.refId)}"`:''}><span class="dot"></span><div class="g">${av(a.agent,'sm')} <span class="b">${esc(a.agent||'Quelqu\'un')}</span> ${esc(a.verbe)} <span class="sub">${esc((E[a.col]||{}).one||'')}</span> ${esc(a.label)}<div class="sub">${new Date(a.t).toLocaleString('fr-FR',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'})}</div></div></div>`).join('')}</div>`:'<div class="sub">Les actions de Manon et Nathalie apparaîtront ici.</div>'}</div>
-  </div>`}
+  </div></div>`}
 function relancesDues(){
   const t=today(),R=[];
   S.contacts.filter(mine).forEach(c=>{if(c.relance&&c.relance<=t)R.push({d:c.relance,k:'Relance contact',l:cName(c),s:c.tel||c.email||'',col:'contacts',id:c.id})});
@@ -710,7 +735,7 @@ function vAgenda(){
   if(c.mode==='mois'){const days=[...Array(42)].map((_,i)=>addTo(a,i));const mo=c.d.slice(0,7);
     body=`<div class="cal">${['lun.','mar.','mer.','jeu.','ven.','sam.','dim.'].map(x=>`<div class="dh2">${x}</div>`).join('')}${days.map(d=>{const E2=ev.filter(e=>e.date===d);return`<div class="day ${d.slice(0,7)!==mo?'out':''} ${d===t?'today':''} ${E2.length?'has':''}" data-day="${d}"><span class="n">${+d.slice(8)}</span>${E2.slice(0,4).map(e=>evHTML(e)).join('')}${E2.length>4?`<span class="sub">+${E2.length-4}</span>`:''}</div>`}).join('')}</div>`}
   else{const days=c.mode==='jour'?[c.d]:[...Array(7)].map((_,i)=>addTo(a,i));
-    body=`<div class="week" style="${c.mode==='jour'?'grid-template-columns:1fr':''}">${days.map(d=>{const E2=ev.filter(e=>e.date===d);return`<div class="wd ${d===t?'today':''}" data-day="${d}"><h4 style="text-transform:capitalize">${esc(new Date(d+'T12:00:00').toLocaleDateString('fr-FR',{weekday:'short',day:'numeric',month:'short'}))}</h4>${E2.map(e=>evHTML(e)+(c.mode==='jour'&&e.sub?`<div class="sub" style="margin:-2px 0 8px 8px">${esc(e.sub)}${e.agent?' · '+esc(e.agent):''}</div>`:'')).join('')||'<div class="sub">—</div>'}</div>`}).join('')}</div>`}
+    body=`<div class="week" style="${c.mode==='jour'?'grid-template-columns:1fr':''}">${days.map(d=>{const E2=ev.filter(e=>e.date===d);return`<div class="wd ${d===t?'today':''} ${E2.length||d===t?'':'vide'}" data-day="${d}"><h4 style="text-transform:capitalize">${esc(new Date(d+'T12:00:00').toLocaleDateString('fr-FR',{weekday:'short',day:'numeric',month:'short'}))}</h4>${E2.map(e=>evHTML(e)+(c.mode==='jour'&&e.sub?`<div class="sub" style="margin:-2px 0 8px 8px">${esc(e.sub)}${e.agent?' · '+esc(e.agent):''}</div>`:'')).join('')||'<div class="sub">—</div>'}</div>`}).join('')}</div>`}
   return pageHead('Agenda','Rendez-vous, visites, estimations, compromis et actes. Cliquez sur un jour pour ajouter un rendez-vous.',addBtn('rdv','Nouveau rendez-vous'))+bar+body}
 
 /* ---------- annonces (rédaction pour les sites de diffusion) ---------- */
@@ -917,6 +942,7 @@ function render(){
   if(qa){const e=v.querySelector(`[data-q="${qa}"]`);if(e){e.focus();try{e.setSelectionRange(pos,pos)}catch(_){}}}
   if(p==='reseaux')drawRS();
   if(p==='parametres')backupCard();
+  mobileChrome(p);
   deskBadge()}
 let rrT=null;function rerender(){clearTimeout(rrT);rrT=setTimeout(()=>{const busy=$('#modal').classList.contains('on')||(page()==='reseaux'&&document.activeElement&&document.activeElement.closest&&document.activeElement.closest('#rsPanel'));if(!busy)render();refreshRec()},60)}
 function remindBanner(){const r=dueSoon();return r.length?`<div class="banner"><span class="g"><b>Bientôt :</b> ${r.map(e=>`${esc(e.heure)} ${esc(e.title)}`).join(' · ')}</span></div>`:''}
@@ -1508,7 +1534,8 @@ function dupPairs(){const C=S.contacts,ign=new Set((CFG.meta&&CFG.meta.notDup)||
 let dupCache={at:0,v:[]};const dups=()=>{if(Date.now()-dupCache.at>3000){dupCache={at:Date.now(),v:dupPairs()}}return dupCache.v};
 function dupBanner(where){const P=dups();if(!P.length)return'';
   if(where==='tableau')return`<div class="banner"><span class="g"><b>${P.length} doublon${P.length>1?'s':''} possible${P.length>1?'s':''}</b> dans les contacts (même téléphone, même e-mail ou nom proche).</span><button class="sm" data-go="contacts">Vérifier</button></div>`;
-  return`<div class="card" style="margin-bottom:16px"><h3>Doublons possibles <span class="sub" style="font:500 13px Montserrat">${P.length}</span></h3><div class="list">${P.slice(0,15).map(p=>`<div class="it"><span class="dot r"></span><div class="g"><span class="b" data-open="contacts" data-id="${esc(p.a.id)}" style="cursor:pointer">${esc(cName(p.a))}</span> ↔ <span class="b" data-open="contacts" data-id="${esc(p.b.id)}" style="cursor:pointer">${esc(cName(p.b))}</span><div class="sub">${esc(p.r.join(', '))} · ${esc([p.a.tel||p.a.email,p.b.tel||p.b.email].filter(Boolean).join(' / '))}</div></div>${canWrite?`<button class="pri sm" data-merge="${esc(p.k)}">Fusionner</button><button class="ghost sm" data-notdup="${esc(p.k)}">Pas un doublon</button>`:''}</div>`).join('')}</div>${P.length>15?`<div class="sub" style="margin-top:6px">… et ${P.length-15} autre(s).</div>`:''}</div>`}
+  if(!ui.dupOpen)return`<div class="banner"><span class="g"><b>${P.length} doublon${P.length>1?'s':''} possible${P.length>1?'s':''}</b> dans les contacts.</span><button class="sm" data-dupopen="1">Voir et fusionner</button></div>`;
+  return`<div class="card" style="margin-bottom:16px"><h3>Doublons possibles <span class="sub" style="font:500 13px Montserrat">${P.length}</span> <button class="more" data-dupopen="0">Masquer</button></h3><div class="list">${P.slice(0,15).map(p=>`<div class="it"><span class="dot r"></span><div class="g"><span class="b" data-open="contacts" data-id="${esc(p.a.id)}" style="cursor:pointer">${esc(cName(p.a))}</span> ↔ <span class="b" data-open="contacts" data-id="${esc(p.b.id)}" style="cursor:pointer">${esc(cName(p.b))}</span><div class="sub">${esc(p.r.join(', '))} · ${esc([p.a.tel||p.a.email,p.b.tel||p.b.email].filter(Boolean).join(' / '))}</div></div>${canWrite?`<button class="pri sm" data-merge="${esc(p.k)}">Fusionner</button><button class="ghost sm" data-notdup="${esc(p.k)}">Pas un doublon</button>`:''}</div>`).join('')}</div>${P.length>15?`<div class="sub" style="margin-top:6px">… et ${P.length-15} autre(s).</div>`:''}</div>`}
 const REF_ONE=['contactId','vendeurId','acquereurId','recommandePar','partenaireId','apporteurId'],REF_MANY=['vendeurs','mandants','partenaires','envoyeA'];
 async function mergeContacts(keepId,dropId){const k=byId('contacts',keepId),d=byId('contacts',dropId);if(!k||!d)return;
   const up={};for(const[f,v]of Object.entries(d)){if(['id','creeLe','creePar','maj','majPar','historique','notes'].includes(f))continue;if((k[f]==null||k[f]===''||(Array.isArray(k[f])&&!k[f].length))&&v!=null&&v!=='')up[f]=v}
@@ -2240,6 +2267,7 @@ async function importFiches(rows){let k=0,miss=0;
 function g3Banner(){
   const last=CFG.sync3g&&CFG.sync3g.at?new Date(CFG.sync3g.at):null;
   const when=last?last.toLocaleDateString('fr-FR',{day:'2-digit',month:'2-digit'})+' à '+last.toLocaleTimeString('fr-FR',{hour:'2-digit',minute:'2-digit'})+(CFG.sync3g.par?' par '+esc(CFG.sync3g.par):''):'jamais';
+  if(window.__WEB)return`<div class="banner i"><span class="g"><b>Annonces 3G</b> : mises à jour automatiquement (dernière fois le ${when}). <span id="g3Status">${esc(g3Msg)}</span></span>${canWrite?`<button class="sm" data-sync3g="1">Mettre à jour</button>`:''}</div>`;
   return`<div class="banner i"><span class="g"><b>Annonces 3G IMMO</b> : dernière synchronisation ${when}. <span id="g3Status">${esc(g3Msg)}</span><br><span class="sub">Pour mettre à jour : 1. ouvrez le flux 3G (et 1 bis. les fiches du site pour les % d'honoraires), 2. enregistrez chaque page qui s'affiche (Cmd + S), 3. importez le ou les fichiers ici. Vos ajouts dans le CRM sont conservés.</span></span>${canWrite?`<a class="btn" href="${esc(G3_LINK)}" target="_blank" rel="noopener" data-stop="1">1. Ouvrir le flux 3G</a><a class="btn" href="${esc(G3_VENTES)}" target="_blank" rel="noopener" data-stop="1" title="Biens vendus enregistrés sur le site">1 ter. Ouvrir les ventes du site</a><a class="btn" href="${esc(G3_FICHES)}" target="_blank" rel="noopener" data-stop="1" title="Pourcentage d'honoraires et adresse saisis sur le site">1 bis. Ouvrir les fiches du site</a><button class="pri sm" data-imp3g="1">${ico('up')} 3. Importer le fichier 3G</button>`:''}</div>`}
 
 /* ---------- Gmail : demandes du site ---------- */
@@ -2316,7 +2344,9 @@ document.addEventListener('click',async e=>{
   const t=e.target;
   if(t.closest('[data-stop]'))return;
   if(!t.closest('.gsearch'))$('#gres').classList.remove('on');
-  if(t.closest('#burger')){$('#side').classList.toggle('on');return}
+  if($('#side').classList.contains('on')&&!t.closest('#side')&&!t.closest('#burger')&&!t.closest('#bnavPlus')){$('#side').classList.remove('on')}
+  if(t.closest('#burger')||t.closest('#bnavPlus')){e.preventDefault&&e.preventDefault();$('#side').classList.toggle('on');return}
+  if(t.closest('[data-fat]')){t.closest('.df').classList.toggle('fa-on');return}
   if(t.closest('#side a'))$('#side').classList.remove('on');
   const el=t.closest('button,[data-open],[data-go],[data-day],[data-href],[data-fset],[data-finper],input[type=checkbox]');if(!el)return;
   const ds=el.dataset;
@@ -2377,6 +2407,8 @@ document.addEventListener('click',async e=>{
   if(ds.pmode){ui.pv.mode=ds.pmode;render();return}
   if(ds.step){const x=byId('transactions',ds.step);const i=ETAPES.indexOf(x.etape)+ +ds.dir;if(i>=0&&i<ETAPES.length)moveEtape(x.id,ETAPES[i]);return}
   if(ds.cmode){ui.cal.mode=ds.cmode;render();return}
+  if(ds.ftog){ui.fopen=ui.fopen===ds.ftog?'':ds.ftog;render();return}
+  if(ds.dupopen!=null){ui.dupOpen=ds.dupopen==='1';render();return}
   if(ds.cnav!=null){const c=ui.cal,k=+ds.cnav;if(!k)c.d=today();else if(c.mode==='mois'){const d=new Date(c.d+'T12:00:00');d.setMonth(d.getMonth()+k,1);c.d=ymd(d)}else c.d=addTo(c.d,k*(c.mode==='semaine'?7:1));render();return}
   if(ds.ftab){ui.fin.tab=ds.ftab;render();return}
   if(ds.kmag){kmDepuisAgenda(true);return}

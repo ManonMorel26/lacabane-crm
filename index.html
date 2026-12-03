@@ -224,6 +224,44 @@ pre,.scroll{overflow-x:auto}
  table{font-size:13.5px}.stack thead{display:none}.stack tr{display:grid;padding:10px 12px;border-bottom:1px solid var(--line)}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:7.5em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7em;margin-inline-start:-7.5em;color:var(--muted);font-size:12.5px}.stack td:empty{display:none}.stack td.cbx{padding-inline-start:0}.stack td.cbx::before{display:none}
  .bars .r{grid-template-columns:7em 1fr 4.5em}
 }
+.bnav,.fab,.fa-t,.ftog{display:none}.fa-l{display:contents}.fsel{display:contents}.dash{display:flex;flex-direction:column}
+.mlist{display:flex;flex-direction:column;gap:8px}
+.mcard{display:flex;gap:12px;align-items:center;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:10px 12px;cursor:pointer;min-height:64px}
+.mcard:active{background:var(--soft)}
+.mcard .mg{flex:1;min-width:0}.mcard .mg b{display:block;font-size:15px;line-height:1.3;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.mcard .mg .sub{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.mcard .mrow{display:flex;gap:8px;align-items:center;margin-top:4px;flex-wrap:wrap}.mcard .mp{font-weight:700;color:var(--navy)}
+.mph{width:68px;height:56px;border-radius:10px;object-fit:cover;background:var(--soft);flex:none;display:block}
+.mav{width:42px;height:42px;border-radius:50%;background:var(--skySoft);color:var(--acc);display:flex;align-items:center;justify-content:center;font-weight:700;flex:none}
+.qa{display:flex;gap:6px;flex:none}.qa a{display:flex;align-items:center;justify-content:center;min-width:38px;height:38px;border-radius:10px;background:var(--soft);color:var(--navy);font:700 11px Montserrat;text-decoration:none}.qa a svg{width:18px;height:18px;stroke:currentColor;fill:none;stroke-width:1.7}
+@media(max-width:700px){
+ body{padding-bottom:calc(68px + env(safe-area-inset-bottom))}
+ .burger,.mlogo{display:none!important}
+ .top{position:sticky;top:0;z-index:20;background:var(--bg);padding:8px 12px;gap:8px;flex-wrap:nowrap}
+ .gsearch{order:0;flex:1;flex-basis:auto}
+ #agentSeg button{padding:4px;font-size:0;gap:0}#agentSeg button[data-a="Tout"]{font-size:12px;padding:4px 8px}#agentSeg .av.sm{width:26px;height:26px;margin:0}
+ .content{padding:12px 12px 90px}
+ .ph{margin-bottom:10px}.ph h1{font-size:24px}.ph p{display:none}.ph .acts{display:none}
+ .filters .ghost.sm[data-xls],.filters .ghost.sm[data-pdf]{display:none}
+ .bnav{display:flex;position:fixed;left:0;right:0;bottom:0;z-index:30;background:var(--card);border-top:1px solid var(--line);padding:6px 4px calc(6px + env(safe-area-inset-bottom));justify-content:space-around}
+ .bnav a{flex:1;display:flex;flex-direction:column;align-items:center;gap:2px;font:600 11px Montserrat;color:var(--muted);text-decoration:none;padding:4px 0;position:relative;border-radius:10px}
+ .bnav a svg{width:24px;height:24px;stroke:currentColor;fill:none;stroke-width:1.6}
+ .bnav a[aria-current="page"]{color:var(--navy)}.bnav a[aria-current="page"] svg{stroke-width:2.2}
+ .bnav .cnt{position:absolute;top:0;left:56%;background:var(--red);color:#fff;border-radius:999px;font-size:10px;padding:1px 5px}
+ .fab{display:flex;position:fixed;right:16px;bottom:calc(80px + env(safe-area-inset-bottom));z-index:31;width:58px;height:58px;border-radius:50%;background:var(--navy);color:#fff;border:0;align-items:center;justify-content:center;box-shadow:0 8px 24px #00205455}
+ .fab[hidden]{display:none}.fab svg{width:28px;height:28px;stroke:#fff;fill:none;stroke-width:2.2}
+ .drawer{width:100%!important;max-width:none!important;border-radius:0}
+ .side{z-index:35;width:82vw!important}
+ .df{position:sticky;bottom:0;flex-wrap:wrap;background:var(--card)}
+ .fa-t{display:inline-flex}.df .fa-l{display:none;width:100%;order:9;flex-direction:column;gap:8px;padding-top:8px}.df.fa-on .fa-l{display:flex}.df .fa-l>*{width:100%;justify-content:center}
+ .modal .box{width:100%!important;max-width:none!important;max-height:100vh;border-radius:16px 16px 0 0;align-self:flex-end}
+ input,select,textarea{font-size:16px!important}
+ button,.btn{min-height:42px}
+ .kpis{grid-template-columns:1fr 1fr}
+ .dkpi{order:2;margin-top:18px}
+ .ftog{display:inline-flex}.filters .fsel{display:none}.filters.fopen .fsel{display:flex;flex-wrap:wrap;gap:8px;width:100%}.filters{flex-wrap:wrap}.filters input[type=search]{flex:1 1 150px;min-width:150px;max-width:none;width:auto!important}.filters [data-imp],.filters [data-gimp]{display:none}
+ .week .wd.vide{display:none}
+ .filters .seg{flex-wrap:wrap;flex:0 1 auto;max-width:100%}
+}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
 </style>
 <script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;{const h=c.closest('table').rows[0].cells[i];c.dataset.l=h?(h.dataset.label||h.textContent):''}}}).observe(document,{childList:true,subtree:true})</script>
@@ -256,15 +294,24 @@ pre,.scroll{overflow-x:auto}
     <main class="content" id="view"><div class="empty">Chargement de vos données…</div></main>
   </div>
 </div>
+<nav class="bnav" id="bnav" aria-label="Navigation principale">
+ <a href="#tableau" data-p="tableau"><svg viewBox="0 0 24 24"><path d="M4 11.5 12 5l8 6.5V19a1 1 0 0 1-1 1h-4.5v-5h-5v5H5a1 1 0 0 1-1-1z"/></svg>Accueil</a>
+ <a href="#biens" data-p="biens"><svg viewBox="0 0 24 24"><rect x="4" y="5" width="16" height="14" rx="2.5"/><path d="M4 15l4.5-4 3.5 3 3-2.5L20 15"/><circle cx="15.5" cy="9" r="1.3"/></svg>Biens</a>
+ <a href="#contacts" data-p="contacts"><svg viewBox="0 0 24 24"><circle cx="12" cy="8.5" r="3.5"/><path d="M5 19.5c1-3.5 3.8-5 7-5s6 1.5 7 5"/></svg>Contacts</a>
+ <a href="#agenda" data-p="agenda"><svg viewBox="0 0 24 24"><rect x="4" y="5.5" width="16" height="14" rx="2.5"/><path d="M4 10h16M8.5 3.5v4M15.5 3.5v4"/></svg>Agenda</a>
+ <a href="#taches" data-p="taches"><svg viewBox="0 0 24 24"><path d="M5 7l2 2 3.5-3.5M5 15l2 2 3.5-3.5M13.5 8h5.5M13.5 16h5.5"/></svg>Tâches<span class="cnt" hidden></span></a>
+ <a href="#" id="bnavPlus" data-p="plus"><svg viewBox="0 0 24 24"><circle cx="6" cy="12" r="1.4"/><circle cx="12" cy="12" r="1.4"/><circle cx="18" cy="12" r="1.4"/></svg>Plus</a>
+</nav>
+<button class="fab" id="fab" hidden aria-label="Ajouter"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></button>
 <div class="ov" id="ov"></div>
 <aside class="drawer" id="drawer" aria-modal="true" role="dialog" aria-labelledby="dTitle"></aside>
 <div class="modal" id="modal" role="dialog" aria-modal="true"><div class="box" id="mbox"></div></div>
 <div class="toast" id="toast" role="status"></div>
 <input type="file" id="fileIn" hidden>
 <div id="login" hidden></div>
-<script>window.CRM_VERSION='202612031700'</script>
+<script>window.CRM_VERSION='202612031706'</script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
-<script src="config.js?v=202612031700"></script>
-<script src="shim.js?v=202612031700"></script>
+<script src="config.js?v=202612031706"></script>
+<script src="shim.js?v=202612031706"></script>
 </body>
 </html>
