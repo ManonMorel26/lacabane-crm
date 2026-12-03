@@ -308,7 +308,7 @@ const page=()=>{const h=(location.hash||'').slice(1);return PAGES.some(p=>p&&p[0
 function urgentCount(){const t=today();return S.taches.filter(mine).filter(x=>x.statut!=='Terminé'&&x.echeance&&x.echeance<=t).length+S.contacts.filter(mine).filter(c=>c.relance&&c.relance<=t).length+S.visites.filter(mine).filter(v=>v.relance&&v.relance<=t).length+S.actions.filter(mine).filter(a=>a.relance&&a.relance<=t&&a.resultat==='À relancer').length+S.biens.filter(mine).filter(b=>SUIVI_VENDEUR.includes(b.statut)&&nextPoint(b)&&nextPoint(b)<=t).length}
 function renderNav(){
   const p=page(),u=urgentCount();
-  $('#nav').innerHTML=PAGES.map(x=>x?`<a href="#${x[0]}" aria-current="${p===x[0]?'page':'false'}">${ico(x[0])}<span>${x[1]}</span>${x[0]==='taches'&&u?`<span class="cnt">${u}</span>`:''}</a>`:'<div class="navsep"></div>').join('');
+  $('#nav').innerHTML=PAGES.map(x=>x?`<a href="#${x[0]}" aria-current="${p===x[0]?'page':'false'}">${ico(x[0])}<span>${x[1]}</span>${x[0]==='taches'&&u?`<span class="cnt">${u}</span>`:''}</a>`:'<div class="navsep"></div>').join('')+'<div class="navsep"></div><a href="https://lacabane-immo.com/" target="_blank" rel="noopener" title="Ouvrir lacabane-immo.com dans un nouvel onglet"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M3.5 12h17M12 3.5c2.5 2.6 3.6 5.4 3.6 8.5s-1.1 5.9-3.6 8.5c-2.5-2.6-3.6-5.4-3.6-8.5s1.1-5.9 3.6-8.5z"/></svg><span>Mon site ↗</span></a>';
   document.querySelectorAll('#agentSeg button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.a===ui.agent));
   $('#me').innerHTML=meAgent()?av(meAgent())+'<span>'+esc(meAgent())+'</span>':'';
 }
