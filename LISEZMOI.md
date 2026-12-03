@@ -6,9 +6,9 @@ Web app indépendante de Claude : hébergée sur GitHub Pages, données dans Sup
 
 ### 1. Supabase (la base de données)
 1. Ouvrir https://supabase.com → le projet du site (lvvgbfyhtoatcflsskhg) → **SQL Editor**.
-2. Coller le contenu de `supabase.sql`, en remplaçant `EMAIL_DE_MANON` et `EMAIL_DE_NATHALIE` par vos e-mails de connexion, puis **Run**.
-3. **Authentication → Users → Add user → Create new user** : créer Manon et Nathalie (e-mail + mot de passe, cocher « Auto Confirm User »).
-4. **Authentication → URL Configuration** : ajouter l'adresse de la web app dans « Redirect URLs » (pour « Mot de passe oublié »).
+2. Coller le contenu de `supabase.sql` puis **Run** (fait le 3 déc. 2026).
+3. **Authentication → URL Configuration** : `https://manonmorel26.github.io/lacabane-crm/**` ajouté aux « Redirect URLs » (fait).
+4. Première connexion : sur la page de connexion, saisir son e-mail puis « Première connexion : recevoir mon lien » ; ouvrir le lien reçu et choisir son mot de passe.
 
 ### 2. GitHub Pages (l'hébergement, gratuit)
 1. Dépôt public `lacabane-crm` : **Settings → Pages → Deploy from a branch → main / (root)**.
