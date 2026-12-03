@@ -586,6 +586,8 @@ function openWhenReady(c,id,tries=0){if(byId(c,id))return openRec(c,id);if(tries
    ========================================================= */
 /* ---------- événements (agenda) ---------- */
 const gcache={};
+function gcalsOn(){let o={};try{o=JSON.parse(localStorage.getItem('crm_gcals')||'{}')}catch(_){}const me=meAgent();const d={perso:true};for(const ag of Object.keys(GCAL))d[ag]=!me||ag===me;return Object.assign(d,o)}
+function setGcal(k,v){const o=gcalsOn();o[k]=v;try{localStorage.setItem('crm_gcals',JSON.stringify(o))}catch(_){}}
 function eventsBetween(a,b){
   const ev=[];const inR=d=>d&&d>=a&&d<=b;
   S.rdv.filter(mine).forEach(x=>{if(inR(x.date))ev.push({date:x.date,heure:x.heure||'',title:x.titre||x.type,sub:[x.type,lbl('contacts',x.contactId)].filter(Boolean).join(' · '),col:'rdv',id:x.id,agent:x.agent,gid:x.gcalId})});
@@ -593,16 +595,17 @@ function eventsBetween(a,b){
   S.estimations.filter(mine).forEach(x=>{if(inR(x.dateRdv))ev.push({date:x.dateRdv,heure:x.heureRdv||'',title:'Estimation · '+(x.adresse||lbl('contacts',x.contactId)),sub:lbl('contacts',x.contactId),col:'estimations',id:x.id,agent:x.agent,gid:x.gcalId})});
   S.transactions.filter(mine).forEach(x=>{if(inR(x.dateCompromis)&&['Compromis en préparation','Offre acceptée'].includes(x.etape))ev.push({date:x.dateCompromis,heure:'',title:'Compromis · '+lbl('biens',x.bienId),col:'transactions',id:x.id,agent:x.agent});if(inR(x.dateSignature)&&x.etape!=='Vente réalisée'&&x.etape!=='Annulée')ev.push({date:x.dateSignature,heure:'',title:'Acte · '+lbl('biens',x.bienId),col:'transactions',id:x.id,agent:x.agent})});
   const g=gcache[a+'|'+b];const mineG=new Set([...S.rdv,...S.visites,...S.estimations].map(x=>x.gcalId).filter(Boolean));
-  if(g&&g.events)g.events.forEach(e=>{if(!e||e.status==='cancelled'||mineG.has(e.id))return;const st=e.start||{};const d=(st.dateTime||st.date||'').slice(0,10);if(!inR(d))return;ev.push({date:d,heure:st.dateTime?st.dateTime.slice(11,16):'',title:e.summary||'(sans titre)',sub:'Google Agenda',kind:'g',url:typeof e.htmlLink==='string'&&e.htmlLink.startsWith('https://www.google.com/calendar/')?e.htmlLink:''})});
+  const GC=gcalsOn();
+  if(g&&g.events)g.events.forEach(e=>{if(!e||e.status==='cancelled'||mineG.has(e.id)||GC[e._cal||'perso']===false)return;const st=e.start||{};const d=(st.dateTime||st.date||'').slice(0,10);if(!inR(d))return;ev.push({date:d,heure:st.dateTime?st.dateTime.slice(11,16):'',title:e.summary||'(sans titre)',sub:'Google Agenda'+(e._cal&&e._cal!=='perso'?' · Immobilier '+e._cal:''),kind:'g'+(e._cal&&e._cal!=='perso'&&e._cal!==meAgent()?' oth':''),url:typeof e.htmlLink==='string'&&e.htmlLink.startsWith('https://www.google.com/calendar/')?e.htmlLink:''})});
   return ev.sort((x,y)=>(x.date+(x.heure||'00:00')).localeCompare(y.date+(y.heure||'00:00')))}
 async function fetchG(a,b){
   const k=a+'|'+b;if(!mcp||gcache[k]&&(gcache[k].busy||Date.now()-gcache[k].at<300000))return;
   gcache[k]=Object.assign(gcache[k]||{events:[]},{busy:true});
   try{const q={startTime:a+'T00:00:00',endTime:b+'T23:59:00',orderBy:'startTime',pageSize:250},C={cache:{staleTime:120000,gcTime:600000}};
-    const r=await mcp.callTool('Google Calendar','list_events',q,C);let evs=(r.payload&&r.payload.events)||[];
-    for(const cal of Object.values(GCAL)){try{const r2=await mcp.callTool('Google Calendar','list_events',Object.assign({calendarId:cal},q),C);evs=evs.concat((r2.payload&&r2.payload.events)||[])}catch(_){}}
+    const r=await mcp.callTool('Google Calendar','list_events',q,C);let evs=((r.payload&&r.payload.events)||[]).map(e=>Object.assign({},e,{_cal:'perso'}));const calErr={};
+    for(const[ag,cal]of Object.entries(GCAL)){try{const r2=await mcp.callTool('Google Calendar','list_events',Object.assign({calendarId:cal},q),C);evs=evs.concat(((r2.payload&&r2.payload.events)||[]).map(e=>Object.assign({},e,{_cal:ag})))}catch(e2){calErr[ag]=(e2&&e2.code)||'erreur'}}
     const seen=new Set();evs=evs.filter(e=>e&&(!e.id||!seen.has(e.id))&&(seen.add(e.id),true));
-    gcache[k]={events:evs,at:Date.now(),err:''}}
+    gcache[k]={events:evs,at:Date.now(),err:'',calErr}}
   catch(e){gcache[k]={events:gcache[k].events||[],at:Date.now(),err:(e&&e.code)||'upstream_error'}}
   if(['agenda','tableau'].includes(page())&&!$('#modal').classList.contains('on'))render()}
 const gErr={needs_reauth:'Reconnectez Google Agenda dans claude.ai (Paramètres → Connecteurs).',server_not_connected:'Google Agenda n\'est pas connecté pour ce compte.',not_in_manifest:'Accès à Google Agenda non autorisé pour cette page.',approval_required:'Autorisez l\'accès à Google Agenda.',blocked_by_policy:'Google Agenda est bloqué pour ce compte.'};
@@ -699,7 +702,7 @@ function vAgenda(){
   const title=c.mode==='mois'?d0.toLocaleDateString('fr-FR',{month:'long',year:'numeric'}):c.mode==='semaine'?'Semaine du '+dfr(a):jourLong(c.d);
   const bar=`<div class="filters"><div class="seg">${['jour','semaine','mois'].map(m=>`<button data-cmode="${m}" aria-pressed="${c.mode===m}">${m[0].toUpperCase()+m.slice(1)}</button>`).join('')}</div>
    <button class="ghost sm" data-cnav="-1" aria-label="Précédent">←</button><button class="ghost sm" data-cnav="0">Aujourd'hui</button><button class="ghost sm" data-cnav="1" aria-label="Suivant">→</button>
-   <h2 style="margin-left:8px;text-transform:capitalize">${esc(title)}</h2><span style="flex:1"></span><span class="sub">${mcp?(g&&g.err?esc(gErr[g.err]||'Google Agenda injoignable.'):'Google Agenda affiché en gris'):''}</span></div>`;
+   <h2 style="margin-left:8px;text-transform:capitalize">${esc(title)}</h2><span style="flex:1"></span>${mcp?(()=>{const GC=gcalsOn(),ce=(g&&g.calErr)||{};return`<div class="seg" role="group" aria-label="Agendas Google affichés">${[['perso','Mon agenda'],...Object.keys(GCAL).map(ag=>[ag,'Immobilier '+ag])].map(([k2,l])=>`<button data-gcal="${k2}" aria-pressed="${GC[k2]!==false}" title="${ce[k2]?'Agenda non accessible depuis ce compte Google : demandez à '+k2+' de vous le partager.':'Afficher / masquer'}">${esc(l)}${ce[k2]&&GC[k2]!==false?' ⚠':''}</button>`).join('')}</div>`})():''}<span class="sub">${mcp?(g&&g.err?esc(gErr[g.err]||'Google Agenda injoignable.'):'Google Agenda en gris, agenda de '+(meAgent()==='Nathalie'?'Manon':'Nathalie')+' en rouge'):''}</span></div>`;
   let body='';
   if(c.mode==='mois'){const days=[...Array(42)].map((_,i)=>addTo(a,i));const mo=c.d.slice(0,7);
     body=`<div class="cal">${['lun.','mar.','mer.','jeu.','ven.','sam.','dim.'].map(x=>`<div class="dh2">${x}</div>`).join('')}${days.map(d=>{const E2=ev.filter(e=>e.date===d);return`<div class="day ${d.slice(0,7)!==mo?'out':''} ${d===t?'today':''} ${E2.length?'has':''}" data-day="${d}"><span class="n">${+d.slice(8)}</span>${E2.slice(0,4).map(e=>evHTML(e)).join('')}${E2.length>4?`<span class="sub">+${E2.length-4}</span>`:''}</div>`}).join('')}</div>`}
@@ -2194,6 +2197,7 @@ document.addEventListener('click',async e=>{
   if(ds.xls){exportXLS(ds.xls);return}if(ds.pdf){exportPDF(ds.pdf);return}if(ds.xlsall){exportAll();return}
   if(ds.backup){const o={};COLS.forEach(c=>o[c]=S[c]);o.config=CFG;saveFile(`la-cabane-sauvegarde-${today()}.json`,JSON.stringify(o,null,1));return}
   if(ds.gimp){importGoogle();return}
+  if(ds.gcal){setGcal(ds.gcal,el.getAttribute('aria-pressed')!=='true');render();return}
   if(ds.imp){const f=await pickFiles(ds.imp==='contacts'?'.xlsx,.xls,.csv,.vcf,text/vcard,text/x-vcard':'.xlsx,.xls,.csv',false);if(f[0]){if(/\.vcf$/i.test(f[0].name)||/vcard/i.test(f[0].type))importVcf(f[0]);else importFile(ds.imp,f[0])}return}
   if(ds.fiche){if(ds.fiche==='new'){openFiche(null,{});return}if(D&&D.c==='mandats'){const id=D.id;closeRec();openFiche(id);return}if(D&&D.c==='biens'){const id=D.id,m=S.mandats.find(x=>x.bienId===id);closeRec();openFiche(m?m.id:null,{bienId:id});return}return}
   if(ds.mpdf){const pr={};if(D&&D.c==='biens')pr.bienId=D.id;if(D&&D.c==='mandats'){const m=byId('mandats',D.id);pr.bienId=m&&m.bienId;pr.mandatId=D.id}importMandatPdf(pr);return}
