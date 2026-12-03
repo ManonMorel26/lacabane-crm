@@ -2014,6 +2014,27 @@ document.addEventListener('click',e=>{const t=e.target.closest('[data-prost],[da
    Pas d'accès direct aux statistiques Meta/TikTok/LinkedIn : import CSV (Meta Business Suite) ou saisie rapide.
    ========================================================= */
 const RESEAUX=['Instagram','Facebook','TikTok','LinkedIn'],POST_TYPES=['Nouveau bien','Vendu','Sous compromis','Conseil','Coulisses','Témoignage','Autre'];
+
+const RSD={todo:false};
+function rsDiffusion(){const P=S.posts;const RZ=['Instagram','Facebook','LinkedIn'].concat(P.some(p=>p.reseau==='TikTok')?['TikTok']:[]);
+  const biens=S.biens.filter(mine).filter(b=>SUIVI_VENDEUR.includes(b.statut)).sort((a,b)=>String(b.dateEnLigne||'').localeCompare(String(a.dateEnLigne||'')));
+  const has=(b,r)=>P.some(p=>p.bienId===b.id&&p.reseau===r);const reste=b=>['Instagram','Facebook'].some(r=>!has(b,r));
+  const rows=biens.filter(b=>!RSD.todo||reste(b));const nReste=biens.filter(reste).length;
+  const st=b=>{const Q=P.filter(p=>p.bienId===b.id);const o={v:0,l:0,c:0,e:0,last:''};Q.forEach(p=>{o.v+=n(p.vues);o.l+=n(p.likes);o.c+=n(p.commentaires);o.e+=n(p.partages);if(String(p.date)>o.last)o.last=p.date});return o};
+  const T={v:0,l:0,c:0,e:0};const body=rows.map(b=>{const o=st(b);T.v+=o.v;T.l+=o.l;T.c+=o.c;T.e+=o.e;
+    return`<tr><td data-open="biens" data-id="${esc(b.id)}" style="cursor:pointer"><span class="b">${esc(lbl('biens',b.id))}</span>${b.statut!=='En commercialisation'?` <span class="sub">· ${esc(b.statut)}</span>`:''}<div class="sub">${b.dateEnLigne?'en ligne le '+dfr(b.dateEnLigne):''}${o.last?' · dernier post le '+dfr(o.last):''}</div></td>${RZ.map(r=>`<td style="text-align:center"><input type="checkbox" style="width:20px;min-height:20px" data-rsd="${esc(b.id)}|${r}" ${has(b,r)?'checked':''} ${canWrite?'':'disabled'} aria-label="${esc(r)} : publié"></td>`).join('')}<td class="num">${o.v?nf.format(o.v):''}</td><td class="num">${o.l?nf.format(o.l):''}</td><td class="num">${o.c?nf.format(o.c):''}</td><td class="num">${o.e?nf.format(o.e):''}</td></tr>`}).join('');
+  return`<h2 style="margin:30px 0 12px">Diffusion des biens sur les réseaux</h2><div class="card"><div class="filters" style="margin:0 0 8px"><span class="sub">Cochez quand un bien est publié : la publication est ajoutée au journal (avec la date du jour). <b>${nReste}</b> bien${nReste>1?'s':''} reste${nReste>1?'nt':''} à poster sur Instagram ou Facebook.</span><span style="flex:1"></span><label class="fcb"><input type="checkbox" style="width:15px;height:15px;min-height:0" data-rsdtodo="1" ${RSD.todo?'checked':''}> Seulement ceux à poster</label></div>
+   <div class="scroll"><table><thead><tr><th>Bien</th>${RZ.map(r=>`<th style="text-align:center">${r}</th>`).join('')}<th class="num">Vues</th><th class="num">J'aime</th><th class="num">Comm.</th><th class="num">Partages / envois</th></tr></thead><tbody>${body||`<tr><td colspan="${RZ.length+5}" class="sub">${RSD.todo?'Tous les biens sont publiés.':'Aucun bien en commercialisation.'}</td></tr>`}</tbody>
+   ${rows.length?`<tfoot><tr><td><b>Total</b></td>${RZ.map(()=>'<td></td>').join('')}<td class="num"><b>${nf.format(T.v)}</b></td><td class="num"><b>${nf.format(T.l)}</b></td><td class="num"><b>${nf.format(T.c)}</b></td><td class="num"><b>${nf.format(T.e)}</b></td></tr></tfoot>`:''}</table></div>
+   <p class="sub" style="margin-top:8px">Les vues, j'aime, commentaires et partages / envois viennent des statistiques importées depuis Meta Business Suite (bouton « Importer les statistiques » plus bas) ou saisies dans chaque publication.</p></div>`}
+document.addEventListener('change',async e=>{const t=e.target;
+  if(t.dataset&&t.dataset.rsdtodo){RSD.todo=t.checked;render();return}
+  if(!t.dataset||!t.dataset.rsd)return;const[bid,r]=t.dataset.rsd.split('|');const b=byId('biens',bid);if(!b)return;
+  if(t.checked){const ty=b.statut==='Sous offre'?'Autre':['Compromis signé','Acte authentique prévu'].includes(b.statut)?'Sous compromis':'Nouveau bien';
+    try{await put('posts','coche-'+bid+'-'+r,{date:today(),reseau:r,type:ty,bienId:bid,agent:b.agent||defAgent(),coche:true},{id:'coche-'+bid+'-'+r,log:false});toast(r+' : publication notée')}catch(_){t.checked=false}}
+  else{const Q=S.posts.filter(p=>p.bienId===bid&&p.reseau===r);const auto=Q.filter(p=>p.coche&&!n(p.vues)&&!n(p.likes)&&!n(p.commentaires)&&!n(p.partages));
+    if(auto.length<Q.length){t.checked=true;toast('Ce bien a des publications avec statistiques : modifiez-les dans le journal');return}
+    for(const p of auto)await removeRec('posts',p.id);toast(r+' : coche retirée')}});
 function rsJournal(){const P=S.posts.filter(mine);const tot=k=>P.reduce((s,p)=>s+n(p[k]),0);
   const byType={};P.forEach(p=>{const t=p.type||'Autre';const o=byType[t]=byType[t]||{n:0,v:0,l:0,e:0};o.n++;o.v+=n(p.vues);o.l+=n(p.likes);o.e+=n(p.partages)});
   const bestT=Object.entries(byType).filter(x=>x[1].n).sort((a,b)=>(b[1].v+b[1].l*5)/b[1].n-(a[1].v+a[1].l*5)/a[1].n);
@@ -2023,7 +2044,7 @@ function rsJournal(){const P=S.posts.filter(mine);const tot=k=>P.reduce((s,p)=>s
   const enCom=S.biens.filter(mine).filter(b=>SUIVI_VENDEUR.includes(b.statut)||b.statut==='En commercialisation');
   const sansPost=enCom.filter(b=>b.statut==='En commercialisation'&&!P.some(p=>p.bienId===b.id)),vendSans=S.biens.filter(mine).filter(b=>b.statut==='Vendu'&&b.dateVente&&b.dateVente>=addTo(t,-180)&&!P.some(p=>p.bienId===b.id&&p.type==='Vendu')),vieux=enCom.filter(b=>{const l=lastP(b.id);return l&&l<addTo(t,-30)});
   const li=(b,extra)=>`<div class="it" data-open="biens" data-id="${esc(b.id)}"><span class="dot r"></span><div class="g"><span class="b">${esc(lbl('biens',b.id))}</span> <span class="sub">${extra||''}</span></div></div>`;
-  return`<h2 style="margin:30px 0 12px">Suivi des publications</h2>
+  return rsDiffusion()+`<h2 style="margin:30px 0 12px">Suivi des publications</h2>
   <div class="kpis"><div class="kpi"><b>${P.length}</b><span>Publications</span></div><div class="kpi"><b>${nf.format(tot('vues'))}</b><span>Vues</span></div><div class="kpi"><b>${nf.format(tot('likes'))}</b><span>J'aime</span></div><div class="kpi"><b>${nf.format(tot('commentaires'))}</b><span>Commentaires</span></div><div class="kpi"><b>${nf.format(tot('partages'))}</b><span>Partages / envois</span></div></div>
   <div class="grid g2" style="margin-bottom:18px"><div class="card"><h3>Reste à poster</h3>
     <div class="sub" style="font-weight:600;margin:4px 0">Biens en commercialisation sans publication (${sansPost.length})</div><div class="list">${sansPost.slice(0,8).map(b=>li(b,'aucune publication')).join('')||'<div class="sub">Tout est publié.</div>'}</div>
