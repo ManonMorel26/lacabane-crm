@@ -14,12 +14,11 @@ Web app indépendante de Claude : hébergée sur GitHub Pages, données dans Sup
 1. Dépôt public `lacabane-crm` : **Settings → Pages → Deploy from a branch → main / (root)**.
 2. Adresse : https://manonmorel26.github.io/lacabane-crm/ (ou `crm.lacabane-immo.com` avec un enregistrement CNAME chez OVH vers `manonmorel26.github.io`).
 
-### 3. Google (Gmail et Agenda)
-1. https://console.cloud.google.com → nouveau projet « La Cabane CRM ».
-2. **API et services → Bibliothèque** : activer **Gmail API**, **Google Calendar API** et **People API** (contacts).
-3. **Écran de consentement OAuth** : type Externe, nom « La Cabane CRM », ajouter vos adresses Google en « utilisateurs test ».
-4. **Identifiants → Créer → ID client OAuth → Application Web** : origine JavaScript autorisée = l'adresse de la web app (ex. `https://manonmorel26.github.io`).
-5. Copier l'identifiant (`…apps.googleusercontent.com`) dans le CRM : **Paramètres → Web app → Connexion Google**.
+### 3. Google (Gmail, Agenda, Contacts) — fait le 3 déc. 2026
+- Projet Google Cloud `la-cabane-crm` (compte manon.morel02@gmail.com), Gmail API, Google Calendar API et People API activées.
+- Écran de consentement « La Cabane CRM », type Externe, mode Test ; utilisatrices tests : manon.morel02@gmail.com, nathaliechaudetmorel@gmail.com.
+- ID client OAuth « CRM web app », origine `https://manonmorel26.github.io`, inscrit dans `config.js`.
+- Dans le CRM : Paramètres → Web app → « Se connecter à Google » (à refaire environ toutes les heures quand Gmail/Agenda sont utilisés).
 
 ### 4. Reprendre les données
 1. Dans la version Claude : **Paramètres → Sauvegardes → Exporter tout pour la web app (ZIP)**.
