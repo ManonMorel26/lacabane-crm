@@ -724,7 +724,7 @@ function anLegal(b,lbc){
   if(['F','G'].includes(b.dpe))L.push('Logement à consommation énergétique excessive : classe '+b.dpe+'.');
   if(AN.eMin||AN.eMax)L.push(`Montant estimé des dépenses annuelles d'énergie pour un usage standard : entre ${anEur(AN.eMin)} et ${anEur(AN.eMax)} par an${AN.eAnnee?' (prix moyens des énergies indexés sur l\'année '+AN.eAnnee+')':''}.`);
   else if(b.dpe&&b.dpe!=='')L.push("Montant estimé des dépenses annuelles d'énergie pour un usage standard : entre [min] € et [max] € par an (prix moyens des énergies indexés sur l'année [année]).");
-  if(b.type==='Appartement'||AN.lots||n(b.charges))L.push(`Bien soumis au statut de la copropriété : ${AN.lots||'[nombre]'} lots, charges annuelles moyennes de ${n(b.charges)?anEur(b.charges):'[montant] €'}.${AN.proc?' Le syndicat des copropriétaires fait l\'objet d\'une procédure (art. 29-1 A et suivants de la loi du 10 juillet 1965).':' Pas de procédure en cours contre le syndicat des copropriétaires.'}`);
+  if(b.copro!==false&&(b.copro===true||b.type==='Appartement'||AN.lots||n(b.charges)))L.push(`Bien soumis au statut de la copropriété : ${AN.lots||'[nombre]'} lots, charges annuelles moyennes de ${n(b.charges)?anEur(b.charges):'[montant] €'}.${AN.proc?' Le syndicat des copropriétaires fait l\'objet d\'une procédure (art. 29-1 A et suivants de la loi du 10 juillet 1965).':' Pas de procédure en cours contre le syndicat des copropriétaires.'}`);
   L.push('Les informations sur les risques auxquels ce bien est exposé sont disponibles sur le site Géorisques : www.georisques.gouv.fr');
   const ref=String(b.g3mandat||(b.ref||'').replace(/^3G-/,'')||'');if(ref)L.push('Réf. '+ref+'.');
   L.push(`${anAgent(b)}, agent commerciale indépendante du réseau 3G Immobilier – La Cabane Immobilière.`+(lbc?'':' Barème des honoraires sur lacabane-immo.com.'));
@@ -746,7 +746,7 @@ function anCheck(t,lbc){const W=[];if(/\[[^\]]+\]/.test(t))W.push('des élément
   if(!/CLASSE ÉNERGIE/.test(t))W.push('la classe énergie et la classe climat (obligatoires)');if(!/georisques/i.test(t))W.push('la mention Géorisques (obligatoire)');
   return W}
 function anLoad(id){const b=byId('biens',id);AN.bienId=id;AN.dirty=false;if(!b)return;const a=b.annonce||{};
-  Object.assign(AN,{lots:a.lots||'',eMin:a.eMin||'',eMax:a.eMax||'',eAnnee:a.eAnnee||'',proc:!!a.proc});
+  Object.assign(AN,{lots:a.lots||'',eMin:a.eMin||b.coutEnergieMin||'',eMax:a.eMax||b.coutEnergieMax||'',eAnnee:a.eAnnee||'',proc:!!a.proc});
   AN.titre=a.titre||anTitre(b);AN.texte=a.texte||anTexte(b);AN.lbcTitre=a.lbcTitre||anLbcTitre(b);AN.lbcTexte=a.lbcTexte||anLbcTexte(b)}
 function anRelegal(){const b=byId('biens',AN.bienId);if(!b)return;
   for(const[k,lbc]of[['texte',false],['lbcTexte',true]]){const t=AN[k]||'';const i=t.lastIndexOf('\nPrix : ');if(i<0)continue;AN[k]=t.slice(0,i+1)+anLegal(b,lbc);const ta=document.querySelector(`[data-an="${k}"]`);if(ta)ta.value=AN[k]}
@@ -2106,8 +2106,9 @@ function g3Map(a){
   const ag=/nathalie/i.test(a.agent||'')?'Nathalie':/manon/i.test(a.agent||'')?'Manon':'';
   return{ref:'3G-'+(a.num_mandat||a.i),type:G3_SOUS[a.sous_type]||G3_TYPE[a.type]||'Autre',agent:ag,prix:v(a.prix),surface:v(a.surface_bien),terrain:v(a.surface_terrain),pieces:v(a.nb_pieces),chambres:v(a.nb_chambres),
     sdb:(n(a.nb_salle_bain)+n(a.nb_salle_eau))||'',annee:v(a.annee_construction),dpe:LETTRES.includes(a.dpe_note_energie)?a.dpe_note_energie:'',ges:LETTRES.includes(a.dpe_note_co2||a.dpe_note_co)?(a.dpe_note_co2||a.dpe_note_co):'',
-    taxeFonciere:v(a.taxe_fonciere),charges:v(a.montant_charges),cp:String(a.adresse_bien_cp||a.code_postal||''),ville:String(a.adresse_bien_ville||a.ville_diffusion||''),description:desc,equipements:[...new Set(eq)],
+    taxeFonciere:v(a.taxe_fonciere),charges:v(a.montant_charges),coutEnergieMin:v(a.cout_min),coutEnergieMax:v(a.cout_max),copro:String(a.soumis_statut_copro)==='1'?true:String(a.soumis_statut_copro)==='0'?false:'',cp:String(a.adresse_bien_cp||a.code_postal||''),ville:String(a.adresse_bien_ville||a.ville_diffusion||''),description:desc,equipements:[...new Set(eq)],
     dateEnLigne:String(a.created_at||'').slice(0,10),g3id:String(a.i),g3mandat:String(a.num_mandat||''),g3accroche:String(a.accroche||''),g3photo:String(a.photo1||a.photo||''),en3g:true}}
+function auto3g(){const at=CFG.sync3g&&CFG.sync3g.at?Date.parse(CFG.sync3g.at):0;if(Date.now()-at>15*60e3)sync3g(false)}
 async function sync3g(manual,fromFile){
   if(!db||!canWrite||g3Busy)return;if(!fromFile&&!can3g())return;
   if(!manual&&!fromFile&&!window.__WEB){try{if((await desk.permissions.state('full-access'))!=='granted')return}catch(_){return}}
@@ -2362,7 +2363,7 @@ render();
   if(userCap){try{if(await userCap.can('data.write')===false)canWrite=false}catch(_){}try{meId=await userCap.id()}catch(_){}}
   if(!db){clearTimeout(timer);loaded=true;render();return}
   const subs=[...COLS.map(c=>['c',c]),['d','reglages'],['d','users'],['d','webImport'],['d','meta'],['d','sync3g'],['d','argumentaires']];let got=0;
-  const done=()=>{if(++got>=subs.length&&!loaded){clearTimeout(timer);loaded=true;render();askIdentity();autoBackup().then(()=>migrate()).then(()=>migrateV3()).then(()=>{setTimeout(importWeb,600);setTimeout(ensureVisitTasks,1500);setTimeout(()=>kmDepuisAgenda(false),2500);setTimeout(ensureBilanTasks,3500);if(window.__WEB&&(!CFG.sync3g||!CFG.sync3g.at||CFG.sync3g.at.slice(0,10)!==today()))setTimeout(()=>sync3g(false),5000)})}};
+  const done=()=>{if(++got>=subs.length&&!loaded){clearTimeout(timer);loaded=true;render();askIdentity();autoBackup().then(()=>migrate()).then(()=>migrateV3()).then(()=>{setTimeout(importWeb,600);setTimeout(ensureVisitTasks,1500);setTimeout(()=>kmDepuisAgenda(false),2500);setTimeout(ensureBilanTasks,3500);if(window.__WEB){setTimeout(()=>auto3g(),5000);setInterval(()=>auto3g(),20*60e3);document.addEventListener('visibilitychange',()=>{if(!document.hidden)auto3g()})}})}};
   for(const[k,name]of subs){let first=true;const fin=()=>{if(first){first=false;done()}};
     if(k==='c')db.collection(name).onSnapshot(s=>{S[name]=s.docs.map(d=>Object.assign({},d.data(),{id:d.id}));if(!s.metadata.fromCache)fin();if(loaded)rerender()},er=>{fin();if(er&&er.code==='revoked'){canWrite=false;rerender()}});
     else db.doc('config/'+name).onSnapshot(d=>{CFG[name]=d.exists?d.data():(['webImport','meta','sync3g','argumentaires'].includes(name)?null:{});if(!d.metadata.fromCache)fin();if(loaded)rerender()},()=>fin())}

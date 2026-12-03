@@ -4,7 +4,7 @@ const me=window.__me();
 /* identité : déduite du compte de connexion (plus de question « Qui êtes-vous ? ») */
 askIdentity=function(){if(!meId||!db)return;if(CFG.users[meId]!==me.agent)db.doc('config/users').set(Object.assign({},CFG.users,{[meId]:me.agent})).catch(()=>{})};
 /* annonces 3G : lecture directe du flux (plus besoin d'enregistrer un fichier) */
-g3Fetch=async function(){const r=await fetch(G3_URL+'?apikey='+encodeURIComponent(G3_KEY));if(!r.ok)throw new Error('3G '+r.status);const j=await r.json();
+g3Fetch=async function(){const r=await fetch(G3_URL+'?apikey='+encodeURIComponent(G3_KEY)+'&t='+Date.now(),{cache:'no-store'});if(!r.ok)throw new Error('3G '+r.status);const j=await r.json();
   if(Array.isArray(j.vendus))setTimeout(()=>import3gVendus(j.vendus).catch(()=>{}),4000);return Array.isArray(j)?j:(j.annonces||[])};
 g3Photo=async function(url){return /^https:\/\//.test(url)?url:''};
 /* messages Google adaptés à la web app */
