@@ -135,8 +135,8 @@ const E={
    SEP('Commission de recommandation (apporteur)'),F('commRecoA','Apporteur','ref','contacts'),F('commRecoMontant','Montant (€)','number'),F('commRecoStatut','Statut','select',['','À verser','Versée']),F('commRecoDate','Versée le','date')]},
  rdv:{one:'rendez-vous',un:'un rendez-vous',title:'Agenda',icon:'agenda',
   fields:[F('type','Type','select',RDV_TYPES),F('agent','Agent responsable','select',AG),F('typeAutre','Intitulé du rendez-vous (type « Autre »)','text',null,{w:1}),F('date','Date','date',null,{req:1,w:1}),F('heure','Heure de début','time',null,{hh:1}),F('heureFin','Heure de fin','time',null,{hh:1}),
-   F('rappel','Rappel','select',['Aucun','15 min avant','1 h avant','La veille']),
-   F('vendeurId','Vendeur','ref','contacts'),F('acquereurId','Acquéreur','ref','contacts'),F('bienId','Bien (choisi automatiquement d\'après le vendeur)','ref','biens'),F('titre','Titre (généré automatiquement, modifiable)','text',null,{w:1}),F('lieu','Lieu (adresse exacte : sert aussi au calcul des kilomètres)','text',null,{w:1}),F('gcal','Ajouter à mon Google Agenda','bool',null,{w:1}),F('notes','Notes','textarea')]},
+   F('rappel','Rappel','select',['Aucun','15 min avant','1 h avant','La veille'],{w:1}),
+   F('vendeurId','Vendeur','ref','contacts',{hh:1}),F('acquereurId','Acquéreur','ref','contacts',{hh:1}),F('bienId','Bien (choisi automatiquement d\'après le vendeur ou l\'acquéreur)','ref','biens',{w:1}),F('titre','Titre (généré automatiquement, modifiable)','text',null,{w:1}),F('lieu','Lieu (adresse exacte : sert aussi au calcul des kilomètres)','text',null,{w:1}),F('gcal','Ajouter à mon Google Agenda','bool',null,{w:1}),F('notes','Notes','textarea')]},
  taches:{one:'tâche',un:'une tâche',title:'Tâches et relances',icon:'taches',
   fields:[F('titre','Titre','text',null,{w:1,req:1}),F('statut','Statut','select',T_STATUTS),F('priorite','Priorité','select',['Normale','Haute','Basse']),F('echeance','Échéance','date'),F('agent','Agent responsable','select',AG),
    F('contactId','Contact associé','ref','contacts'),F('bienId','Bien associé','ref','biens'),F('description','Description','textarea')]},
@@ -488,7 +488,7 @@ let D=null;
 
 function rdvTitreDe(d){const ty=d.type==='Autre'?(d.typeAutre||'Rendez-vous'):(d.type||'Rendez-vous');const civ=id=>{const c=id&&byId('contacts',id);if(!c)return'';const cv=/^mme|madame/i.test(c.civilite||'')?'Mme':/^m\.?$|monsieur/i.test(c.civilite||'')?'M.':'';return(cv?cv+' ':'')+(c.nom||cName(c))};
   const who=[civ(d.vendeurId),civ(d.acquereurId)].filter(Boolean).join(' / ');const b=d.bienId&&byId('biens',d.bienId);const bi=b?[b.type==='Appartement'&&b.pieces?'T'+b.pieces:b.type,anVille?anVille(b):b.ville].filter(Boolean).join(' '):'';
-  return[ty,who,bi].filter(Boolean).join(' – ')}
+  return[ty,who,bi+(b&&(b.g3mandat||b.ref)?' (N° '+(b.g3mandat||b.ref)+')':'')].filter(Boolean).join(' – ')}
 function rdvForm(){const f=$('#dForm');if(!f)return null;const g=k=>f.elements[k]?f.elements[k].value:'';return{f,d:{type:g('type'),typeAutre:g('typeAutre'),vendeurId:g('vendeurId'),acquereurId:g('acquereurId'),bienId:g('bienId')}}}
 function rdvMajTitre(){const x=rdvForm();if(!x||!x.f.elements.titre)return;const T=x.f.elements.titre;const auto=T.dataset.auto;if(T.value&&auto!==undefined&&T.value!==auto)return;if(T.value&&auto===undefined&&D&&D.id)return;const v=rdvTitreDe(x.d);T.value=v;T.dataset.auto=v}
 function rdvBienDuVendeur(cid){if(!cid)return'';const L=S.biens.filter(b=>(b.vendeurs||[]).includes(cid));if(!L.length){const t=S.transactions.find(t=>t.vendeurId===cid||t.acquereurId===cid);return t?t.bienId:''}const act=L.find(b=>SUIVI_VENDEUR.includes(b.statut))||L[0];return act.id}
@@ -509,7 +509,7 @@ function openRec(c,id,preset){
    <div class="db" id="dBody">${id?`<div id="dSyn">${synHTML(c,r)}</div>`:''}${formHTML(c,r,!id)}<div id="dExtra">${id?extraHTML(c,r):''}</div></div>
    <div class="df">${id?`<button class="ghost fa-t" type="button" data-fat="1">Actions ▾</button>`:''}<div class="fa-l">${id?footActions(c,r):''}${id&&canWrite?`<button class="ghost" data-del="1" style="color:var(--red)">Supprimer</button>`:''}</div><span class="sp"></span><button class="ghost" data-close="1">Fermer</button>${canWrite?`<button class="pri" data-save="1">Enregistrer</button>`:''}</div>`;
   dr.classList.add('on');$('#ov').classList.add('on');document.body.style.overflow='hidden';
-  if(c==='rdv'){rdvAutre();if(!id)rdvMajTitre()}
+  if(c==='rdv'){rdvAutre();rdvBiens();if(!id)rdvMajTitre()}
   setTimeout(()=>{const f=dr.querySelector('#dForm input:not([readonly]):not([type=checkbox]),#dForm select');if(f&&!id)f.focus()},60)}
 function closeRec(){$('#drawer').classList.remove('on');$('#ov').classList.remove('on');document.body.style.overflow='';D=null}
 function refreshRec(){if(!D||!D.id)return;const r=byId(D.c,D.id);if(!r)return closeRec();D.r=r;const s=$('#dSyn');if(s)s.innerHTML=synHTML(D.c,r);const x=$('#dExtra');if(x)x.innerHTML=extraHTML(D.c,r);const t=$('#dSub');if(t)t.innerHTML=subLine(D.c,r)}
@@ -2625,7 +2625,8 @@ document.addEventListener('change',e=>{const t=e.target,ds=t.dataset;
   if(D&&D.c==='visites'&&t.name==='acquereurId'&&t.value){const c=byId('contacts',t.value),f=$('#dForm');if(c&&f){if(!f.elements.email.value)f.elements.email.value=c.email||'';if(!f.elements.tel.value)f.elements.tel.value=c.tel||'';}}
   if(D&&D.c==='visites'&&t.name==='bienId'){const f=$('#dForm');if(f&&f.elements.adresseBien)f.elements.adresseBien.value=adrBien(t.value)}
   if(D&&D.c==='rdv'&&t.name==='type')rdvAutre();
-  if(D&&D.c==='rdv'&&(t.name==='vendeurId'||t.name==='acquereurId')){const f=$('#dForm');if(f&&f.elements.bienId&&!f.elements.bienId.value){const bid=rdvBienDuVendeur(t.value);if(bid){f.elements.bienId.value=bid;f.elements.bienId.dispatchEvent(new Event('change',{bubbles:true}))}}}
+  if(D&&D.c==='rdv'&&t.name==='agent')rdvBiens();
+  if(D&&D.c==='rdv'&&(t.name==='vendeurId'||t.name==='acquereurId')){const f=$('#dForm');if(f&&f.elements.bienId&&!f.elements.bienId.value){const bid=t.name==='acquereurId'?rdvBienAcq(t.value,f.elements.agent&&f.elements.agent.value):rdvBienDuVendeur(t.value);if(bid){f.elements.bienId.value=bid;f.elements.bienId.dispatchEvent(new Event('change',{bubbles:true}))}}}
   if(D&&D.c==='rdv'&&['type','typeAutre','vendeurId','acquereurId','bienId'].includes(t.name))rdvMajTitre();
   if(D&&D.c==='rdv'&&t.name==='bienId'){const f=$('#dForm');if(f&&f.elements.lieu&&t.value){const a=adrBien(t.value);if(a){f.elements.lieu.value=a;f.elements.lieu.classList.add('flash');setTimeout(()=>f.elements.lieu.classList.remove('flash'),900)}}}
   if(ds.filter){ui.f[ds.filter]=Object.assign({},ui.f[ds.filter],{[ds.k]:t.value});render();return}
@@ -3046,3 +3047,16 @@ document.addEventListener('keydown',e=>{if(page()!=='agenda'||e.metaKey||e.ctrlK
 let tgTouch=null;document.addEventListener('touchstart',e=>{if(!e.target.closest('.tgrid,.cal')||e.target.closest('.tg-ev'))return;const t0=e.touches[0];tgTouch={x:t0.clientX,y:t0.clientY,t:Date.now()}},{passive:true});
 document.addEventListener('touchend',e=>{if(!tgTouch)return;const t0=e.changedTouches[0];const dx=t0.clientX-tgTouch.x,dy=t0.clientY-tgTouch.y;const dt=Date.now()-tgTouch.t;tgTouch=null;if(Math.abs(dx)>70&&Math.abs(dx)>2*Math.abs(dy)&&dt<600){const b=document.querySelector(`[data-cnav="${dx<0?1:-1}"]`);if(b)b.click()}},{passive:true});
 setInterval(()=>{const n=document.querySelector('.tg-now');if(n){const d=new Date();n.style.top=((d.getHours()*60+d.getMinutes())/60*HPX)+'px'}},60e3);
+
+/* RDV : biens de l'agent, libellés avec le n° du bien, bien de l'acquéreur */
+const bienNo=b=>b.g3mandat||b.ref||'';
+const bienOptLbl=b=>[bienNo(b)?'N° '+bienNo(b):'',[b.type,b.surface?nf.format(n(b.surface))+' m²':''].filter(Boolean).join(' '),adrBien(b.id)||b.ville||'',nomsBien(b)].filter(Boolean).join(' · ');
+function rdvBiens(){const f=$('#dForm');if(!f||!f.elements.bienId)return;const sel=f.elements.bienId,cur=sel.value;const ag=f.elements.agent?f.elements.agent.value:'';
+  const act=b=>!HORS_PORTEFEUILLE.includes(b.statut);const L=S.biens.filter(b=>!ag||!b.agent||b.agent===ag).sort((a,b)=>(act(b)-act(a))||bienOptLbl(a).localeCompare(bienOptLbl(b),'fr'));
+  const extra=cur&&!L.some(b=>b.id===cur)&&byId('biens',cur)?[byId('biens',cur)]:[];
+  sel.innerHTML='<option value="">—</option>'+[...extra,...L].map(b=>`<option value="${esc(b.id)}" ${b.id===cur?'selected':''}>${esc(bienOptLbl(b))}${act(b)?'':' (vendu / retiré)'}</option>`).join('')}
+function rdvBienAcq(cid,ag){if(!cid)return'';const ok=id=>{const b=byId('biens',id);return b&&(!ag||!b.agent||b.agent===ag)};
+  const V=S.visites.filter(v=>v.acquereurId===cid&&v.bienId&&ok(v.bienId)).sort((a,b)=>String(b.date).localeCompare(a.date));
+  const T=S.transactions.filter(t=>t.acquereurId===cid&&t.bienId&&ok(t.bienId)&&t.etape!=='Annulée').sort((a,b)=>String(b.dateOffre||b.creeLe||'').localeCompare(a.dateOffre||a.creeLe||''));
+  const R=S.rdv.filter(r=>r.acquereurId===cid&&r.bienId&&ok(r.bienId)).sort((a,b)=>String(b.date).localeCompare(a.date));
+  return(T[0]&&T[0].bienId)||(V[0]&&V[0].bienId)||(R[0]&&R[0].bienId)||''}
