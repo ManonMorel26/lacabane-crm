@@ -1,5 +1,5 @@
 /* Service worker minimal : rend la web app installable et garde l'interface en cache (les données restent en ligne). */
-const V='202612041247';const SHELL=['./','index.html','config.js','shim.js','app.js','web.js','logo.png','icon.png','manifest.webmanifest'];
+const V='202612041252';const SHELL=['./','index.html','config.js','shim.js','app.js','web.js','logo.png','icon.png','manifest.webmanifest'];
 self.addEventListener('install',e=>{e.waitUntil(caches.open('crm-'+V).then(c=>c.addAll(SHELL)).then(()=>self.skipWaiting()))});
 self.addEventListener('activate',e=>{e.waitUntil(caches.keys().then(k=>Promise.all(k.filter(x=>x!=='crm-'+V).map(x=>caches.delete(x)))).then(()=>self.clients.claim()))});
 self.addEventListener('fetch',e=>{const u=new URL(e.request.url);if(e.request.method!=='GET'||u.origin!==location.origin)return;

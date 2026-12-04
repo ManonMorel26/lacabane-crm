@@ -173,6 +173,7 @@ const defAgent=()=>ui.agent!=='Tout'?ui.agent:(meAgent()||'Manon');
 const rg=a=>{const st=Object.assign({},(CFG.reglages||{})[a]||{});Object.keys(st).forEach(k=>{if(st[k]===''||st[k]==null)delete st[k]});const r=Object.assign({},DEF_REG,DEF_AG[a]||{},st);if(!r.mention)r.mention=DEF_MENTION[a]||'';return r};
 
 /* ---------- libellés ---------- */
+const lieuVisite=v=>{const a=String(v&&v.adresseBien||'').trim(),b=adrBien(v&&v.bienId);if(!a)return b;return/\d/.test(a.replace(/\b\d{5}\b/g,''))||!b?a:b};
 const adrBien=id=>{const b=byId('biens',id);if(!b)return'';const nz=x=>String(x||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[^a-z0-9]+/g,'');let a=String(b.adresse||'');if(nz(a)===nz(b.ville))a='';if(!a&&b.annonce&&b.annonce.adr)a=b.annonce.adr;return[a,[b.cp,b.ville].filter(x=>x&&!a.includes(x)).join(' ')].filter(Boolean).join(', ')};
 const honoCalc=(prix,pct,net)=>{prix=n(prix);if(!prix)return 0;net=n(net);if(net>0&&net<prix)return Math.round(prix-net);const p=n(pct)||4;return Math.round(prix-prix/(1+p/100))};
 const honoBien=(b,prix)=>!b?0:(n(b.honoraires)&&!b.honoAuto)?n(b.honoraires):honoCalc(prix||b.prix,b.honoPct,prix&&n(prix)!==n(b.prix)?0:b.prixNet);
@@ -237,6 +238,7 @@ async function put(c,id,data,opt={}){
   if(opt.log!==false)logAct(old?'a modifié':'a ajouté',c,newId,LBL[c]?LBL[c](Object.assign({id:newId},d)):'');
   return newId}
 async function removeRec(c,id){
+  if(c==='rdv'&&byId('taches','rprev-'+id)){try{if(db)await db.collection('taches').doc('rprev-'+id).delete()}catch(_){}}
   if(c==='visites'){for(const t of ['vprev-'+id,'vret-'+id,'vveil-'+id,'vpiece-'+id,'vrel-'+id,'avis-v-'+id])if(byId('taches',t)){try{if(db)await db.collection('taches').doc(t).delete();else S.taches=S.taches.filter(x=>x.id!==t)}catch(_){}}}
   const r=byId(c,id);const label=r&&LBL[c]?LBL[c](r):'';
   if(!db){S[c]=S[c].filter(x=>x.id!==id);rerender()}else await db.collection(c).doc(id).delete();
@@ -286,6 +288,7 @@ const ETAPE_TO_BIEN={'Offre reçue':'Sous offre','Offre en négociation':'Sous o
 async function afterSave(c,id,d,old){
   try{
   if(['visites','rdv','estimations'].includes(c))setTimeout(()=>kmDepuisAgenda(false),800);
+  if(c==='rdv')await rdvVendTask(Object.assign({id},d));
   if(c==='biens'&&d.statut==='Vendu'&&!d.dateVente&&!(old&&old.statut==='Vendu'))await put('biens',id,{dateVente:today()},{log:false});
   if(c==='transactions'&&(!old||(old.dateActe||old.dateSignature)!==(d.dateActe||d.dateSignature)||!byId('taches','cad1-'+id)))await giftTasks(id,d);
   if(c==='transactions'&&d.dateActe&&(!old||old.dateActe!==d.dateActe||!byId('taches','avis-t-'+id)))await avisTaskVente(id,d);
@@ -385,7 +388,7 @@ const waHref=t=>{let d=telHref(t);if(d.startsWith('0'))d='33'+d.slice(1);return'
 const qAct=c=>c&&c.tel?`<span class="qa" data-stop="1"><a href="tel:${esc(telHref(c.tel))}" aria-label="Appeler">${ico('phone')}</a><a href="sms:${esc(telHref(c.tel))}" aria-label="SMS">SMS</a><a href="${esc(waHref(c.tel))}" target="_blank" rel="noopener" aria-label="WhatsApp">WA</a></span>`:'';
 const mPhoto=b=>b&&b.photos&&b.photos[0]?`<img class="mph" src="${photoUrl(b.photos[0])}" alt="" loading="lazy">`:'<span class="mph"></span>';
 const MCARD={
- biens:r=>`${mPhoto(r)}<div class="mg"><b>${esc([r.type,r.pieces?(r.type==='Appartement'?'T'+r.pieces:r.pieces+' p.'):'' ,r.surface?r.surface+' m²':''].filter(Boolean).join(' · ')||'Bien')}</b><div class="sub">${esc(r.ville||'')}${nomsBien(r)?' · '+esc(nomsBien(r)):''}</div><div class="mrow">${n(r.prix)?`<span class="mp">${eur(r.prix)}</span>`:''}${tag(r.statut)}</div></div>`,
+ biens:r=>`${mPhoto(r)}<div class="mg"><b>${esc([r.type,r.pieces?(r.type==='Appartement'?'T'+r.pieces:r.pieces+' p.'):'' ,r.surface?r.surface+' m²':''].filter(Boolean).join(' · ')||'Bien')}</b><div class="sub">${esc(adrBien(r.id)||r.ville||'')}${nomsBien(r)?' · '+esc(nomsBien(r)):''}</div><div class="mrow">${n(r.prix)?`<span class="mp">${eur(r.prix)}</span>`:''}${tag(r.statut)}</div></div>`,
  contacts:r=>`<span class="mav">${esc(((r.prenom||'')[0]||'')+((r.nom||'')[0]||'')).toUpperCase()||'?'}</span><div class="mg"><b>${esc(cName(r))}</b><div class="sub">${esc([r.categorie,r.ville].filter(Boolean).join(' · '))}</div></div>${qAct(r)}`,
  recherches:r=>{const c=byId('contacts',r.contactId);return`<span class="mav">${esc(((c&&c.prenom||'')[0]||'')+((c&&c.nom||'')[0]||'')).toUpperCase()||'?'}</span><div class="mg"><b>${esc(c?cName(c):'Prospect')}</b><div class="sub">${esc([(r.types||[]).join(', '),(r.villes||[]).slice(0,3).join(', ')].filter(Boolean).join(' · '))}</div><div class="mrow">${n(r.budgetMax)?`<span class="mp">≤ ${eur(r.budgetMax)}</span>`:''}</div></div>${qAct(c)}`},
  visites:r=>{const b=byId('biens',r.bienId),c=byId('contacts',r.acquereurId);return`${mPhoto(b)}<div class="mg"><b>${dfr(r.date)}${r.heure?' · '+esc(r.heure):''}</b><div class="sub">${esc(b?[b.type,b.ville].filter(Boolean).join(' · '):'')}</div><div class="sub">${esc(c?cName(c):'')}</div></div>${qAct(c)}`},
@@ -468,8 +471,8 @@ function rdvAutre(){const f=$('#dForm');if(!f||!f.elements.type||!f.elements.typ
 function openRec(c,id,preset){
   let r=id?byId(c,id):Object.assign({agent:defAgent()},preset||{});
   if(id&&!r)return toast('Élément introuvable');
-  if(c==='visites'&&r.bienId&&!r.adresseBien)r=Object.assign({},r,{adresseBien:adrBien(r.bienId)});
-  if(c==='rdv'&&r.bienId&&!r.lieu)r=Object.assign({},r,{lieu:adrBien(r.bienId)});
+  if(c==='visites'&&r.bienId&&lieuVisite(r)!==r.adresseBien)r=Object.assign({},r,{adresseBien:lieuVisite(r)});
+  if(c==='rdv'&&r.bienId&&lieuVisite({adresseBien:r.lieu,bienId:r.bienId})!==r.lieu)r=Object.assign({},r,{lieu:lieuVisite({adresseBien:r.lieu,bienId:r.bienId})});
   if(c==='biens'&&r.prix&&!n(r.honoraires))r=Object.assign({},r,{honoraires:honoBien(r)});
   if(c==='transactions'){const pc=pct3g(r);r=Object.assign({},r,{part3gPct:pc,part3g:n(r.honoraires)?part3gOf(Object.assign({},r,{part3gPct:pc})):'',commission:n(r.honoraires)?netOf(Object.assign({},r,{part3gPct:pc})):(r.commission||'')})}
   if(!id){for(const f of E[c].fields)if(f.t==='select'&&r[f.k]==null&&f.k!=='agent')r[f.k]=f.o[0];
@@ -519,6 +522,7 @@ function footActions(c,r){
   if(c==='visites')return(r.id&&canWrite?`<button class="pri" data-act="dictee">🎤 Dicter le compte rendu</button>`:'')+`<button class="ghost" data-act="msgveille">${ico('phone')} Message de confirmation (J-1)</button><button class="ghost" data-act="bonvisite">${ico('pdf')} Bon de visite (PDF)</button>`;
   if(c==='taches'&&/^bilan2?-/.test(r.id||''))return`<button class="pri" data-act="bilan">${ico('pdf')} Bilan de fin de mandat (PDF)</button>`+(r.statut!=='Terminé'?b('tdone','Marquer terminée'):'');
   if(c==='taches'&&/^avis-[vt]-/.test(r.id||''))return`<button class="pri" data-act="avis">Préparer la demande d'avis</button>`+(r.statut!=='Terminé'?b('tdone','Marquer terminée'):'');
+  if(c==='taches'&&/^(vprev-|rprev-)/.test(r.id||'')){const v=visiteDeTache(r.id);return(v?`<button class="pri" data-act="msgvend">${ico('phone')} Message au vendeur</button>`:'')+(r.statut!=='Terminé'?b('tdone','Marquer terminée'):'')}
   if(c==='taches'&&/^vveil-/.test(r.id||'')){const v=byId('visites',r.id.slice(6));return(v?`<button class="pri" data-act="msgveille">${ico('phone')} Ouvrir le message</button>`:'')+(r.statut!=='Terminé'?b('tdone','Marquer terminée'):'')}
   if(c==='transactions'&&r.id)return`<button class="ghost" data-act="mailnot">${ico('documents')} Mail au notaire</button>`;
   if(c==='taches'&&r.statut!=='Terminé')return b('tdone','Marquer terminée');
@@ -1035,14 +1039,19 @@ const feriesCache={};
 function feries(y){if(feriesCache[y])return feriesCache[y];const p=paques(y);return feriesCache[y]=new Set(['01-01','05-01','05-08','07-14','08-15','11-01','11-11','12-25'].map(x=>y+'-'+x).concat([addTo(p,1),addTo(p,39),addTo(p,50)]))}
 const ouvre=d=>{const w=new Date(d+'T12:00:00').getDay();return w!==0&&w!==6&&!feries(+d.slice(0,4)).has(d)};
 function joursOuvres(d,k){let x=d,n=0;const s=k<0?-1:1;while(n<Math.abs(k)){x=addTo(x,s);if(ouvre(x))n++}return x}
+function rdvCommeVisite(r){return r?{id:'r'+r.id,date:r.date,heure:r.heure,bienId:r.bienId,acquereurId:r.acquereurId,vendeurId:r.vendeurId,type:r.type,agent:r.agent,adresseBien:r.lieu}:null}
+function visiteDeTache(tid){if(/^rprev-/.test(tid))return rdvCommeVisite(byId('rdv',tid.slice(6)));return byId('visites',tid.slice(6))}
+async function rdvVendTask(r){if(!canWrite||!r||!r.date||!/visite/i.test(r.type||'')||r.date<today())return;const v=rdvCommeVisite(r);const b=byId('biens',r.bienId)||{};const vend=r.vendeurId||(b.vendeurs||[])[0]||'';
+  let d=addTo(r.date,-2);if(d<today())d=today();const t={titre:`Prévenir ${vend?lbl('contacts',vend):'le vendeur'} : ${String(r.type).toLowerCase()} le ${dfr(r.date)}${r.heure?' à '+r.heure:''}`,echeance:d,priorite:'Haute',contactId:vend,bienId:r.bienId||'',agent:r.agent||defAgent(),description:`Prévenir le propriétaire de la ${String(r.type).toLowerCase()} du ${dfr(r.date)}. Ouvrez cette tâche puis « Message au vendeur ».`};
+  const o=byId('taches','rprev-'+r.id);if(o&&o.echeance===t.echeance&&o.titre===t.titre)return;if(!o||o.echeance!==t.echeance)t.statut='À faire';try{await put('taches','rprev-'+r.id,t,{log:false})}catch(_){}}
 async function visitTasks(id,v){
   if(!v||!v.date||!canWrite)return;
   const b=byId('biens',v.bienId)||{},bl=lbl('biens',v.bienId)||'le bien',acq=lbl('contacts',v.acquereurId)||'l\'acquéreur';
   const vend=(b.vendeurs||[])[0]||'',vn=vend?lbl('contacts',vend):'le propriétaire';
   const hr=v.heure?' à '+v.heure:'';
-  let dPrev=joursOuvres(v.date,-2);if(dPrev<today())dPrev=today();
+  let dPrev=addTo(v.date,-2);if(dPrev<today())dPrev=today();
   const dRet=joursOuvres(v.date,4);
-  const items=[['vprev-'+id,{titre:`Prévenir ${vn} : visite le ${dfr(v.date)}${hr}`,echeance:dPrev,priorite:'Haute',contactId:vend,bienId:v.bienId||'',agent:v.agent||defAgent(),description:`Prévenir le propriétaire de la ${String(v.type||'visite').toLowerCase()} de ${bl} le ${dfr(v.date)}${hr} avec ${acq}.`}],
+  const items=[['vprev-'+id,{titre:`Prévenir ${vn} : visite le ${dfr(v.date)}${hr}`,echeance:dPrev,priorite:'Haute',contactId:vend,bienId:v.bienId||'',agent:v.agent||defAgent(),description:`Prévenir le propriétaire de la ${String(v.type||'visite').toLowerCase()} de ${bl} le ${dfr(v.date)}${hr} avec ${acq}. Ouvrez cette tâche puis « Message au vendeur ».`}],
    ['vveil-'+id,{titre:`Envoyer la confirmation de visite à ${acq}`,echeance:(()=>{let d=addTo(v.date,-1);return d<today()?today():d})(),priorite:'Haute',contactId:v.acquereurId||'',bienId:v.bienId||'',agent:v.agent||defAgent(),description:`Envoyer à ${acq} le message de confirmation de la visite de ${bl} le ${dfr(v.date)}${hr}. Ouvrez cette tâche puis « Ouvrir le message ».`}],
    ['vret-'+id,{titre:`Retour visite ${acq} – ${bl}`,echeance:dRet,priorite:'Normale',contactId:v.acquereurId||'',bienId:v.bienId||'',agent:v.agent||defAgent(),description:`1. Appeler ${acq} pour son retour sur la visite du ${dfr(v.date)}.\n2. Faire le compte rendu à ${vn}.`}]];
   const pieceOk=!!(v.pieceRecue||v.pieceNumero);
@@ -1061,15 +1070,20 @@ function msgVeilleTxt(v){
   const quand=v.date===addTo(today(),1)?`demain, ${dLong(v.date)}`:v.date===today()?`aujourd'hui`:`le ${dLong(v.date)}`;
   const t0=String(b.type||'').toLowerCase(),fem=/^(maison|longère|villa|propriété|demeure|chaumière|résidence)/.test(t0);
   const typ=t0?(/^[aeiouyéèh]/.test(t0)?"l'":fem?'la ':'le ')+t0:'le bien';
-  const adr=v.adresseBien||adrBien(v.bienId);
+  const adr=lieuVisite(v);
   const h=v.heure?' à '+String(v.heure).replace(':','h'):'';
   return`Bonjour ${salut(c)},\n\nJe vous confirme notre visite ${quand}${h} pour ${typ}${adr?` situé${fem?'e':''} au ${adr}`:''}.\n\nRendez-vous directement à cette adresse. En cas d'empêchement ou de retard, n'hésitez pas à me prévenir.\n\nÀ très vite,\n${sigTxt(ag)}`}
-async function msgVeille(v,taskId){
+function msgVendTxt(v){const b=byId('biens',v.bienId)||{},ag=v.agent||defAgent();const vend=byId('contacts',v.vendeurId||(b.vendeurs||[])[0])||{},acq=byId('contacts',v.acquereurId);
+  const t0=String(b.type||'bien').toLowerCase(),fem=/^(maison|longère|villa|propriété)/.test(t0);const adr=lieuVisite(v);const h=v.heure?' à '+String(v.heure).replace(':','h'):'';
+  const quand=v.date===addTo(today(),1)?`demain, ${dLong(v.date)}`:v.date===today()?`aujourd'hui`:`le ${dLong(v.date)}`;const kind=/contre/i.test(v.type||'')?'une contre-visite':'une visite';
+  const qui=acq?` avec ${/^mme|madame/i.test(acq.civilite||'')?'Madame':/^m\.?$|monsieur/i.test(acq.civilite||'')?'Monsieur':''} ${acq.nom||cName(acq)}`.replace(/\s+/g,' '):'';
+  return`Bonjour ${salut(vend)},\n\nJe vous informe que j'ai organisé ${kind} de votre ${t0}${adr?` (${adr})`:''} ${quand}${h}${qui}.\n\nMerci de prévoir l'accès au bien (clés, alarme, animaux…). Si ce créneau ne vous convient pas, n'hésitez pas à me prévenir.\n\nBien cordialement,\n${sigTxt(ag)}`}
+async function msgVeille(v,taskId,vend){
   if(!v)return toast('Visite introuvable');
-  const c=byId('contacts',v.acquereurId)||{},tel=String(c.tel||'').replace(/[^\d+]/g,''),wa=tel.replace(/^\+/,'').replace(/^0/,'33');
-  window._mv={v,c,tel,wa,taskId};
-  await ask(`<h2>Confirmation de visite</h2><p class="sub">À ${esc(cName(c)||'l\'acquéreur')}${c.tel?' · '+esc(c.tel):''}${c.email?' · '+esc(c.email):''}. Vous pouvez modifier le texte avant l'envoi.</p>
-   <textarea id="mvTxt" style="width:100%;min-height:210px;font:inherit;margin-top:8px">${esc(msgVeilleTxt(v))}</textarea>
+  const b0=byId('biens',v.bienId)||{};const c=byId('contacts',vend?(v.vendeurId||(b0.vendeurs||[])[0]):v.acquereurId)||{},tel=String(c.tel||'').replace(/[^\d+]/g,''),wa=tel.replace(/^\+/,'').replace(/^0/,'33');
+  window._mv={v,c,tel,wa,taskId,vend};
+  await ask(`<h2>${vend?'Prévenir le vendeur':'Confirmation de visite'}</h2>${vend&&!c.id?'<p class="late">Aucun vendeur rattaché au bien : ajoutez-le dans la fiche du bien.</p>':''}<p class="sub">À ${esc(cName(c)||(vend?'le vendeur':'l\'acquéreur'))}${c.tel?' · '+esc(c.tel):''}${c.email?' · '+esc(c.email):''}. Vous pouvez modifier le texte avant l'envoi.</p>
+   <textarea id="mvTxt" style="width:100%;min-height:210px;font:inherit;margin-top:8px">${esc(vend?msgVendTxt(v):msgVeilleTxt(v))}</textarea>
    <div class="acts" style="flex-wrap:wrap;gap:8px;margin-top:10px">
     <button class="pri sm" data-mv="sms" ${tel?'':'disabled title="Pas de téléphone sur la fiche"'}>SMS</button>
     <button class="ghost sm" data-mv="wa" ${tel?'':'disabled'}>WhatsApp</button>
@@ -1077,14 +1091,15 @@ async function msgVeille(v,taskId){
     <button class="ghost sm" data-mv="copy">Copier</button></div>`,'Fermer',false,'');
 }
 document.addEventListener('click',async e=>{const b=e.target.closest('[data-mv]');if(!b||!window._mv)return;e.stopPropagation();
-  const {v,c,tel,wa,taskId}=window._mv,t=$('#mvTxt').value,k=b.dataset.mv;
+  const {v,c,tel,wa,taskId,vend}=window._mv,t=$('#mvTxt').value,k=b.dataset.mv;
   if(k==='copy'){try{await navigator.clipboard.writeText(t);toast('Message copié')}catch(_){toast('Copie refusée : sélectionnez le texte')}}
-  else{const u=k==='sms'?`sms:${tel}${/iPhone|iPad|Mac/.test(navigator.userAgent)?'&':'?'}body=${encodeURIComponent(t)}`:k==='wa'?`https://wa.me/${wa}?text=${encodeURIComponent(t)}`:`mailto:${encodeURIComponent(c.email)}?subject=${encodeURIComponent('Confirmation de votre visite'+(v.date?' du '+dfr(v.date):''))}&body=${encodeURIComponent(t)}`;
+  else{const u=k==='sms'?`sms:${tel}${/iPhone|iPad|Mac/.test(navigator.userAgent)?'&':'?'}body=${encodeURIComponent(t)}`:k==='wa'?`https://wa.me/${wa}?text=${encodeURIComponent(t)}`:`mailto:${encodeURIComponent(c.email)}?subject=${encodeURIComponent((vend?'Visite de votre bien':'Confirmation de votre visite')+(v.date?' le '+dfr(v.date):''))}&body=${encodeURIComponent(t)}`;
    const a=document.createElement('a');a.href=u;a.target=k==='wa'?'_blank':'_self';a.rel='noopener';document.body.appendChild(a);a.click();a.remove()}
-  if(canWrite){const tid=taskId||('vveil-'+v.id);const tk=byId('taches',tid);if(tk&&tk.statut!=='Terminé'){try{await put('taches',tid,{statut:'Terminé'},{log:false})}catch(_){}}
-   if(c.id&&k!=='copy'){try{await put('contacts',c.id,{historique:[...(c.historique||[]),{d:today(),type:k==='mail'?'E-mail':'SMS',txt:'Confirmation de visite envoyée ('+dfr(v.date)+')',par:meAgent()||''}],dernierContact:today()},{log:false})}catch(_){}}}
+  if(canWrite){const tid=taskId||((vend?'vprev-':'vveil-')+v.id);const tk=byId('taches',tid);if(tk&&tk.statut!=='Terminé'){try{await put('taches',tid,{statut:'Terminé'},{log:false})}catch(_){}}
+   if(c.id&&k!=='copy'){try{await put('contacts',c.id,{historique:[...(c.historique||[]),{d:today(),type:k==='mail'?'E-mail':'SMS',txt:(vend?'Vendeur prévenu de la visite du ':'Confirmation de visite envoyée (')+dfr(v.date)+(vend?'':')'),par:meAgent()||''}],dernierContact:today()},{log:false})}catch(_){}}}
 },true);
 async function ensureVisitTasks(){if(!canWrite)return;
+  for(const r of S.rdv)if(r.date>=today()&&/visite/i.test(r.type||'')&&!byId('taches','rprev-'+r.id))await rdvVendTask(r);
   for(const v of S.visites){if(v.date&&v.date>=addTo(today(),-3)&&v.date<today()&&v.acquereurId&&!byId('taches','avis-v-'+v.id)){await avisTaskVisite(v.id,v)}if(!v.date||v.date<today())continue;const pOk=!!(v.pieceRecue||v.pieceNumero);
     if(!byId('taches','vveil-'+v.id)||(!pOk&&!byId('taches','vpiece-'+v.id))){await visitTasks(v.id,v);await new Promise(r=>setTimeout(r,80))}}}
 async function bonVisite(v){
@@ -2066,7 +2081,7 @@ async function routeKm(a,b){if(!a||!b)return 0;const k=[a.lon,a.lat,b.lon,b.lat]
   if(km==null)return Math.round(volOiseau(a,b)*1.3*10)/10;RT_C[k]=km;try{localStorage.setItem('crm_rt',JSON.stringify(RT_C))}catch(_){}return km}
 const SANS_DEPL=/appel|t[ée]l[ée]phon|visio|mail/i;
 function rdvAdresses(from,to){const L=[];const add=(date,heure,agent,adr,lib)=>{adr=String(adr||'').trim();if(adr&&date>=from&&date<=to)L.push({date,heure:heure||'',agent:agent||defAgent(),adr,lib})};
-  S.visites.forEach(v=>{const b=byId('biens',v.bienId)||{};add(v.date,v.heure,v.agent||b.agent,v.adresseBien||adrBien(v.bienId),(v.type||'Visite')+' '+(b.ref||''))});
+  S.visites.forEach(v=>{const b=byId('biens',v.bienId)||{};add(v.date,v.heure,v.agent||b.agent,lieuVisite(v),(v.type||'Visite')+' '+(b.ref||''))});
   S.estimations.forEach(e=>add(e.dateRdv,e.heureRdv,e.agent,[e.adresse,e.cp,e.ville].filter(Boolean).join(' ')||adrBien(e.bienId),'Estimation'));
   S.rdv.forEach(r=>{if(SANS_DEPL.test((r.type||'')+' '+(r.titre||'')))return;const c=byId('contacts',r.contactId)||{};add(r.date,r.heure,r.agent,r.lieu||adrBien(r.bienId)||[c.adresse,c.cp,c.ville].filter(Boolean).join(' '),r.type||r.titre||'Rendez-vous')});return L}
 let kmBusy=false;
@@ -2543,6 +2558,7 @@ document.addEventListener('click',async e=>{
     if(ds.act==='dictee'){openDictee(r);return}
     if(ds.act==='avis'){openAvis(r);return}
     if(ds.act==='bilan'){const m=D.c==='mandats'?r:byId('mandats',r.id.replace(/^bilan2?-/,''));if(m)bilanMandat(m);return}
+    if(ds.act==='msgvend'){msgVeille(D.c==='taches'?visiteDeTache(r.id):r,D.c==='taches'?r.id:null,true);return}
     if(ds.act==='msgveille'){msgVeille(D.c==='taches'?byId('visites',r.id.slice(6)):r,D.c==='taches'?r.id:null);return}
     if(ds.act==='tdone'){await put('taches',r.id,{statut:'Terminé'});closeRec();toast('Tâche terminée');return}
     if(ds.act==='est2bien'){const ct=byId('contacts',r.contactId);const pr={adresse:r.adresse,ville:r.ville,statut:r.prixConseille?'Estimé':'À estimer',prix:r.prixConseille||'',vendeurs:r.contactId?[r.contactId]:[],agent:r.agent};closeRec();openRec('biens',null,pr);return}
