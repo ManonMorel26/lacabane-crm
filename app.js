@@ -133,7 +133,7 @@ const E={
  rdv:{one:'rendez-vous',un:'un rendez-vous',title:'Agenda',icon:'agenda',
   fields:[F('titre','Titre','text',null,{w:1,req:1}),F('type','Type','select',RDV_TYPES),F('agent','Agent responsable','select',AG),F('date','Date','date',null,{req:1}),F('heure','Heure','time'),
    F('duree','Durée','select',['1 h','30 min','1 h 30','2 h','Journée']),F('rappel','Rappel','select',['1 h avant','15 min avant','La veille','Aucun']),
-   F('contactId','Contact','ref','contacts'),F('bienId','Bien','ref','biens'),F('lieu','Lieu','text',null,{w:1}),F('gcal','Ajouter à mon Google Agenda','bool',null,{w:1}),F('notes','Notes','textarea')]},
+   F('contactId','Contact','ref','contacts'),F('bienId','Bien','ref','biens'),F('lieu','Lieu (adresse exacte : sert aussi au calcul des kilomètres)','text',null,{w:1}),F('gcal','Ajouter à mon Google Agenda','bool',null,{w:1}),F('notes','Notes','textarea')]},
  taches:{one:'tâche',un:'une tâche',title:'Tâches et relances',icon:'taches',
   fields:[F('titre','Titre','text',null,{w:1,req:1}),F('statut','Statut','select',T_STATUTS),F('priorite','Priorité','select',['Normale','Haute','Basse']),F('echeance','Échéance','date'),F('agent','Agent responsable','select',AG),
    F('contactId','Contact associé','ref','contacts'),F('bienId','Bien associé','ref','biens'),F('description','Description','textarea')]},
@@ -173,7 +173,7 @@ const defAgent=()=>ui.agent!=='Tout'?ui.agent:(meAgent()||'Manon');
 const rg=a=>{const st=Object.assign({},(CFG.reglages||{})[a]||{});Object.keys(st).forEach(k=>{if(st[k]===''||st[k]==null)delete st[k]});const r=Object.assign({},DEF_REG,DEF_AG[a]||{},st);if(!r.mention)r.mention=DEF_MENTION[a]||'';return r};
 
 /* ---------- libellés ---------- */
-const adrBien=id=>{const b=byId('biens',id);if(!b)return'';const a=String(b.adresse||'');return[a,[b.cp,b.ville].filter(x=>x&&!a.includes(x)).join(' ')].filter(Boolean).join(', ')};
+const adrBien=id=>{const b=byId('biens',id);if(!b)return'';const nz=x=>String(x||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[^a-z0-9]+/g,'');let a=String(b.adresse||'');if(nz(a)===nz(b.ville))a='';if(!a&&b.annonce&&b.annonce.adr)a=b.annonce.adr;return[a,[b.cp,b.ville].filter(x=>x&&!a.includes(x)).join(' ')].filter(Boolean).join(', ')};
 const honoCalc=(prix,pct,net)=>{prix=n(prix);if(!prix)return 0;net=n(net);if(net>0&&net<prix)return Math.round(prix-net);const p=n(pct)||4;return Math.round(prix-prix/(1+p/100))};
 const honoBien=(b,prix)=>!b?0:(n(b.honoraires)&&!b.honoAuto)?n(b.honoraires):honoCalc(prix||b.prix,b.honoPct,prix&&n(prix)!==n(b.prix)?0:b.prixNet);
 const autreAg=g=>AG.find(x=>x!==g)||g;
@@ -285,6 +285,7 @@ const photoUrl=id=>!id?'':/^https:\/\//.test(id)?id:window.__assetUrl?window.__a
 const ETAPE_TO_BIEN={'Offre reçue':'Sous offre','Offre en négociation':'Sous offre','Offre acceptée':'Sous offre','Compromis en préparation':'Sous offre','Compromis signé':'Compromis signé','Conditions suspensives en cours':'Compromis signé','Acte authentique programmé':'Acte authentique prévu','Vente réalisée':'Vendu'};
 async function afterSave(c,id,d,old){
   try{
+  if(['visites','rdv','estimations'].includes(c))setTimeout(()=>kmDepuisAgenda(false),800);
   if(c==='biens'&&d.statut==='Vendu'&&!d.dateVente&&!(old&&old.statut==='Vendu'))await put('biens',id,{dateVente:today()},{log:false});
   if(c==='transactions'&&(!old||(old.dateActe||old.dateSignature)!==(d.dateActe||d.dateSignature)||!byId('taches','cad1-'+id)))await giftTasks(id,d);
   if(c==='transactions'&&d.dateActe&&(!old||old.dateActe!==d.dateActe||!byId('taches','avis-t-'+id)))await avisTaskVente(id,d);
@@ -356,7 +357,7 @@ const LIST={
  adresses:{cols:[['Adresse',r=>`<span class="b">${esc(r.adresse)}</span><div class="sub">${esc([r.cp,r.ville].filter(Boolean).join(' '))}${r.proprietaire?' · '+esc(r.proprietaire):''}</div>`],['Origine',r=>esc(String(r.origine||'').replace(/ \(.*/,''))+(r.donneePar?`<div class="sub">${esc(r.donneePar)}</div>`:'')],['DPE',r=>r.dpe?`<span class="tag ${['F','G'].includes(r.dpe)?'al':''}">${esc(r.dpe)}${r.ges?' / '+esc(r.ges):''}</span>`:''],['Statut',r=>tag(r.opposition?'Opposition':r.statut)],['Campagne',r=>esc(r.campagne||'')+(r.retour?`<div class="sub">${esc(r.retour)}${r.resultat?' · '+esc(r.resultat):''}</div>`:'')],['Agent',r=>`<span class="ag">${av(r.agent,'sm')} ${esc(r.agent||'')}</span>`]],
    filters:['origine','statut','dpe','ville','agent'],sort:(a,b)=>String(b.date||'').localeCompare(a.date||'')},
  depenses:{cols:[['Date',r=>dfr(r.date),'num'],['Libellé',r=>esc(r.libelle)],['Catégorie',r=>esc(r.categorie)],['Montant',r=>eur(r.montant),'num'],['Agent',r=>`<span class="ag">${av(r.agent,'sm')} ${esc(r.agent)}</span>`]],filters:['categorie','agent'],sort:(a,b)=>String(b.date).localeCompare(a.date)},
- trajets:{cols:[['Date',r=>dfr(r.date),'num'],['Motif',r=>`${esc(r.motif)}<div class="sub">${esc([r.depart,r.arrivee].filter(Boolean).join(' → '))}</div>`],['Km',r=>nf.format(n(r.km)*(r.ar?2:1))+' km','num'],['Agent',r=>`<span class="ag">${av(r.agent,'sm')} ${esc(r.agent)}</span>`]],filters:['agent'],sort:(a,b)=>String(b.date).localeCompare(a.date)},
+ trajets:{cols:[['Date',r=>dfr(r.date),'num'],['Motif',r=>`${esc(r.motif)}<div class="sub">${esc([r.depart,r.arrivee].filter(Boolean).join(' → '))}${r.auto?(r.calcul?' · distance routière'+(r.precis?'':' (une adresse approximative)'):' · estimation par commune'):''}</div>`],['Km',r=>nf.format(n(r.km)*(r.ar?2:1))+' km','num'],['Agent',r=>`<span class="ag">${av(r.agent,'sm')} ${esc(r.agent)}</span>`]],filters:['agent'],sort:(a,b)=>String(b.date).localeCompare(a.date)},
  rdv:{cols:[['Date',r=>dfr(r.date)+(r.heure?' '+esc(r.heure):''),'num'],['Rendez-vous',r=>`<span class="b">${esc(r.titre)}</span>`],['Type',r=>esc(r.type)],['Contact',r=>esc(lbl('contacts',r.contactId))],['Agent',r=>`<span class="ag">${av(r.agent,'sm')} ${esc(r.agent)}</span>`]],filters:['type','agent'],sort:(a,b)=>String(a.date).localeCompare(b.date)}
 };
 const FLABEL={_etat:'Statut',_tstat:'Statut'};
@@ -460,6 +461,7 @@ function openRec(c,id,preset){
   let r=id?byId(c,id):Object.assign({agent:defAgent()},preset||{});
   if(id&&!r)return toast('Élément introuvable');
   if(c==='visites'&&r.bienId&&!r.adresseBien)r=Object.assign({},r,{adresseBien:adrBien(r.bienId)});
+  if(c==='rdv'&&r.bienId&&!r.lieu)r=Object.assign({},r,{lieu:adrBien(r.bienId)});
   if(c==='biens'&&r.prix&&!n(r.honoraires))r=Object.assign({},r,{honoraires:honoBien(r)});
   if(c==='transactions'){const pc=pct3g(r);r=Object.assign({},r,{part3gPct:pc,part3g:n(r.honoraires)?part3gOf(Object.assign({},r,{part3gPct:pc})):'',commission:n(r.honoraires)?netOf(Object.assign({},r,{part3gPct:pc})):(r.commission||'')})}
   if(!id){for(const f of E[c].fields)if(f.t==='select'&&r[f.k]==null&&f.k!=='agent')r[f.k]=f.o[0];
@@ -966,7 +968,7 @@ function vParametres(){
      <label class="w" style="margin-top:6px;font-weight:700;color:var(--acc)">Objectifs annuels</label>${num('objectif','Chiffre d\'affaires net (€)')}${num('objMandats','Nombre de mandats')}${num('objVentes','Nombre de ventes')}${num('objEstimations','Nombre d\'estimations')}
      <label class="w" style="margin-top:6px;font-weight:700;color:var(--acc)">Signature (mails, courriers, messages)</label>${txt('sigNom','Prénom et nom')}${txt('sigTel','Téléphone')}${txt('sigEmail','E-mail')}
      <label class="w" style="margin-top:6px;font-weight:700;color:var(--acc)">Avis clients</label>${txt('lienGoogle','Lien Google (laisser un avis)','w')}${txt('lienImmodvisor','Lien Immodvisor','w')}
-     <label class="w" style="margin-top:6px;font-weight:700;color:var(--acc)">Kilomètres</label>${txt('depart','Adresse ou commune de départ (privée, sert au calcul des trajets)','w')}
+     <label class="w" style="margin-top:6px;font-weight:700;color:var(--acc)">Kilomètres</label>${txt('depart','Adresse de départ : votre domicile (privée, sert au calcul des kilomètres)','w')}
      <label class="w">Mention légale (bons de visite)<textarea name="mention" ${dis}>${esc(r.mention)}</textarea></label></div>${canWrite?`<button class="ghost sm" style="margin-top:10px" data-savereg="${g}">Enregistrer</button>`:''}</div>`}).join('');
   const counts=COLS.filter(c=>c!=='activite').map(c=>`${E[c].title} : ${S[c].length}`).join(' · ');
   return pageHead('Paramètres','Profil, accès, imports et exports, données personnelles.')
@@ -2040,7 +2042,35 @@ function rdvLieux(from,to){const L=[];const add=(date,heure,agent,txt,lib)=>{con
   S.visites.forEach(v=>{const b=byId('biens',v.bienId)||{};add(v.date,v.heure,v.agent||b.agent,[v.adresseBien,b.ville,b.adresse].filter(Boolean).join(' '),(v.type||'Visite')+' '+(b.ref||''))});
   S.estimations.forEach(e=>{const b=byId('biens',e.bienId)||{};add(e.dateRdv,e.heureRdv,e.agent,[e.ville,e.adresse,b.ville].filter(Boolean).join(' '),'Estimation')});
   S.rdv.forEach(r=>{const b=byId('biens',r.bienId)||{},c=byId('contacts',r.contactId)||{};add(r.date,r.heure,r.agent,[r.lieu,b.ville,c.ville].filter(Boolean).join(' '),r.type||r.titre||'Rendez-vous')});return L}
-async function kmDepuisAgenda(manual){if(!canWrite)return;const to=today(),from=addTo(to,-60);const L=rdvLieux(from,to);const by={};L.forEach(x=>{(by[x.agent+'|'+x.date]=by[x.agent+'|'+x.date]||[]).push(x)});let nb=0,miss=new Set();
+
+/* ---------- adresses précises et distances routières (indemnités km) ---------- */
+let GEO_C={},RT_C={};try{GEO_C=JSON.parse(localStorage.getItem('crm_geo')||'{}');RT_C=JSON.parse(localStorage.getItem('crm_rt')||'{}')}catch(_){}
+const gkey=x=>String(x||'').normalize('NFD').replace(/[̀-ͯ]/g,'').toLowerCase().replace(/[^a-z0-9]+/g,' ').trim();
+async function geocode(q){q=String(q||'').trim();if(!q)return null;const k=gkey(q);if(k in GEO_C)return GEO_C[k];
+  try{const r=await fetch('https://api-adresse.data.gouv.fr/search/?q='+encodeURIComponent(q)+'&limit=1&lat=47.28&lon=-2.39').then(r=>r.json());const f=r.features&&r.features[0];
+    const v=f&&f.properties.score>0.45?{lat:+f.geometry.coordinates[1].toFixed(5),lon:+f.geometry.coordinates[0].toFixed(5),label:f.properties.label,precis:['housenumber','street'].includes(f.properties.type)}:null;
+    GEO_C[k]=v;try{localStorage.setItem('crm_geo',JSON.stringify(GEO_C))}catch(_){}return v}catch(_){return undefined}}
+function volOiseau(a,b){const R=6371,dl=(b.lat-a.lat)*Math.PI/180,dg=(b.lon-a.lon)*Math.PI/180;const h=Math.sin(dl/2)**2+Math.cos(a.lat*Math.PI/180)*Math.cos(b.lat*Math.PI/180)*Math.sin(dg/2)**2;return 2*R*Math.asin(Math.sqrt(h))}
+async function routeKm(a,b){if(!a||!b)return 0;const k=[a.lon,a.lat,b.lon,b.lat].join(',');if(k in RT_C)return RT_C[k];
+  let km=null;try{const r=await fetch(`https://router.project-osrm.org/route/v1/driving/${a.lon},${a.lat};${b.lon},${b.lat}?overview=false`).then(r=>r.json());if(r.routes&&r.routes[0])km=Math.round(r.routes[0].distance/100)/10}catch(_){}
+  if(km==null)return Math.round(volOiseau(a,b)*1.3*10)/10;RT_C[k]=km;try{localStorage.setItem('crm_rt',JSON.stringify(RT_C))}catch(_){}return km}
+const SANS_DEPL=/appel|t[ée]l[ée]phon|visio|mail/i;
+function rdvAdresses(from,to){const L=[];const add=(date,heure,agent,adr,lib)=>{adr=String(adr||'').trim();if(adr&&date>=from&&date<=to)L.push({date,heure:heure||'',agent:agent||defAgent(),adr,lib})};
+  S.visites.forEach(v=>{const b=byId('biens',v.bienId)||{};add(v.date,v.heure,v.agent||b.agent,v.adresseBien||adrBien(v.bienId),(v.type||'Visite')+' '+(b.ref||''))});
+  S.estimations.forEach(e=>add(e.dateRdv,e.heureRdv,e.agent,[e.adresse,e.cp,e.ville].filter(Boolean).join(' ')||adrBien(e.bienId),'Estimation'));
+  S.rdv.forEach(r=>{if(SANS_DEPL.test((r.type||'')+' '+(r.titre||'')))return;const c=byId('contacts',r.contactId)||{};add(r.date,r.heure,r.agent,r.lieu||adrBien(r.bienId)||[c.adresse,c.cp,c.ville].filter(Boolean).join(' '),r.type||r.titre||'Rendez-vous')});return L}
+let kmBusy=false;
+async function kmPrecis(manual){if(!canWrite||kmBusy)return false;kmBusy=true;try{
+  const to=today(),from=addTo(to,-60);const L=rdvAdresses(from,to);const by={};L.forEach(x=>{(by[x.agent+'|'+x.date]=by[x.agent+'|'+x.date]||[]).push(x)});let nb=0;const miss=new Set();
+  for(const[k,arr]of Object.entries(by)){const[ag,date]=k.split('|');const domTxt=rg(ag).depart;const dom=await geocode(domTxt);if(dom===undefined)return false;if(!dom){miss.add(ag);continue}
+    arr.sort((a,b)=>a.heure.localeCompare(b.heure));let km=0,pos=dom,approx=false;const et=[];
+    for(const x of arr){const g=await geocode(x.adr);if(g===undefined)return false;if(!g){approx=true;continue}if(!g.precis)approx=true;km+=await routeKm(pos,g);pos=g;et.push(`${x.lib.trim()} (${g.label})`)}
+    if(!et.length)continue;km+=await routeKm(pos,dom);km=Math.round(km);
+    const id=`auto-${ag}-${date}`,o=byId('trajets',id);if(o&&o.corrige)continue;const motif='Tournée : '+et.join(' → ');if(o&&n(o.km)===km&&o.motif===motif)continue;
+    await put('trajets',id,{date,agent:ag,motif,km,depart:'Domicile',arrivee:'retour au domicile',ar:false,auto:true,precis:!approx,calcul:'distance routière'},{log:false});nb++}
+  if(manual)toast(nb?`${nb} tournée(s) calculée(s) au kilomètre près`:(miss.size?'Renseignez votre adresse de départ dans Paramètres':'Aucun nouveau trajet à calculer'));return true}finally{kmBusy=false}}
+
+async function kmDepuisAgenda(manual){if(!canWrite)return;if(await kmPrecis(manual))return;const to=today(),from=addTo(to,-60);const L=rdvLieux(from,to);const by={};L.forEach(x=>{(by[x.agent+'|'+x.date]=by[x.agent+'|'+x.date]||[]).push(x)});let nb=0,miss=new Set();
   for(const[k,arr]of Object.entries(by)){const[ag,date]=k.split('|');const dep=findCommune(rg(ag).depart);if(!dep){miss.add(ag);continue}
     arr.sort((a,b)=>a.heure.localeCompare(b.heure));let km=0,pos=dep;const et=[];for(const x of arr){km+=kmEntre(pos,x.c);pos=x.c;et.push(`${x.lib.trim()} (${comLbl(x.c)})`)}km+=kmEntre(pos,dep);
     const id=`auto-${ag}-${date}`,o=byId('trajets',id);if(o&&o.corrige)continue;if(o&&n(o.km)===km&&o.motif==='Tournée : '+et.join(', '))continue;
@@ -2524,6 +2554,7 @@ document.addEventListener('click',async e=>{
 document.addEventListener('change',e=>{const t=e.target,ds=t.dataset;
   if(D&&D.c==='visites'&&t.name==='acquereurId'&&t.value){const c=byId('contacts',t.value),f=$('#dForm');if(c&&f){if(!f.elements.email.value)f.elements.email.value=c.email||'';if(!f.elements.tel.value)f.elements.tel.value=c.tel||'';}}
   if(D&&D.c==='visites'&&t.name==='bienId'){const f=$('#dForm');if(f&&f.elements.adresseBien)f.elements.adresseBien.value=adrBien(t.value)}
+  if(D&&D.c==='rdv'&&t.name==='bienId'){const f=$('#dForm');if(f&&f.elements.lieu&&!f.elements.lieu.value.trim())f.elements.lieu.value=adrBien(t.value)}
   if(ds.filter){ui.f[ds.filter]=Object.assign({},ui.f[ds.filter],{[ds.k]:t.value});render();return}
   if(ds.addref&&t.value){const box=t.closest('[data-refs]');const inp=box.querySelector('input');const arr=JSON.parse(inp.value||'[]');if(!arr.includes(t.value)){arr.push(t.value);inp.value=JSON.stringify(arr);const sp=document.createElement('span');sp.className='rc';sp.innerHTML=`${esc(lbl(box.dataset.col,t.value))}<button type="button" data-unref="${esc(t.value)}" aria-label="Retirer">×</button>`;box.insertBefore(sp,t)}t.value='';return}
   if(t.id==='rsBien'){RS.bienId=t.value;RS.photo=0;RS.src='';const b=byId('biens',t.value);RS.desc=b&&b.postReseaux||'';render();return}
