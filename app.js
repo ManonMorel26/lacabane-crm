@@ -54,6 +54,7 @@ const jourLong=d=>new Date(d+'T12:00:00').toLocaleDateString('fr-FR',{weekday:'l
 const MOIS=['janv.','févr.','mars','avr.','mai','juin','juil.','août','sept.','oct.','nov.','déc.'];
 function toast(t,ms=2600){const e=$('#toast');e.textContent=t;e.classList.add('on');clearTimeout(toast.t);toast.t=setTimeout(()=>e.classList.remove('on'),ms)}
 const ICON={
+ plans:'<rect x="3.5" y="4.5" width="17" height="15"/><path d="M3.5 12h8V4.5M11.5 16v3.5M15 12h5.5"/>',
  avis:'<path d="m12 3.8 2.5 5.1 5.6.8-4 3.9.9 5.6-5-2.6-5 2.6.9-5.6-4-3.9 5.6-.8z"/>',
  eye:'<path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z"/><circle cx="12" cy="12" r="3"/>',
  tableau:'<path d="M4 13h6V4H4zM14 20h6v-9h-6zM4 20h6v-4H4zM14 4v4h6V4z"/>',
@@ -330,7 +331,7 @@ async function afterSave(c,id,d,old){
 /* =========================================================
    3. Interface : menu, listes, fiches, formulaires
    ========================================================= */
-const PAGES=[['tableau','Tableau de bord'],['agenda','Agenda'],['contacts','Contacts'],['biens','Biens immobiliers'],['annonces','Annonces'],['acquereurs','Prospects acquéreurs'],['estimations','Estimations'],['mandats','Mandats'],['notaires','Notaires'],['visites','Visites'],['taches','Tâches et relances'],['documents','Documents'],['prospection','Prospection'],['argumentaires','Argumentaires'],['reseaux','Réseaux sociaux'],['avis','Avis clients'],null,['statistiques','Statistiques'],['finances','Finances'],['parametres','Paramètres']];
+const PAGES=[['tableau','Tableau de bord'],['agenda','Agenda'],['contacts','Contacts'],['biens','Biens immobiliers'],['annonces','Annonces'],['plans','Plans'],['acquereurs','Prospects acquéreurs'],['estimations','Estimations'],['mandats','Mandats'],['notaires','Notaires'],['visites','Visites'],['taches','Tâches et relances'],['documents','Documents'],['prospection','Prospection'],['argumentaires','Argumentaires'],['reseaux','Réseaux sociaux'],['avis','Avis clients'],null,['statistiques','Statistiques'],['finances','Finances'],['parametres','Paramètres']];
 const PAGE_COL={contacts:'contacts',biens:'biens',acquereurs:'recherches',estimations:'estimations',mandats:'mandats',visites:'visites',ventes:'transactions',agenda:'rdv',taches:'taches',documents:'documents',prospection:'actions',avis:'avis'};
 const page=()=>{const h=(location.hash||'').slice(1);return PAGES.some(p=>p&&p[0]===h)?h:'tableau'};
 function urgentCount(){const t=today();return S.taches.filter(mine).filter(x=>x.statut!=='Terminé'&&x.echeance&&x.echeance<=t).length+S.contacts.filter(mine).filter(c=>c.relance&&c.relance<=t).length+S.visites.filter(mine).filter(v=>v.relance&&v.relance<=t).length+S.actions.filter(mine).filter(a=>a.relance&&a.relance<=t&&a.resultat==='À relancer').length+S.biens.filter(mine).filter(b=>SUIVI_VENDEUR.includes(b.statut)&&nextPoint(b)&&nextPoint(b)<=t).length}
@@ -536,7 +537,7 @@ function synHTML(c,r){
   return''}
 function footActions(c,r){
   const b=(k,l)=>canWrite?`<button class="ghost" data-act="${k}">${l}</button>`:'';
-  if(c==='biens')return(r.id?docsMandat(S.mandats.find(m=>m.bienId===r.id)||{bienId:r.id}).map(d=>`<button class="ghost" data-view="${esc(d.id)}">${ico('eye')} Voir ${esc(docKind(d)==='Mandat'?'le mandat':'l\''+docKind(d).toLowerCase())}</button>`).join(''):'')+(r.id?`<button class="pri" data-act="promesse">${ico('documents')} Mail notaire : promesse de vente</button>`:'')+b('point','Point vendeur fait aujourd\'hui')+b('fichepdf','Fiche PDF')+(r.id?`<button class="ghost" data-fiche="b">${ico('mandats')} Fiche descriptive</button>`:'')+(canWrite&&r.id?`<button class="ghost" data-mpdf="1">${ico('up')} Déposer le mandat (PDF)</button>`:'');
+  if(c==='biens')return(r.id?docsMandat(S.mandats.find(m=>m.bienId===r.id)||{bienId:r.id}).map(d=>`<button class="ghost" data-view="${esc(d.id)}">${ico('eye')} Voir ${esc(docKind(d)==='Mandat'?'le mandat':'l\''+docKind(d).toLowerCase())}</button>`).join(''):'')+(r.id?`<button class="pri" data-act="promesse">${ico('documents')} Mail notaire : promesse de vente</button>`:'')+b('point','Point vendeur fait aujourd\'hui')+b('fichepdf','Fiche PDF')+(r.id?`<button class="ghost" data-plopen="${esc(r.id)}">${ico('plans')} Plan 2D</button>`:'')+(r.id?`<button class="ghost" data-fiche="b">${ico('mandats')} Fiche descriptive</button>`:'')+(canWrite&&r.id?`<button class="ghost" data-mpdf="1">${ico('up')} Déposer le mandat (PDF)</button>`:'');
   if(c==='mandats'&&r.id)return docsMandat(r).map(d=>`<button class="pri" data-view="${esc(d.id)}">${ico('eye')} Voir ${esc(docKind(d).toLowerCase()==='mandat'?'le mandat':'l\'' +docKind(d).toLowerCase())}</button>`).join('')+`<button class="ghost" data-act="bilan">${ico('pdf')} Bilan de fin de mandat (PDF)</button><button class="pri" data-fiche="m">${ico('mandats')} Fiche descriptive</button>`+(canWrite?`<button class="ghost" data-mpdf="1">${ico('up')} Lire le mandat (PDF)</button>`:'');
   if(c==='estimations')return(r.bienId?'':b('est2bien','Créer la fiche bien'))+b('est2mandat','Créer le mandat');
   if(c==='contacts')return`<button class="ghost" data-act="qr">${ico('phone')} Ajouter à mon téléphone</button>`+b('rgpd','Exporter ses données (RGPD)');
@@ -1034,14 +1035,15 @@ function render(){
    acquereurs:()=>vList('recherches','Prospects acquéreurs','Recherches en cours et rapprochement automatique avec les biens.'),
    estimations:()=>vList('estimations','Estimations','De la demande à l\'avis de valeur et au mandat.'),mandats:vMandats,
    visites:()=>vList('visites','Visites','Comptes rendus et relances après visite.'),ventes:vVentes,agenda:vAgenda,taches:vTaches,documents:vDocuments,prospection:vProspectionReg,partenaires:vPartenaires,argumentaires:vArgumentaires,
-   statistiques:vStatistiques,finances:vFinances,parametres:vParametres,reseaux:vReseaux,avis:vAvis,annonces:vAnnonces,notaires:vNotaires}[p]();
+   statistiques:vStatistiques,finances:vFinances,parametres:vParametres,reseaux:vReseaux,avis:vAvis,plans:vPlans,annonces:vAnnonces,notaires:vNotaires}[p]();
   v.innerHTML=warn+html;
   if(qa){const e=v.querySelector(`[data-q="${qa}"]`);if(e){e.focus();try{e.setSelectionRange(pos,pos)}catch(_){}}}
   if(p==='reseaux')drawRS();
+  if(p==='plans')planMount();
   if(p==='parametres')backupCard();
   mobileChrome(p);
   deskBadge()}
-let rrT=null;function rerender(){clearTimeout(rrT);rrT=setTimeout(()=>{const busy=$('#modal').classList.contains('on')||(page()==='reseaux'&&document.activeElement&&document.activeElement.closest&&document.activeElement.closest('#rsPanel'));if(!busy)render();refreshRec()},60)}
+let rrT=null;function rerender(){clearTimeout(rrT);rrT=setTimeout(()=>{const busy=$('#modal').classList.contains('on')||(page()==='reseaux'&&document.activeElement&&document.activeElement.closest&&document.activeElement.closest('#rsPanel'))||(page()==='plans'&&(plDrag||(document.activeElement&&document.activeElement.closest&&document.activeElement.closest('.plside'))));if(!busy)render();refreshRec()},60)}
 function remindBanner(){const r=dueSoon();return r.length?`<div class="banner"><span class="g"><b>Bientôt :</b> ${r.map(e=>`${esc(e.heure)} ${esc(e.title)}`).join(' · ')}</span></div>`:''}
 
 /* ---------- rappels et notifications ---------- */
@@ -2756,3 +2758,139 @@ document.addEventListener('click',async e=>{const b=e.target.closest('[data-avge
   if(b.dataset.avcopy){try{await navigator.clipboard.writeText(ta.value);toast('Réponse copiée')}catch(_){ta.select();toast('Sélectionnez puis copiez')}return}
   if(b.dataset.avclaude){window.open('https://claude.ai/new?q='+encodeURIComponent(promptClaude(a,ta.value)),'_blank','noopener');return}
   if(b.dataset.avdone){await put('avis',a.id,{reponse:ta.value,statut:'Répondu',dateReponse:a.dateReponse||today()});toast('Réponse enregistrée')}},true);
+
+/* ---------- plans 2D ---------- */
+const PLC={navy:'#232D52',peri:'#7B8FC6',light:'#EEF0F6',line:'#E3E6EE'};
+const PLW=2339,PLH=1654;
+let PL=null,PLsel={n:0,i:-1},PLdirty=false;
+const plTypes=[['p','Pièce'],['c','Comble'],['a','Annexe']];
+function plFromBien(b){const p=b&&b.plan?JSON.parse(JSON.stringify(b.plan)):null;
+  const d={on:!!(b&&b.dpe),classe:(b&&b.dpe)||'',conso:(b&&b.dpeConso)||'',gesClasse:(b&&b.ges)||'',ges:(b&&b.dpeGes)||'',min:(b&&b.coutEnergieMin)||'',max:(b&&b.coutEnergieMax)||''};
+  return p?Object.assign({dpe:d,nord:true},p,{bienId:b.id}):{bienId:b?b.id:'',nord:true,niveaux:[{nom:'Rez-de-chaussée',pieces:[],portes:[]}],dpe:d}}
+const m2=v=>(Math.round(n(v)*100)/100).toLocaleString('fr-FR',{minimumFractionDigits:2,maximumFractionDigits:2})+' m²';
+function plSegs(R){/* murs : renvoie segments extérieurs et intérieurs */
+  const P=R.filter(r=>r.t==='p'&&n(r.w)>0&&n(r.h)>0);const ext=[],int=[];const eps=1e-6;
+  const sub=(a,b,cuts)=>{let S=[[a,b]];for(const[c,d]of cuts){const N=[];for(const[x,y]of S){if(d<=x+eps||c>=y-eps){N.push([x,y]);continue}if(c>x+eps)N.push([x,c]);if(d<y-eps)N.push([d,y])}S=N}return S};
+  P.forEach((r,i)=>{const x1=n(r.x),y1=n(r.y),x2=x1+n(r.w),y2=y1+n(r.h);
+    const E=[['h',y1,x1,x2,-1],['h',y2,x1,x2,1],['v',x1,y1,y2,-1],['v',x2,y1,y2,1]];
+    for(const[o,k,a,b,side]of E){const cuts=[];P.forEach((q,j)=>{if(j===i)return;const qx1=n(q.x),qy1=n(q.y),qx2=qx1+n(q.w),qy2=qy1+n(q.h);
+        if(o==='h'){const qe=side<0?qy2:qy1;if(Math.abs(qe-k)<0.02)cuts.push([Math.max(a,qx1),Math.min(b,qx2)])}else{const qe=side<0?qx2:qx1;if(Math.abs(qe-k)<0.02)cuts.push([Math.max(a,qy1),Math.min(b,qy2)])}});
+      const cl=cuts.filter(([c,d])=>d>c+eps);sub(a,b,cl).forEach(([c,d])=>ext.push([o,k,c,d]));cl.forEach(([c,d])=>{if(side>0||true)int.push([o,k,c,d])})}});
+  return{ext,int}}
+function plWrap(ctx,t,w){const W=String(t).split(/\s+/);const L=[];let c='';for(const x of W){const s=c?c+' '+x:x;if(ctx.measureText(s).width>w&&c){L.push(c);c=x}else c=s}if(c)L.push(c);return L}
+function drawPlan(ctx,P,opt={}){
+  ctx.save();ctx.fillStyle='#fff';ctx.fillRect(0,0,PLW,PLH);
+  const F='Poppins, Montserrat, sans-serif';const lv=(P.niveaux||[]).filter(l=>(l.pieces||[]).some(r=>n(r.w)>0&&n(r.h)>0));
+  const bb=l=>{const R=l.pieces.filter(r=>n(r.w)>0&&n(r.h)>0);const x1=Math.min(...R.map(r=>n(r.x))),y1=Math.min(...R.map(r=>n(r.y))),x2=Math.max(...R.map(r=>n(r.x)+n(r.w))),y2=Math.max(...R.map(r=>n(r.y)+n(r.h)));return{x1,y1,x2,y2,w:x2-x1,h:y2-y1}};
+  const B=lv.map(bb);const gapM=2.2;const totW=B.reduce((s2,b)=>s2+b.w,0)+gapM*Math.max(0,B.length-1);const maxH=Math.max(1,...B.map(b=>b.h));
+  const dpeOn=P.dpe&&P.dpe.on&&P.dpe.classe;const fit=(aw,ah)=>Math.min(170,totW?aw/totW:170,ah/maxH);
+  const s=dpeOn?Math.max(fit(PLW-140,PLH-190-860),fit(PLW-140-680,PLH-190-180)):fit(PLW-140,PLH-190-180);const geo=[];let ox=70;
+  lv.forEach((l,k)=>{const b=B[k];const o0=ox;const X=v=>o0+(v-b.x1)*s,Y=v=>190+(v-b.y1)*s;geo.push({l,X,Y,b,s,ni:P.niveaux.indexOf(l)});
+    const R=l.pieces;
+    R.filter(r=>r.t==='c'&&n(r.w)>0).forEach(r=>{ctx.fillStyle=PLC.light;ctx.fillRect(X(n(r.x)),Y(n(r.y)),n(r.w)*s,n(r.h)*s)});
+    R.filter(r=>r.t==='c'&&n(r.w)>0).forEach(r=>{ctx.setLineDash([16,9]);ctx.lineWidth=4;ctx.strokeStyle=PLC.peri;const x1=X(n(r.x)),y1=Y(n(r.y)),x2=x1+n(r.w)*s,y2=y1+n(r.h)*s;
+      [[x1,y1,x2,y1],[x1,y2,x2,y2],[x1,y1,x1,y2],[x2,y1,x2,y2]].forEach(([a,b2,c2,d2])=>{ctx.lineDashOffset=-(a===c2?b2:a);ctx.beginPath();ctx.moveTo(a,b2);ctx.lineTo(c2,d2);ctx.stroke()});ctx.setLineDash([]);ctx.lineDashOffset=0});
+    R.filter(r=>r.t==='a'&&n(r.w)>0).forEach(r=>{const T=18;ctx.fillStyle=PLC.light;ctx.fillRect(X(n(r.x)),Y(n(r.y)),n(r.w)*s,n(r.h)*s);ctx.lineWidth=T;ctx.strokeStyle=PLC.navy;ctx.strokeRect(X(n(r.x))-T/2,Y(n(r.y))-T/2,n(r.w)*s+T,n(r.h)*s+T)});
+    const{ext,int}=plSegs(R);ctx.strokeStyle=PLC.navy;ctx.lineCap='square';
+    ctx.lineWidth=7;int.forEach(([o,k2,a,c])=>{ctx.beginPath();if(o==='h'){ctx.moveTo(X(a),Y(k2));ctx.lineTo(X(c),Y(k2))}else{ctx.moveTo(X(k2),Y(a));ctx.lineTo(X(k2),Y(c))}ctx.stroke()});
+    ctx.lineWidth=22;ext.forEach(([o,k2,a,c])=>{ctx.beginPath();if(o==='h'){ctx.moveTo(X(a),Y(k2));ctx.lineTo(X(c),Y(k2))}else{ctx.moveTo(X(k2),Y(a));ctx.lineTo(X(k2),Y(c))}ctx.stroke()});ctx.lineCap='butt';
+    (l.portes||[]).forEach(d=>{const L=n(d.l)*s;if(!L)return;const x=X(n(d.x)),y=Y(n(d.y));ctx.save();
+      if(d.o==='h'){ctx.translate(x+L,y);ctx.rotate(Math.PI)}else if(d.o==='g'){ctx.translate(x,y);ctx.rotate(Math.PI/2)}else if(d.o==='d'){ctx.translate(x,y+L);ctx.rotate(-Math.PI/2)}else ctx.translate(x,y);
+      ctx.fillStyle='#fff';ctx.fillRect(2,-16,L-4,32);ctx.strokeStyle=PLC.navy;ctx.lineWidth=5;ctx.beginPath();ctx.moveTo(L,0);ctx.lineTo(L,-L);ctx.stroke();ctx.lineWidth=3;ctx.beginPath();ctx.arc(L,0,L,Math.PI,1.5*Math.PI);ctx.stroke();ctx.restore()});
+    R.filter(r=>n(r.w)>0).forEach(r=>{const w=n(r.w)*s,h=n(r.h)*s,cx=X(n(r.x))+w/2,cy=Y(n(r.y))+h/2;const big=r.t!=='a';
+      let f=Math.max(r.t==='a'?26:20,Math.min(r.t==='c'?46:44,w/(r.t==='a'?4:6.5)));ctx.font=`700 ${f}px ${F}`;let L=plWrap(ctx,r.nom||'',w*0.8);
+      while(L.length>1&&f>18&&L.length*f*1.05>h*0.6){f-=2;ctx.font=`700 ${f}px ${F}`;L=plWrap(ctx,r.nom||'',w*0.8)}
+      let sf=Math.max(r.t==='a'?20:18,f*0.68);ctx.font=`400 ${sf}px ${F}`;while(sf>12&&ctx.measureText('00,00 m²').width>w*0.9){sf-=1;ctx.font=`400 ${sf}px ${F}`}ctx.font=`700 ${f}px ${F}`;const surf=r.t!=='c'&&n(r.surf)?m2(r.surf):'';const tot=L.length*f*1.02+(surf?sf*1.6:0);let yy=cy-tot/2+f*0.82;
+      ctx.textAlign='center';ctx.fillStyle=PLC.navy;L.forEach(t=>{ctx.fillText(t,cx,yy);yy+=f*1.02});
+      if(surf){ctx.font=`400 ${sf}px ${F}`;ctx.fillStyle=PLC.peri;ctx.fillText(surf,cx,yy+sf*0.35)}});
+    if(l.nom){ctx.font=`700 ${lv.length>2?64:84}px ${F}`;ctx.fillStyle=PLC.navy;const R2=R.filter(r=>r.t!=='a'&&n(r.w)>0);const bx=R2.length?Math.min(...R2.map(r=>n(r.x))):b.x1,bw=R2.length?Math.max(...R2.map(r=>n(r.x)+n(r.w)))-bx:b.w;
+      const tw=ctx.measureText(l.nom).width;ctx.textAlign='left';ctx.fillText(l.nom,Math.max(70,X(bx)+(bw*s-tw)/2),Y(b.y2)+120)}
+    ox+=b.w*s+gapM*s});
+  if(P.nord!==false){const cx=PLW-240,cy=148;ctx.strokeStyle=PLC.navy;ctx.lineWidth=5;ctx.fillStyle='#fff';ctx.beginPath();
+    const pts=[[0,-66],[9,-9],[66,0],[9,9],[0,66],[-9,9],[-66,0],[-9,-9]];pts.forEach(([x,y],i)=>i?ctx.lineTo(cx+x,cy+y):ctx.moveTo(cx+x,cy+y));ctx.closePath();ctx.fill();ctx.stroke();
+    ctx.strokeStyle=PLC.peri;ctx.lineWidth=3;[[-1,-1],[1,-1],[-1,1],[1,1]].forEach(([a,b2])=>{ctx.beginPath();ctx.moveTo(cx+a*14,cy+b2*30);ctx.lineTo(cx+a*30,cy+b2*30);ctx.lineTo(cx+a*30,cy+b2*14);ctx.stroke()});
+    ctx.font=`700 40px ${F}`;ctx.textAlign='center';ctx.fillStyle=PLC.navy;ctx.fillText('N',cx,cy-90);ctx.fillStyle=PLC.peri;ctx.fillText('S',cx,cy+112);ctx.fillText('E',cx+102,cy+14);ctx.fillText('O',cx-102,cy+14)}
+  if(dpeOn){const d=P.dpe;const bx=PLW-700,by=PLH-665,bw=578,bh=600;ctx.fillStyle='#fff';ctx.strokeStyle=PLC.line;ctx.lineWidth=3;ctx.beginPath();ctx.roundRect?ctx.roundRect(bx,by,bw,bh,34):ctx.rect(bx,by,bw,bh);ctx.fill();ctx.stroke();
+    ctx.textAlign='left';ctx.fillStyle=PLC.navy;ctx.font=`400 40px ${F}`;ctx.fillText('Performance énergétique',bx+40,by+72);
+    const LET='ABCDEFG';for(let i=0;i<7;i++){const y=by+112+i*47.5,w=103+i*24.5,on=LET[i]===String(d.classe).toUpperCase();
+      ctx.beginPath();ctx.moveTo(bx+40,y);ctx.lineTo(bx+40+w-20,y);ctx.lineTo(bx+40+w,y+19);ctx.lineTo(bx+40+w-20,y+38);ctx.lineTo(bx+40,y+38);ctx.closePath();
+      if(on){ctx.fillStyle=PLC.peri;ctx.fill()}else{ctx.strokeStyle=PLC.peri;ctx.lineWidth=2.5;ctx.stroke()}ctx.fillStyle=on?'#fff':PLC.peri;ctx.font=`400 21px ${F}`;ctx.fillText(LET[i],bx+54,y+27);
+      const g=LET[i]===String(d.gesClasse).toUpperCase(),gw=76+i*25;ctx.beginPath();ctx.roundRect?ctx.roundRect(bx+320,y,gw,38,19):ctx.rect(bx+320,y,gw,38);
+      if(g){ctx.fillStyle=PLC.navy;ctx.fill()}else{ctx.strokeStyle=PLC.navy;ctx.lineWidth=2.5;ctx.stroke()}ctx.fillStyle=g?'#fff':PLC.navy;ctx.fillText(LET[i],bx+337,y+27)}
+    const yb=by+485;if(d.conso){ctx.fillStyle=PLC.peri;ctx.font=`400 30px ${F}`;const t='DPE : '+d.conso;ctx.fillText(t,bx+40,yb);const tw=ctx.measureText(t).width;ctx.font=`400 17px ${F}`;ctx.fillText(' kWh/m².an',bx+40+tw+4,yb)}
+    if(d.ges){ctx.fillStyle=PLC.navy;ctx.font=`400 30px ${F}`;const t='GES : '+d.ges;ctx.fillText(t,bx+320,yb);const tw=ctx.measureText(t).width;ctx.font=`400 17px ${F}`;ctx.fillText(' kgCO₂/m².an',bx+320+tw+4,yb)}
+    if(n(d.min)&&n(d.max)){let x=bx+40;const yc=by+555;const seg=(t,f,w,c)=>{ctx.font=`${w} ${f}px ${F}`;ctx.fillStyle=c;ctx.fillText(t,x,yc);x+=ctx.measureText(t).width+8};
+      seg('entre',22,400,PLC.peri);seg(nf.format(n(d.min))+' €',46,700,PLC.navy);seg('et',22,400,PLC.peri);seg(nf.format(n(d.max))+' €',46,700,PLC.navy);seg('par an',22,400,PLC.peri)}}
+  if(opt.sel){const g=geo.find(g=>g.ni===opt.sel.n);const r=g&&g.l.pieces[opt.sel.i];if(r&&n(r.w)){ctx.setLineDash([10,8]);ctx.strokeStyle='#e8833a';ctx.lineWidth=4;ctx.strokeRect(g.X(n(r.x))-6,g.Y(n(r.y))-6,n(r.w)*g.s+12,n(r.h)*g.s+12);ctx.setLineDash([]);ctx.fillStyle='#e8833a';ctx.fillRect(g.X(n(r.x)+n(r.w))-10,g.Y(n(r.y)+n(r.h))-10,20,20)}}
+  ctx.restore();return geo}
+function vPlans(){
+  const B=S.biens.filter(mine).sort((a,b)=>String(lbl('biens',a.id)).localeCompare(lbl('biens',b.id)));
+  if(PL&&!byId('biens',PL.bienId))PL=null;
+  const opts=`<option value="">Choisir un bien…</option>`+B.map(b=>`<option value="${esc(b.id)}" ${PL&&PL.bienId===b.id?'selected':''}>${b.plan?'✓ ':''}${esc([b.type,b.surface?b.surface+' m²':'',b.ville].filter(Boolean).join(' · '))} – ${esc(adrBien(b.id)||'')}</option>`).join('');
+  let h=pageHead('Plans','Plans 2D au style La Cabane, à partir du plan d\'origine et du DPE. Déplacez les pièces à la souris, réglez les cotes à droite.',`<select id="plBien" style="max-width:420px">${opts}</select>`);
+  if(!PL)return h+`<div class="card"><p class="sub" style="margin:0">Choisissez un bien. Le DPE est repris automatiquement de la fiche du bien ; pour les pièces, saisissez-les ou faites-les préparer par Claude à partir du plan d'origine (bouton « Préparer avec Claude »).</p></div>`;
+  const L=PL.niveaux[PLsel.n]||PL.niveaux[0];const d=PL.dpe||{};
+  const inp=(k,v,w,t='number',st='')=>`<input data-pl="${k}" type="${t}" ${t==='number'?'step="0.01"':''} value="${esc(v==null?'':v)}" style="width:${w}px;${st}">`;
+  const rows=(L.pieces||[]).map((r,i)=>`<tr class="${PLsel.i===i?'plsel':''}" data-plrow="${i}"><td>${inp('p|'+i+'|nom',r.nom,120,'text')}</td><td>${inp('p|'+i+'|surf',r.surf,58)}</td><td>${inp('p|'+i+'|w',r.w,52)}</td><td>${inp('p|'+i+'|h',r.h,52)}</td><td>${inp('p|'+i+'|x',r.x,52)}</td><td>${inp('p|'+i+'|y',r.y,52)}</td><td><select data-pl="p|${i}|t" style="width:92px">${plTypes.map(([k,l])=>`<option value="${k}" ${r.t===k?'selected':''}>${l}</option>`).join('')}</select></td><td><button class="ghost sm" data-pldel="p|${i}" aria-label="Supprimer">✕</button></td></tr>`).join('');
+  const doors=(L.portes||[]).map((p,i)=>`<tr><td>${inp('d|'+i+'|x',p.x,62)}</td><td>${inp('d|'+i+'|y',p.y,62)}</td><td>${inp('d|'+i+'|l',p.l,62)}</td><td><select data-pl="d|${i}|o">${[['b','Mur du bas'],['h','Mur du haut'],['g','Mur de gauche'],['d','Mur de droite']].map(([k,l])=>`<option value="${k}" ${p.o===k?'selected':''}>${l}</option>`).join('')}</select></td><td><button class="ghost sm" data-pldel="d|${i}">✕</button></td></tr>`).join('');
+  const sel=(k,v,L2)=>`<select data-pl="${k}">${L2.map(x=>`<option ${String(v)===x?'selected':''}>${x}</option>`).join('')}</select>`;
+  h+=`<div class="plgrid"><div class="card plprev"><canvas id="plCan" width="${PLW}" height="${PLH}"></canvas><div class="sub" style="margin-top:6px">Glisser une pièce pour la déplacer · coin orange pour la redimensionner · cotes en mètres.${PLdirty?' <b style="color:#c0392b">Modifications non enregistrées.</b>':''}</div>
+   <div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:10px">${canWrite?`<button class="pri" data-plact="save">Enregistrer le plan</button>`:''}<button class="ghost" data-plact="png">Télécharger (PNG)</button>${canWrite&&assets?`<button class="ghost" data-plact="doc">Ajouter aux documents du bien</button>`:''}<button class="ghost" data-plact="claude">Préparer avec Claude ↗</button><button class="ghost" data-plact="import">Coller le résultat de Claude</button></div></div>
+   <div class="card plside"><h3>Niveaux</h3><div style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:8px">${PL.niveaux.map((l,k)=>`<button class="${k===PLsel.n?'pri':'ghost'} sm" data-plniv="${k}">${esc(l.nom||'Niveau '+(k+1))}</button>`).join('')}<button class="ghost sm" data-plact="addniv">+ Niveau</button></div>
+   <label class="sub">Nom du niveau ${inp('niv|nom',L.nom,220,'text')}</label> ${PL.niveaux.length>1?`<button class="ghost sm" data-plact="delniv">Supprimer ce niveau</button>`:''}
+   <h3 style="margin-top:14px">Pièces</h3><div class="scroll"><table class="pltab"><thead><tr><th>Nom</th><th>m²</th><th>Larg.</th><th>Prof.</th><th>x</th><th>y</th><th>Type</th><th></th></tr></thead><tbody>${rows}</tbody></table></div>
+   <div style="display:flex;gap:8px;margin-top:8px"><button class="ghost sm" data-plact="addp">+ Pièce</button><button class="ghost sm" data-plact="auto">Disposition automatique</button></div>
+   <h3 style="margin-top:14px">Portes</h3>${doors?`<div class="scroll"><table class="pltab"><thead><tr><th>x</th><th>y</th><th>Largeur</th><th>Position</th><th></th></tr></thead><tbody>${doors}</tbody></table></div>`:''}<button class="ghost sm" data-plact="addd" style="margin-top:6px">+ Porte d'entrée</button>
+   <h3 style="margin-top:14px">Performance énergétique</h3><label><input type="checkbox" data-pl="dpe|on" ${d.on?'checked':''}> Afficher l'encadré DPE</label>
+   <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-top:6px"><label class="sub">Classe DPE ${sel('dpe|classe',d.classe,['','A','B','C','D','E','F','G'])}</label><label class="sub">kWh/m².an ${inp('dpe|conso',d.conso,80)}</label><label class="sub">Classe GES ${sel('dpe|gesClasse',d.gesClasse,['','A','B','C','D','E','F','G'])}</label><label class="sub">kgCO₂/m².an ${inp('dpe|ges',d.ges,80)}</label><label class="sub">Coût min (€) ${inp('dpe|min',d.min,90)}</label><label class="sub">Coût max (€) ${inp('dpe|max',d.max,90)}</label></div>
+   <button class="ghost sm" data-plact="dpebien" style="margin-top:6px">Reprendre le DPE de la fiche du bien</button> <label style="margin-left:8px"><input type="checkbox" data-pl="nord" ${PL.nord!==false?'checked':''}> Rose des vents</label></div></div>`;
+  return h}
+let plGeo=[];
+function plDraw(){const c=$('#plCan');if(!c||!PL)return;plGeo=drawPlan(c.getContext('2d'),PL,{sel:PLsel})}
+function planMount(){if(!PL)return;if(document.fonts&&document.fonts.load){Promise.all([document.fonts.load('700 40px Poppins'),document.fonts.load('400 40px Poppins')]).then(plDraw,plDraw)}plDraw();
+  const c=$('#plCan');if(!c)return;c.addEventListener('mousedown',plDown);c.addEventListener('touchstart',plDown,{passive:false});c.addEventListener('touchmove',plMove,{passive:false});c.addEventListener('touchend',plUp)}
+let plDrag=null;
+const plPt=e=>{const c=$('#plCan');const r=c.getBoundingClientRect();const t=e.touches?e.touches[0]:e;return{x:(t.clientX-r.left)*PLW/r.width,y:(t.clientY-r.top)*PLH/r.height}};
+function plDown(e){const p=plPt(e);for(const g of plGeo.slice().reverse()){const R=g.l.pieces;for(let i=R.length-1;i>=0;i--){const r=R[i];if(!n(r.w))continue;const x1=g.X(n(r.x)),y1=g.Y(n(r.y)),x2=x1+n(r.w)*g.s,y2=y1+n(r.h)*g.s;
+  const corner=Math.abs(p.x-x2)<26&&Math.abs(p.y-y2)<26;if(corner||(p.x>=x1&&p.x<=x2&&p.y>=y1&&p.y<=y2)){PLsel={n:g.ni,i};plDrag={g,r,p,o:{x:n(r.x),y:n(r.y),w:n(r.w),h:n(r.h)},rs:corner,moved:false};e.preventDefault();plDraw();plHi();return}}}}
+function plMove(e){if(!plDrag)return;e.preventDefault();const p=plPt(e);const dx=(p.x-plDrag.p.x)/plDrag.g.s,dy=(p.y-plDrag.p.y)/plDrag.g.s;const sn=v=>Math.round(v*20)/20;plDrag.moved=true;
+  if(plDrag.rs){plDrag.r.w=Math.max(0.5,sn(plDrag.o.w+dx));plDrag.r.h=Math.max(0.5,sn(plDrag.o.h+dy))}else{plDrag.r.x=sn(plDrag.o.x+dx);plDrag.r.y=sn(plDrag.o.y+dy)}
+  const c=$('#plCan');if(c)drawPlan(c.getContext('2d'),PL,{sel:PLsel})}
+function plUp(){if(!plDrag)return;const m=plDrag.moved;plDrag=null;if(m){PLdirty=true;render()}}
+window.addEventListener('mousemove',plMove);window.addEventListener('mouseup',plUp);
+function plHi(){document.querySelectorAll('[data-plrow]').forEach(tr=>tr.classList.toggle('plsel',PLsel.n===PL.niveaux.indexOf(PL.niveaux[PLsel.n])&&+tr.dataset.plrow===PLsel.i))}
+function plAuto(L){const R=L.pieces.filter(r=>r.t!=='a');R.forEach(r=>{if(!n(r.w)||!n(r.h)){const sd=Math.sqrt(n(r.surf)||9);r.w=Math.round(sd*20)/20;r.h=Math.round(sd*20)/20}});
+  const tot=R.reduce((s,r)=>s+n(r.w)*n(r.h),0);const maxW=Math.max(4,Math.sqrt(tot)*1.25);let x=0,y=0,rowH=0;
+  R.sort((a,b)=>n(b.surf)-n(a.surf)).forEach(r=>{if(x>0&&x+n(r.w)>maxW+0.01){x=0;y+=rowH;rowH=0}r.x=Math.round(x*100)/100;r.y=Math.round(y*100)/100;x+=n(r.w);rowH=Math.max(rowH,n(r.h))});
+  let ax=maxW+1;L.pieces.filter(r=>r.t==='a').forEach(r=>{if(!n(r.w)){const sd=Math.sqrt(n(r.surf)||4);r.w=r.h=Math.round(sd*20)/20}r.x=ax;r.y=y+rowH+0.5;ax+=n(r.w)+0.8})}
+function plPrompt(){const b=byId('biens',PL.bienId)||{};
+  return`Je joins le plan d'origine d'un bien (${[b.type,b.surface?b.surface+' m²':'',b.ville].filter(Boolean).join(', ')}). Transforme-le en JSON pour mon outil de plans, sans aucun texte autour, au format :
+{"niveaux":[{"nom":"Rez-de-chaussée","pieces":[{"nom":"Pièce de vie","surf":17.31,"x":0,"y":3.6,"w":4.8,"h":3.6,"t":"p"}],"portes":[{"x":2.3,"y":7.2,"l":0.9,"o":"b"}]}]}
+Règles : coordonnées et dimensions en mètres, origine en haut à gauche du niveau, x vers la droite, y vers le bas ; chaque pièce est un rectangle (découpe les pièces en L en rectangles, ou approxime) ; les pièces qui se touchent doivent avoir exactement les mêmes coordonnées de mur ; "surf" = surface indiquée sur le plan (sinon w×h) ; "t" = "p" pour une pièce, "c" pour un comble ou une surface non aménagée (tracé en pointillés), "a" pour une annexe séparée (abri, garage, cave) ; un niveau par étage ; portes : seulement la porte d'entrée, "o" = mur du bas "b", du haut "h", de gauche "g" ou de droite "d", x/y = début de l'ouverture sur ce mur, "l" = largeur.`}
+document.addEventListener('change',async e=>{const t=e.target;if(t.id==='plBien'){if(PLdirty&&PL&&!(await ask('<h2>Changer de bien ?</h2><p>Les modifications du plan en cours ne sont pas enregistrées.</p>','Abandonner les modifications',true))){t.value=PL.bienId;return}const b=byId('biens',t.value);PL=b?plFromBien(b):null;PLsel={n:0,i:-1};PLdirty=false;render()}});
+document.addEventListener('input',e=>{const t=e.target;const k=t.dataset&&t.dataset.pl;if(!k||!PL)return;const L=PL.niveaux[PLsel.n];const P=k.split('|');let v=t.type==='checkbox'?t.checked:t.value;
+  if(t.type==='number')v=t.value===''?'':parseFloat(t.value);
+  if(P[0]==='p'){const r=L.pieces[+P[1]];r[P[2]]=v;if(P[2]==='surf'&&n(v)&&!n(r.w)){const sd=Math.round(Math.sqrt(n(v))*20)/20;r.w=sd;r.h=sd}}
+  else if(P[0]==='d')L.portes[+P[1]][P[2]]=v;else if(P[0]==='niv')L.nom=v;else if(P[0]==='dpe')PL.dpe[P[1]]=v;else if(P[0]==='nord')PL.nord=v;
+  PLdirty=true;plDraw();if(t.tagName==='SELECT'||t.type==='checkbox'||P[0]==='niv')render()});
+document.addEventListener('click',async e=>{const o=e.target.closest('[data-plopen]');if(o){const bb2=byId('biens',o.dataset.plopen);if(bb2){PL=plFromBien(bb2);PLsel={n:0,i:-1};PLdirty=false;try{closeRec()}catch(_){}location.hash='#plans'}return}
+  const b=e.target.closest('[data-plact],[data-plniv],[data-pldel],[data-plrow]');if(!b||!PL)return;
+  if(b.dataset.plrow!=null&&!b.dataset.plact){if(e.target.closest('input,select,button'))return;PLsel={n:PLsel.n,i:+b.dataset.plrow};plDraw();plHi();return}
+  e.preventDefault();const L=PL.niveaux[PLsel.n];
+  if(b.dataset.plniv!=null){PLsel={n:+b.dataset.plniv,i:-1};render();return}
+  if(b.dataset.pldel){const[t,i]=b.dataset.pldel.split('|');(t==='p'?L.pieces:L.portes).splice(+i,1);PLsel.i=-1;PLdirty=true;render();return}
+  const a=b.dataset.plact;const bien=byId('biens',PL.bienId);
+  if(a==='addniv'){PL.niveaux.push({nom:PL.niveaux.length===1?'Étage':'Niveau '+(PL.niveaux.length+1),pieces:[],portes:[]});PLsel={n:PL.niveaux.length-1,i:-1};PLdirty=true;render();return}
+  if(a==='delniv'){if(!(await ask('<h2>Supprimer ce niveau ?</h2><p>Ses pièces seront retirées du plan.</p>','Supprimer',true)))return;PL.niveaux.splice(PLsel.n,1);PLsel={n:0,i:-1};PLdirty=true;render();return}
+  if(a==='addp'){const y=Math.max(0,...L.pieces.map(r=>n(r.y)+n(r.h)));L.pieces.push({nom:'Pièce',surf:9,x:0,y:Math.round(y*100)/100,w:3,h:3,t:'p'});PLsel.i=L.pieces.length-1;PLdirty=true;render();return}
+  if(a==='addd'){(L.portes=L.portes||[]).push({x:1,y:Math.max(0,...L.pieces.filter(r=>r.t==='p').map(r=>n(r.y)+n(r.h))),l:0.9,o:'b'});PLdirty=true;render();return}
+  if(a==='auto'){if(L.pieces.some(r=>n(r.x)||n(r.y))&&!(await ask('<h2>Disposition automatique</h2><p>Les pièces de ce niveau seront replacées automatiquement.</p>','Réorganiser')))return;plAuto(L);PLdirty=true;render();return}
+  if(a==='dpebien'){PL.dpe=plFromBien(Object.assign({},bien,{plan:null})).dpe;PLdirty=true;render();return}
+  if(a==='save'){await put('biens',PL.bienId,{plan:{niveaux:PL.niveaux,dpe:PL.dpe,nord:PL.nord,maj:today()}});PLdirty=false;toast('Plan enregistré');render();return}
+  const png=()=>new Promise(r=>{const c=document.createElement('canvas');c.width=PLW;c.height=PLH;drawPlan(c.getContext('2d'),PL,{});c.toBlob(r,'image/png')});
+  const fn=()=>'Plan '+(adrBien(PL.bienId)||lbl('biens',PL.bienId)).replace(/[\\/:*?"<>|,]+/g,' ').replace(/\s+/g,' ').trim()+'.png';
+  if(a==='png'){await saveFile(fn(),await png());return}
+  if(a==='doc'){try{const bl=await png();const f=new File([bl],fn(),{type:'image/png'});const r=await assets.upload(f,{type:'image/png'});await put('documents',null,{nom:fn().replace(/\.png$/,''),categorie:'Plans',agent:(bien&&bien.agent)||defAgent(),assetId:r.id,fichier:f.name,mime:r.contentType,taille:r.sizeBytes,bienId:PL.bienId},{log:false});toast('Plan ajouté aux documents du bien')}catch(er){toast(upErr(er))}return}
+  if(a==='claude'){try{await navigator.clipboard.writeText(plPrompt())}catch(_){}window.open('https://claude.ai/new?q='+encodeURIComponent(plPrompt()),'_blank','noopener');toast('Ajoutez le plan d\'origine dans Claude, puis collez le résultat ici');return}
+  if(a==='import'){const txt=prompt('Collez ici le JSON renvoyé par Claude :');if(!txt)return;try{const j=JSON.parse(txt.slice(txt.indexOf('{'),txt.lastIndexOf('}')+1));if(!Array.isArray(j.niveaux))throw 0;
+      PL.niveaux=j.niveaux.map(l=>({nom:l.nom||'',pieces:(l.pieces||[]).map(r=>({nom:r.nom||'',surf:n(r.surf)||'',x:n(r.x),y:n(r.y),w:n(r.w),h:n(r.h),t:['p','c','a'].includes(r.t)?r.t:'p'})),portes:(l.portes||[]).map(p=>({x:n(p.x),y:n(p.y),l:n(p.l)||0.9,o:p.o||'b'}))}));PLsel={n:0,i:-1};PLdirty=true;render();toast('Plan importé : vérifiez puis enregistrez')}catch(_){toast('Format non reconnu')}return}});

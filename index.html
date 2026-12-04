@@ -12,7 +12,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="La Cabane CRM">
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Montserrat:ital,wght@0,400;0,500;0,600;0,700;0,800;1,300;1,400&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;700&family=Montserrat:ital,wght@0,400;0,500;0,600;0,700;0,800;1,300;1,400&display=swap" rel="stylesheet">
 <style>
 /* VOICE: un outil d'agence de prestige, calme, précis, jamais bavard.
    IDEA: le registre d'une étude notariale moderne : fiches nettes, filets fins, marine profond.
@@ -284,6 +284,12 @@ pre,.scroll{overflow-x:auto}
 #docView .dvhead .g{flex:1}#docView iframe{flex:1;border:0;width:100%;background:#525659}
 #docView .dvimg{flex:1;overflow:auto;text-align:center}#docView .dvimg img{max-width:100%}
 .stars{color:#e0a100;letter-spacing:1px;white-space:nowrap}.stars i{font-style:normal;color:#c9cfd9}
+.plgrid{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(470px,1fr);gap:14px;align-items:start}
+.plprev canvas{width:100%;height:auto;border:1px solid var(--line,#e3e7ee);border-radius:10px;background:#fff;touch-action:none;cursor:move}
+.pltab{border-collapse:collapse;font-size:13px}.pltab th{font:600 11px Montserrat;color:var(--muted);text-align:left;padding:2px 4px}.pltab td{padding:2px 3px}.pltab input,.pltab select{padding:4px 5px!important;font-size:13px;min-width:0;height:auto}
+.plside input[type=checkbox]{width:16px!important;height:16px!important;vertical-align:middle;margin:0 6px 0 0}.plside label{display:inline-block}
+.pltab tr.plsel td{background:#fff3e8}
+@media(max-width:1100px){.plgrid{grid-template-columns:1fr}}
 </style>
 <script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;{const h=c.closest('table').rows[0].cells[i];c.dataset.l=h?(h.dataset.label||h.textContent):''}}}).observe(document,{childList:true,subtree:true})</script>
 <style>
@@ -330,9 +336,9 @@ pre,.scroll{overflow-x:auto}
 <div class="toast" id="toast" role="status"></div>
 <input type="file" id="fileIn" hidden>
 <div id="login" hidden></div>
-<script>window.CRM_VERSION='202612041358'</script>
+<script>window.CRM_VERSION='202612041408'</script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
-<script src="config.js?v=202612041358"></script>
-<script src="shim.js?v=202612041358"></script>
+<script src="config.js?v=202612041408"></script>
+<script src="shim.js?v=202612041408"></script>
 </body>
 </html>
