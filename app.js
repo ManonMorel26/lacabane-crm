@@ -777,7 +777,7 @@ function anPoints(b,puce){const p=puce||'– ',X=[];const pl=(k,w)=>k+' '+w+(k>1
   if(n(b.balcons))X.push(pl(n(b.balcons),'balcon'));
   const st=[n(b.garages)?pl(n(b.garages),'garage'):'',n(b.parkingsInt)?pl(n(b.parkingsInt),'place')+' de parking intérieure'+(n(b.parkingsInt)>1?'s':''):'',n(b.parkingsExt)?pl(n(b.parkingsExt),'place')+' de parking extérieure'+(n(b.parkingsExt)>1?'s':''):''].filter(Boolean);if(st.length)X.push('Stationnement : '+st.join(', '));
   const eqx=(b.equipements||[]).filter(e=>!/^(garage|parking|balcon)$/i.test(e));if(eqx.length)X.push('Atouts : '+eqx.join(', ').toLowerCase());
-  if(b.chauffage)X.push('Chauffage : '+b.chauffage.toLowerCase());if(b.huisseries)X.push('Menuiseries : '+b.huisseries);
+  if(b.chauffage)X.push(/^chauffage/i.test(b.chauffage)?b.chauffage:'Chauffage : '+b.chauffage.toLowerCase());if(b.huisseries)X.push('Menuiseries : '+b.huisseries);
   if(b.annee)X.push('Construction : '+b.annee);if(b.etatBien)X.push('État : '+String(b.etatBien).toLowerCase());
   if(n(b.taxeFonciere))X.push('Taxe foncière : '+anEur(b.taxeFonciere)+' / an');if(b.video)X.push('Visite vidéo disponible');
   return X.map(x=>p+x).join('\n')}
