@@ -224,6 +224,12 @@ pre,.scroll{overflow-x:auto}
  table{font-size:13.5px}.stack thead{display:none}.stack tr{display:grid;padding:10px 12px;border-bottom:1px solid var(--line)}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:7.5em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7em;margin-inline-start:-7.5em;color:var(--muted);font-size:12.5px}.stack td:empty{display:none}.stack td.cbx{padding-inline-start:0}.stack td.cbx::before{display:none}
  .bars .r{grid-template-columns:7em 1fr 4.5em}
 }
+.nlist{display:grid;grid-template-columns:repeat(auto-fill,minmax(520px,1fr));gap:14px}
+.ncard .nh{display:flex;align-items:center;gap:10px}
+.nprix{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:12px 0;padding:10px;background:var(--soft);border-radius:12px}.nprix div{display:flex;flex-direction:column}.nprix b{font-size:17px;color:var(--navy)}
+.ngrid{display:grid;grid-template-columns:1fr 1fr;gap:12px}.ngrid .nb{border:1px solid var(--line);border-radius:12px;padding:10px}.ngrid .nt{font:700 12px Montserrat;text-transform:uppercase;letter-spacing:.04em;color:var(--muted);margin-bottom:6px}
+.ngrid a{color:var(--navy)}
+@media(max-width:700px){.nlist{grid-template-columns:1fr}.ngrid{grid-template-columns:1fr}.nprix b{font-size:15px}}
 .bnav,.fab,.fa-t,.ftog{display:none}.fa-l{display:contents}.fsel{display:contents}.dash{display:flex;flex-direction:column}
 .mlist{display:flex;flex-direction:column;gap:8px}
 .mcard{display:flex;gap:12px;align-items:center;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:10px 12px;cursor:pointer;min-height:64px}
@@ -309,9 +315,9 @@ pre,.scroll{overflow-x:auto}
 <div class="toast" id="toast" role="status"></div>
 <input type="file" id="fileIn" hidden>
 <div id="login" hidden></div>
-<script>window.CRM_VERSION='202612041014'</script>
+<script>window.CRM_VERSION='202612041212'</script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
-<script src="config.js?v=202612041014"></script>
-<script src="shim.js?v=202612041014"></script>
+<script src="config.js?v=202612041212"></script>
+<script src="shim.js?v=202612041212"></script>
 </body>
 </html>

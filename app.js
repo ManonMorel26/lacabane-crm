@@ -68,6 +68,7 @@ const ICON={
  taches:'<path d="m4.5 7 2 2 3.5-4M4.5 15l2 2 3.5-4M13 8h7M13 16h7"/>',
  documents:'<path d="M4 6.5h6l2 2h8V19H4z"/>',
 annonces:'<path d="M5 4.5h10l4 4V19.5H5z"/><path d="M15 4.5v4h4M8 12h8M8 15.5h8M8 8.5h4"/>',
+notaires:'<path d="M12 4l8 4H4z"/><path d="M6 10v7M10 10v7M14 10v7M18 10v7M4 19.5h16"/>',
 reseaux:'<rect x="3.5" y="3.5" width="17" height="17" rx="5"/><circle cx="12" cy="12" r="4"/><circle cx="17" cy="7" r="0.8"/>',
  prospection:'<path d="M4 15V9l12-5v16L4 15z"/><path d="M7 15.5 8.5 20"/><path d="M19 9.5a3 3 0 0 1 0 5"/>',
  statistiques:'<path d="M4 20V4M4 20h16"/><path d="m7 15 4-4 3 3 5-6"/>',
@@ -305,7 +306,7 @@ async function afterSave(c,id,d,old){
 /* =========================================================
    3. Interface : menu, listes, fiches, formulaires
    ========================================================= */
-const PAGES=[['tableau','Tableau de bord'],['contacts','Contacts'],['biens','Biens immobiliers'],['annonces','Annonces'],['acquereurs','Prospects acquéreurs'],['estimations','Estimations'],['mandats','Mandats'],['visites','Visites'],['agenda','Agenda'],['taches','Tâches et relances'],['documents','Documents'],['prospection','Prospection'],['argumentaires','Argumentaires'],['reseaux','Réseaux sociaux'],null,['statistiques','Statistiques'],['finances','Finances'],['parametres','Paramètres']];
+const PAGES=[['tableau','Tableau de bord'],['contacts','Contacts'],['biens','Biens immobiliers'],['annonces','Annonces'],['acquereurs','Prospects acquéreurs'],['estimations','Estimations'],['mandats','Mandats'],['notaires','Notaires'],['visites','Visites'],['agenda','Agenda'],['taches','Tâches et relances'],['documents','Documents'],['prospection','Prospection'],['argumentaires','Argumentaires'],['reseaux','Réseaux sociaux'],null,['statistiques','Statistiques'],['finances','Finances'],['parametres','Paramètres']];
 const PAGE_COL={contacts:'contacts',biens:'biens',acquereurs:'recherches',estimations:'estimations',mandats:'mandats',visites:'visites',ventes:'transactions',agenda:'rdv',taches:'taches',documents:'documents',prospection:'actions'};
 const page=()=>{const h=(location.hash||'').slice(1);return PAGES.some(p=>p&&p[0]===h)?h:'tableau'};
 function urgentCount(){const t=today();return S.taches.filter(mine).filter(x=>x.statut!=='Terminé'&&x.echeance&&x.echeance<=t).length+S.contacts.filter(mine).filter(c=>c.relance&&c.relance<=t).length+S.visites.filter(mine).filter(v=>v.relance&&v.relance<=t).length+S.actions.filter(mine).filter(a=>a.relance&&a.relance<=t&&a.resultat==='À relancer').length+S.biens.filter(mine).filter(b=>SUIVI_VENDEUR.includes(b.statut)&&nextPoint(b)&&nextPoint(b)<=t).length}
@@ -978,7 +979,7 @@ function render(){
    acquereurs:()=>vList('recherches','Prospects acquéreurs','Recherches en cours et rapprochement automatique avec les biens.'),
    estimations:()=>vList('estimations','Estimations','De la demande à l\'avis de valeur et au mandat.'),mandats:vMandats,
    visites:()=>vList('visites','Visites','Comptes rendus et relances après visite.'),ventes:vVentes,agenda:vAgenda,taches:vTaches,documents:vDocuments,prospection:vProspectionReg,partenaires:vPartenaires,argumentaires:vArgumentaires,
-   statistiques:vStatistiques,finances:vFinances,parametres:vParametres,reseaux:vReseaux,annonces:vAnnonces}[p]();
+   statistiques:vStatistiques,finances:vFinances,parametres:vParametres,reseaux:vReseaux,annonces:vAnnonces,notaires:vNotaires}[p]();
   v.innerHTML=warn+html;
   if(qa){const e=v.querySelector(`[data-q="${qa}"]`);if(e){e.focus();try{e.setSelectionRange(pos,pos)}catch(_){}}}
   if(p==='reseaux')drawRS();
@@ -1651,6 +1652,39 @@ async function giftTasks(id,d){const acte=d.dateActe||d.dateSignature;if(!acte||
 /* =========================================================
    8. MAIL AU NOTAIRE
    ========================================================= */
+/* ---------- onglet Notaires : ventes en cours ---------- */
+const VENTE_FINIES=['Bien en commercialisation','Acte authentique signé','Vente finalisée','Annulée'];
+function ventesEnCours(){const T=S.transactions.filter(mine).filter(t=>!VENTE_FINIES.includes(t.etape)&&!t.dateActe);
+  const seen=new Set(T.map(t=>t.bienId));
+  const B=S.biens.filter(mine).filter(b=>['Sous offre','Compromis signé','Acte authentique prévu'].includes(b.statut)&&!seen.has(b.id));
+  return[...T.map(t=>({t,b:byId('biens',t.bienId)})),...B.map(b=>({t:null,b}))].filter(x=>x.b)}
+function notCard(txt,ids){const nm=String(txt||'').trim();const c=(ids||[]).map(id=>byId('contacts',id)).find(Boolean)||(nm?S.contacts.find(c=>c.categorie==='Notaires'&&norm(c.nom).length>2&&norm(nm).includes(norm(c.nom))):null);
+  if(!nm&&!c)return'<div class="sub late">Notaire à renseigner</div>';
+  return`<div><b>${esc(nm||cName(c))}</b>${c&&nm&&!norm(nm).includes(norm(c.nom))?' <span class="sub">('+esc(cName(c))+')</span>':''}${c?coordLines(c):''}</div>`}
+function coordLines(c){const tel=c.tel?`<a href="tel:${esc(telHref(c.tel))}">${esc(c.tel)}</a>`:'<span class="sub late">tél. manquant</span>';const mail=c.email?`<a href="mailto:${esc(c.email)}">${esc(c.email)}</a>`:'<span class="sub late">e-mail manquant</span>';
+  return`<div class="sub" style="display:flex;flex-direction:column;gap:2px;margin-top:2px"><span>📞 ${tel}</span><span>✉️ ${mail}</span></div>`}
+function partyBlock(titre,ids){const C=[...new Set(ids.filter(Boolean))].map(id=>byId('contacts',id)).filter(Boolean);
+  return`<div class="nb"><div class="nt">${titre}</div>${C.length?C.map(c=>`<div style="margin-bottom:6px"><span data-open="contacts" data-id="${esc(c.id)}" class="b" style="cursor:pointer;text-decoration:underline">${esc((c.civilite?c.civilite+' ':'')+cName(c))}</span>${coordLines(c)}</div>`).join(''):'<div class="sub late">À renseigner</div>'}</div>`}
+function vNotaires(){const L=ventesEnCours().sort((x,y)=>String((x.t&&(x.t.dateSignature||x.t.dateCompromis))||'9').localeCompare(String((y.t&&(y.t.dateSignature||y.t.dateCompromis))||'9')));
+  const cards=L.map(({t,b})=>{const pv=b.promesse||{};const tt=t||{};
+    const fai=n(tt.prixAccepte)||n(pv.prix)||n(tt.prixOffre)||n(b.prix);const hono=n(tt.honoraires)||n(pv.hono)||honoBien(Object.assign({},b,{prix:fai}));
+    const chargeV=pv.honoCharge==='vendeur';const net=chargeV?fai:fai-hono;
+    const vend=[tt.vendeurId,...(b.vendeurs||[])],acq=[tt.acquereurId,pv.acq1,pv.acq2];
+    const etape=t?tt.etape:b.statut;const dates=[tt.dateOffre?'Offre le '+dfr(tt.dateOffre):pv.dateOffre?'Offre le '+dfr(pv.dateOffre):'',tt.dateCompromis?'Compromis le '+dfr(tt.dateCompromis):'',tt.finConditions?'Fin des conditions le '+dfr(tt.finConditions):'',tt.dateSignature?'Acte prévu le '+dfr(tt.dateSignature):''].filter(Boolean);
+    return`<div class="card ncard"><div class="nh">${bTag(b.id,true)}<span style="flex:1"></span>${tag(etape)}</div>
+     ${dates.length?`<div class="sub" style="margin:6px 0 0">${esc(dates.join(' · '))}</div>`:''}
+     <div class="nprix"><div><span class="sub">Prix FAI</span><b>${fai?eur(fai):'–'}</b></div><div><span class="sub">Honoraires${chargeV?' (vendeur)':''}</span><b>${hono?eur(hono):'–'}</b></div><div><span class="sub">Net vendeur</span><b>${fai?eur(net):'–'}</b></div></div>
+     <div class="ngrid">${partyBlock('Vendeur'+((b.vendeurs||[]).length>1?'s':''),vend)}<div class="nb"><div class="nt">Notaire du vendeur</div>${notCard(tt.notaireVendeur||pv.notVend,[])}</div>
+      ${partyBlock('Acquéreur'+(acq.filter(Boolean).length>1?'s':''),acq)}<div class="nb"><div class="nt">Notaire de l'acquéreur</div>${notCard(tt.notaireAcquereur||pv.notAcq,[])}</div></div>
+     <div class="acts" style="margin-top:10px;gap:8px">${t?`<button class="ghost sm" data-open="transactions" data-id="${esc(t.id)}">Compléter la vente</button>`:canWrite?`<button class="ghost sm" data-new="transactions" data-preset="${esc(JSON.stringify({bienId:b.id,etape:b.statut==='Sous offre'?'Offre acceptée':'Compromis signé',vendeurId:(b.vendeurs||[])[0]||'',prixAffiche:n(b.prix)||'',agent:b.agent||''}))}">Compléter la vente</button>`:''}<button class="ghost sm" data-open="biens" data-id="${esc(b.id)}">Fiche du bien</button><button class="ghost sm" data-notcopy="${esc(b.id)}|${esc(t?t.id:'')}">Copier les coordonnées</button></div></div>`}).join('');
+  return pageHead('Notaires','Ventes en cours : coordonnées des vendeurs, des acquéreurs et de leurs notaires, prix FAI et net vendeur.')
+   +(L.length?`<div class="nlist">${cards}</div>`:'<div class="empty">Aucune vente en cours. Les biens « Sous offre », « Compromis signé » ou « Acte authentique prévu » apparaissent ici.</div>')
+   +`<p class="sub" style="margin-top:10px">Pour compléter un acquéreur, un notaire ou le prix accepté, cliquez sur « Compléter la vente ». Les coordonnées viennent des fiches contacts.</p>`}
+function notairesTexte(b,t){const tt=t||{},pv=b.promesse||{};const fai=n(tt.prixAccepte)||n(pv.prix)||n(tt.prixOffre)||n(b.prix);const hono=n(tt.honoraires)||n(pv.hono)||honoBien(Object.assign({},b,{prix:fai}));const net=pv.honoCharge==='vendeur'?fai:fai-hono;
+  const P=ids=>[...new Set(ids.filter(Boolean))].map(id=>byId('contacts',id)).filter(Boolean).map(c=>'- '+[(c.civilite?c.civilite+' ':'')+cName(c),c.tel,c.email].filter(Boolean).join(' – '));
+  const desc=[b.type,b.surface?b.surface+' m²':'',anVille?anVille(b):b.ville].filter(Boolean).join(' · ');
+  return[`${desc}${b.g3mandat?' (réf. '+b.g3mandat+')':''}`,`Prix FAI : ${fai?eur(fai):'–'} · Honoraires : ${hono?eur(hono):'–'} · Net vendeur : ${fai?eur(net):'–'}`,'','VENDEUR(S)',...P([tt.vendeurId,...(b.vendeurs||[])]),`Notaire du vendeur : ${tt.notaireVendeur||pv.notVend||'à renseigner'}`,'','ACQUÉREUR(S)',...P([tt.acquereurId,pv.acq1,pv.acq2]),`Notaire de l'acquéreur : ${tt.notaireAcquereur||pv.notAcq||'à renseigner'}`].join('\n')}
+
 /* ---------- mail au notaire : préparation de la promesse / du compromis de vente ---------- */
 let PV=null;
 const pvCiv=c=>c?((c.civilite?c.civilite+' ':'')+[c.prenom,c.nom].filter(Boolean).join(' ')).trim()||cName(c):'';
@@ -2448,6 +2482,7 @@ document.addEventListener('click',async e=>{
   if(ds.pmode){ui.pv.mode=ds.pmode;render();return}
   if(ds.step){const x=byId('transactions',ds.step);const i=ETAPES.indexOf(x.etape)+ +ds.dir;if(i>=0&&i<ETAPES.length)moveEtape(x.id,ETAPES[i]);return}
   if(ds.cmode){ui.cal.mode=ds.cmode;render();return}
+  if(ds.notcopy){const[bid,tid]=ds.notcopy.split('|');const b=byId('biens',bid);if(b){try{await navigator.clipboard.writeText(notairesTexte(b,tid?byId('transactions',tid):null));toast('Coordonnées copiées')}catch(_){toast('Copie refusée')}}return}
   if(ds.ftog){ui.fopen=ui.fopen===ds.ftog?'':ds.ftog;render();return}
   if(ds.dupopen!=null){ui.dupOpen=ds.dupopen==='1';render();return}
   if(ds.cnav!=null){const c=ui.cal,k=+ds.cnav;if(!k)c.d=today();else if(c.mode==='mois'){const d=new Date(c.d+'T12:00:00');d.setMonth(d.getMonth()+k,1);c.d=ymd(d)}else c.d=addTo(c.d,k*(c.mode==='semaine'?7:1));render();return}
