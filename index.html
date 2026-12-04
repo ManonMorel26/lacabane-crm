@@ -309,6 +309,10 @@ input.flash{box-shadow:0 0 0 3px #7B8FC688;transition:box-shadow .3s}
 @media(max-width:700px){.tg-body{height:calc(100vh - 250px)}.tg-dh b{font-size:18px;width:34px;height:34px}.tg-h span{right:4px}}
 .cbo{position:relative;align-self:stretch;width:100%}.cbo .cbq{width:100%;box-sizing:border-box}.cbl{position:absolute;left:0;right:0;top:calc(100% + 4px);z-index:30;background:var(--card);border:1px solid var(--line);border-radius:10px;box-shadow:0 10px 28px #0002;max-height:280px;overflow:auto}
 .cbi{padding:8px 10px;cursor:pointer;display:flex;flex-direction:column;gap:1px;color:var(--ink)}.cbi b{font:600 14px Montserrat}.cbi span{font:400 12px Montserrat;color:var(--muted)}.cbi.on,.cbi:hover{background:var(--soft)}.cbi.cbx0{color:var(--muted);font-size:13px;border-top:1px solid var(--line)}
+.vsum{display:grid;grid-template-columns:78px 1fr auto;gap:12px;align-items:center;padding:12px 4px;border-top:1px solid var(--line);cursor:pointer}.vsum:first-of-type{border-top:0}.vsum:hover{background:var(--soft)}
+.vsd{display:flex;flex-direction:column;align-items:center;text-align:center}.vsd b{font:600 13px Montserrat}.vsd span{font:700 15px Montserrat;color:var(--acc)}
+.vchips{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px;align-items:center}.vsa{display:flex;flex-direction:column;gap:6px}
+@media(max-width:700px){.vsum{grid-template-columns:60px 1fr}.vsa{grid-column:1/-1;flex-direction:row}}
 </style>
 <script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;{const h=c.closest('table').rows[0].cells[i];c.dataset.l=h?(h.dataset.label||h.textContent):''}}}).observe(document,{childList:true,subtree:true})</script>
 <style>
@@ -355,9 +359,9 @@ input.flash{box-shadow:0 0 0 3px #7B8FC688;transition:box-shadow .3s}
 <div class="toast" id="toast" role="status"></div>
 <input type="file" id="fileIn" hidden>
 <div id="login" hidden></div>
-<script>window.CRM_VERSION='202612041516'</script>
+<script>window.CRM_VERSION='202612041525'</script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
-<script src="config.js?v=202612041516"></script>
-<script src="shim.js?v=202612041516"></script>
+<script src="config.js?v=202612041525"></script>
+<script src="shim.js?v=202612041525"></script>
 </body>
 </html>
