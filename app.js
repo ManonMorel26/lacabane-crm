@@ -54,6 +54,7 @@ const jourLong=d=>new Date(d+'T12:00:00').toLocaleDateString('fr-FR',{weekday:'l
 const MOIS=['janv.','févr.','mars','avr.','mai','juin','juil.','août','sept.','oct.','nov.','déc.'];
 function toast(t,ms=2600){const e=$('#toast');e.textContent=t;e.classList.add('on');clearTimeout(toast.t);toast.t=setTimeout(()=>e.classList.remove('on'),ms)}
 const ICON={
+ avis:'<path d="m12 3.8 2.5 5.1 5.6.8-4 3.9.9 5.6-5-2.6-5 2.6.9-5.6-4-3.9 5.6-.8z"/>',
  eye:'<path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z"/><circle cx="12" cy="12" r="3"/>',
  tableau:'<path d="M4 13h6V4H4zM14 20h6v-9h-6zM4 20h6v-4H4zM14 4v4h6V4z"/>',
  argumentaires:'<path d="M4 5h16v10H9l-5 4z"/><path d="M8 9h8M8 12h5"/>',
@@ -144,6 +145,10 @@ const E={
  actions:{one:'action',un:'une action de prospection',title:'Prospection',icon:'prospection',
   fields:[F('date','Date','date',null,{req:1}),F('type','Type d\'action','select',ACT_TYPES),F('contactId','Contact','ref','contacts'),F('agent','Agent','select',AG),
    F('resultat','Résultat','select',ACT_RES),F('relance','Relance programmée','date'),F('adresse','Adresse / secteur','text',null,{w:1}),F('notes','Notes','textarea')]},
+ avis:{one:'avis',un:'un avis',title:'Avis clients',icon:'avis',
+  fields:[F('date','Date','date',null,{req:1}),F('plateforme','Plateforme','select',['Google','Immodvisor','Facebook','Pages Jaunes','Autre']),F('agent','Avis sur la fiche de','select',AG),F('note','Note','select',['5','4','3','2','1']),
+   F('auteur','Auteur'),F('contactId','Contact (si client connu)','ref','contacts'),F('texte','Texte de l\'avis','textarea',null,{w:1}),F('lien','Lien vers l\'avis','text',null,{w:1}),
+   SEP('Réponse'),F('statut','Statut','select',['À répondre','Répondu','Sans réponse nécessaire']),F('dateReponse','Répondu le','date'),F('notes','Notes','textarea')]},
  posts:{one:'publication',un:'une publication',title:'Publications',icon:'reseaux',
   fields:[F('date','Date','date',null,{req:1}),F('reseau','Réseau','select',['Instagram','Facebook','TikTok','LinkedIn']),F('type','Type','select',['','Nouveau bien','Sous offre','Sous compromis','Vendu','Conseil','Coulisses','Témoignage','Autre']),F('bienId','Bien concerné','ref','biens'),F('agent','Agent','select',AG),F('lien','Lien de la publication','text',null,{w:1}),
    SEP('Statistiques'),F('vues','Vues','number'),F('likes','J\'aime','number'),F('commentaires','Commentaires','number'),F('partages','Partages / envois','number'),F('notes','Notes','textarea')]},
@@ -215,6 +220,7 @@ const LBL={
  transactions:r=>(lbl('biens',r.bienId)||'Vente')+' · '+(cName(byId('contacts',r.acquereurId))||''),
  rdv:r=>r.titre||r.type||'Rendez-vous',taches:r=>r.titre||'Tâche',documents:r=>r.nom||'Document',
  actions:r=>(r.type||'Action')+' · '+(cName(byId('contacts',r.contactId))||dfr(r.date)),
+ avis:r=>'Avis '+(r.plateforme||'')+' · '+(r.auteur||'')+(r.note?' · '+r.note+'/5':''),
  depenses:r=>r.libelle||'Dépense',trajets:r=>r.motif||'Trajet'};
 function bTag(id,big){const b=id&&byId('biens',id);const l=esc(lbl('biens',id));if(!b)return l;const u=b.photos&&b.photos[0]?photoUrl(b.photos[0]):'';const w=big?64:36,h=big?48:28;
   return`<span class="btag" style="display:inline-flex;align-items:center;gap:8px;vertical-align:middle">${u?`<img src="${u}" alt="" loading="lazy" style="width:${w}px;height:${h}px;border-radius:6px;object-fit:cover;flex:none;background:var(--soft)">`:`<span style="width:${w}px;height:${h}px;border-radius:6px;background:var(--soft);flex:none;display:inline-block"></span>`}<span>${l}${b.type||b.surface?`<span class="sub" style="display:block;font-weight:400">${esc([b.type,b.surface?b.surface+' m²':'',n(b.prix)?nf.format(n(b.prix))+' €':''].filter(Boolean).join(' · '))}</span>`:''}</span></span>`}
@@ -277,9 +283,9 @@ const dureeDepuis=d=>{if(!d)return'';const t=today();const k=ecart(d,t);if(k<0)r
   const x=new Date(a);x.setMonth(x.getMonth()+m);const j=ecart(ymd(x),t);return m+' mois'+(j?' '+j+' j':'')};
 const nextPoint=b=>{const m=S.mandats.find(x=>x.bienId===b.id);const base=b.dernierPoint||b.dateEnLigne||(m&&(m.dateSignature||m.dateDebut))||b.creeLe;return base?addTo(base,parseInt(b.freqPoint)||15):''};
 function tagCls(s){
-  if(['Actif','Signé','En commercialisation','Mandat obtenu','Vente réalisée','Vendu','Très intéressé','Terminé','Rendez-vous obtenu','Estimation obtenue','Avis de valeur transmis'].includes(s))return'ok';
-  if(['Expiré','Expire bientôt','En retard','Haute','Opposition','Avis de valeur à transmettre','Pas intéressé','Annulée','Mandat expiré'].includes(s))return'al';
-  if(['Archivé','Retiré de la vente','Résilié','Sans suite','Abandonné','A acheté','En pause','Basse','Sans réponse'].includes(s))return'off';
+  if(['Actif','Signé','En commercialisation','Mandat obtenu','Vente réalisée','Vendu','Très intéressé','Terminé','Rendez-vous obtenu','Estimation obtenue','Avis de valeur transmis','Répondu'].includes(s))return'ok';
+  if(['Expiré','Expire bientôt','En retard','Haute','Opposition','Avis de valeur à transmettre','Pas intéressé','Annulée','Mandat expiré','À répondre'].includes(s))return'al';
+  if(['Archivé','Retiré de la vente','Résilié','Sans suite','Abandonné','A acheté','En pause','Basse','Sans réponse','Sans réponse nécessaire'].includes(s))return'off';
   return''}
 const tag=s=>s?`<span class="tag ${tagCls(s)}">${esc(s)}</span>`:'';
 const photoUrl=id=>!id?'':/^https:\/\//.test(id)?id:window.__assetUrl?window.__assetUrl(id):/^[A-Za-z0-9_-]{8,64}$/.test(id)?'/_blob/'+id:'';
@@ -324,8 +330,8 @@ async function afterSave(c,id,d,old){
 /* =========================================================
    3. Interface : menu, listes, fiches, formulaires
    ========================================================= */
-const PAGES=[['tableau','Tableau de bord'],['agenda','Agenda'],['contacts','Contacts'],['biens','Biens immobiliers'],['annonces','Annonces'],['acquereurs','Prospects acquéreurs'],['estimations','Estimations'],['mandats','Mandats'],['notaires','Notaires'],['visites','Visites'],['taches','Tâches et relances'],['documents','Documents'],['prospection','Prospection'],['argumentaires','Argumentaires'],['reseaux','Réseaux sociaux'],null,['statistiques','Statistiques'],['finances','Finances'],['parametres','Paramètres']];
-const PAGE_COL={contacts:'contacts',biens:'biens',acquereurs:'recherches',estimations:'estimations',mandats:'mandats',visites:'visites',ventes:'transactions',agenda:'rdv',taches:'taches',documents:'documents',prospection:'actions'};
+const PAGES=[['tableau','Tableau de bord'],['agenda','Agenda'],['contacts','Contacts'],['biens','Biens immobiliers'],['annonces','Annonces'],['acquereurs','Prospects acquéreurs'],['estimations','Estimations'],['mandats','Mandats'],['notaires','Notaires'],['visites','Visites'],['taches','Tâches et relances'],['documents','Documents'],['prospection','Prospection'],['argumentaires','Argumentaires'],['reseaux','Réseaux sociaux'],['avis','Avis clients'],null,['statistiques','Statistiques'],['finances','Finances'],['parametres','Paramètres']];
+const PAGE_COL={contacts:'contacts',biens:'biens',acquereurs:'recherches',estimations:'estimations',mandats:'mandats',visites:'visites',ventes:'transactions',agenda:'rdv',taches:'taches',documents:'documents',prospection:'actions',avis:'avis'};
 const page=()=>{const h=(location.hash||'').slice(1);return PAGES.some(p=>p&&p[0]===h)?h:'tableau'};
 function urgentCount(){const t=today();return S.taches.filter(mine).filter(x=>x.statut!=='Terminé'&&x.echeance&&x.echeance<=t).length+S.contacts.filter(mine).filter(c=>c.relance&&c.relance<=t).length+S.visites.filter(mine).filter(v=>v.relance&&v.relance<=t).length+S.actions.filter(mine).filter(a=>a.relance&&a.relance<=t&&a.resultat==='À relancer').length+S.biens.filter(mine).filter(b=>SUIVI_VENDEUR.includes(b.statut)&&nextPoint(b)&&nextPoint(b)<=t).length}
 function renderNav(){
@@ -370,6 +376,7 @@ const LIST={
    filters:['categorie','agent'],sort:(a,b)=>String(b.maj).localeCompare(a.maj)},
  actions:{cols:[['Date',r=>dfr(r.date),'num'],['Action',r=>`<span class="b">${esc(r.type)}</span><div class="sub">${esc(r.adresse||'')}</div>`],['Contact',r=>esc(lbl('contacts',r.contactId))],['Résultat',r=>tag(r.resultat)],['Relance',r=>r.relance?`<span class="${r.relance<=today()&&r.resultat==='À relancer'?'late':''}">${dfr(r.relance)}</span>`:'','num'],['Agent',r=>`<span class="ag">${av(r.agent,'sm')} ${esc(r.agent)}</span>`]],
    filters:['type','resultat','agent'],sort:(a,b)=>String(b.date).localeCompare(a.date)},
+ avis:{cols:[['Date',r=>dfr(r.date),'num'],['Note',r=>stars(r.note)],['Avis',r=>`<span class="b">${esc(r.auteur||'Anonyme')}</span><div class="sub">${esc(String(r.texte||'').slice(0,110))}${String(r.texte||'').length>110?'…':''}</div>`],['Plateforme',r=>esc(r.plateforme||'')],['Statut',r=>tag(r.statut||'À répondre')],['Agent',r=>`<span class="ag">${av(r.agent,'sm')} ${esc(r.agent||'')}</span>`]],filters:['plateforme','statut','agent'],sort:(a,b)=>String(b.date).localeCompare(a.date)},
  posts:{cols:[['Date',r=>dfr(r.date),'num'],['Réseau',r=>`<span class="b">${esc(r.reseau||'')}</span><div class="sub">${esc(r.type||'')}</div>`],['Bien',r=>bTag(r.bienId)],['Vues',r=>nf.format(n(r.vues)),'num'],['J\'aime',r=>nf.format(n(r.likes)),'num'],['Comm.',r=>nf.format(n(r.commentaires)),'num'],['Partages',r=>nf.format(n(r.partages)),'num']],filters:['reseau','type','agent'],sort:(a,b)=>String(b.date).localeCompare(a.date)},
  adresses:{cols:[['Adresse',r=>`<span class="b">${esc(r.adresse)}</span><div class="sub">${esc([r.cp,r.ville].filter(Boolean).join(' '))}${r.proprietaire?' · '+esc(r.proprietaire):''}</div>`],['Origine',r=>esc(String(r.origine||'').replace(/ \(.*/,''))+(r.donneePar?`<div class="sub">${esc(r.donneePar)}</div>`:'')],['DPE',r=>r.dpe?`<span class="tag ${['F','G'].includes(r.dpe)?'al':''}">${esc(r.dpe)}${r.ges?' / '+esc(r.ges):''}</span>`:''],['Statut',r=>tag(r.opposition?'Opposition':r.statut)],['Campagne',r=>esc(r.campagne||'')+(r.retour?`<div class="sub">${esc(r.retour)}${r.resultat?' · '+esc(r.resultat):''}</div>`:'')],['Agent',r=>`<span class="ag">${av(r.agent,'sm')} ${esc(r.agent||'')}</span>`]],
    filters:['origine','statut','dpe','ville','agent'],sort:(a,b)=>String(b.date||'').localeCompare(a.date||'')},
@@ -380,7 +387,7 @@ const LIST={
 const FLABEL={_etat:'Statut',_tstat:'Statut'};
 const FCOL={contacts:{'Catégorie':'categorie','Ville':'ville','Origine':'origine','Agent':'agent'},biens:{'Type':'type','Statut':'statut','Agent':'agent'},recherches:{'Financement':'financement','Statut':'statut','Agent':'agent'},
  estimations:{'Statut':'statut','Agent':'agent'},mandats:{'Type':'type','Statut':'_etat','Agent':'agent'},visites:{'Intérêt':'interet','Agent':'agent'},transactions:{'Étape':'etape','Agent':'agent'},
- taches:{'Priorité':'priorite','Statut':'_tstat','Agent':'agent'},documents:{'Catégorie':'categorie'},actions:{'Action':'type','Résultat':'resultat','Agent':'agent'},depenses:{'Catégorie':'categorie','Agent':'agent'},trajets:{'Agent':'agent'},rdv:{'Type':'type','Agent':'agent'}};
+ taches:{'Priorité':'priorite','Statut':'_tstat','Agent':'agent'},documents:{'Catégorie':'categorie'},avis:{'Plateforme':'plateforme','Statut':'statut','Agent':'agent'},actions:{'Action':'type','Résultat':'resultat','Agent':'agent'},depenses:{'Catégorie':'categorie','Agent':'agent'},trajets:{'Agent':'agent'},rdv:{'Type':'type','Agent':'agent'}};
 function fSelect(c,k,lab,cls){const v=(ui.f[c]||{})[k]||'';return`<select class="${cls} ${v?'act':''}" data-filter="${c}" data-k="${k}" aria-label="Filtrer : ${esc(lab)}"><option value="">${esc(lab)}${cls==='hf'?'':' : tous'}</option>${fOptions(c,k).map(o=>`<option ${v===o?'selected':''} value="${esc(o)}">${esc(o)}</option>`).join('')}</select>`}
 function fOptions(c,k){
   if(k==='_etat')return['Actif','Expire bientôt','À signer','Expiré','Terminé','Résilié'];
@@ -402,6 +409,7 @@ const waHref=t=>{let d=telHref(t);if(d.startsWith('0'))d='33'+d.slice(1);return'
 const qAct=c=>c&&c.tel?`<span class="qa" data-stop="1"><a href="tel:${esc(telHref(c.tel))}" aria-label="Appeler">${ico('phone')}</a><a href="sms:${esc(telHref(c.tel))}" aria-label="SMS">SMS</a><a href="${esc(waHref(c.tel))}" target="_blank" rel="noopener" aria-label="WhatsApp">WA</a></span>`:'';
 const mPhoto=b=>b&&b.photos&&b.photos[0]?`<img class="mph" src="${photoUrl(b.photos[0])}" alt="" loading="lazy">`:'<span class="mph"></span>';
 const MCARD={
+ avis:r=>`<span class="mav">${esc(String(r.note||'?'))}★</span><div class="mg"><b>${esc(r.auteur||'Anonyme')}</b><div class="sub">${esc(r.plateforme||'')} · ${dfr(r.date)} · ${esc(r.agent||'')}</div><div class="mrow">${tag(r.statut||'À répondre')}</div></div>`,
  biens:r=>`${mPhoto(r)}<div class="mg"><b>${esc([r.type,r.pieces?(r.type==='Appartement'?'T'+r.pieces:r.pieces+' p.'):'' ,r.surface?r.surface+' m²':''].filter(Boolean).join(' · ')||'Bien')}</b><div class="sub">${esc(adrBien(r.id)||r.ville||'')}${nomsBien(r)?' · '+esc(nomsBien(r)):''}</div><div class="mrow">${n(r.prix)?`<span class="mp">${eur(r.prix)}</span>`:''}${tag(r.statut)}</div></div>`,
  contacts:r=>`<span class="mav">${esc(((r.prenom||'')[0]||'')+((r.nom||'')[0]||'')).toUpperCase()||'?'}</span><div class="mg"><b>${esc(cName(r))}</b><div class="sub">${esc([r.categorie,r.ville].filter(Boolean).join(' · '))}</div></div>${qAct(r)}`,
  recherches:r=>{const c=byId('contacts',r.contactId);return`<span class="mav">${esc(((c&&c.prenom||'')[0]||'')+((c&&c.nom||'')[0]||'')).toUpperCase()||'?'}</span><div class="mg"><b>${esc(c?cName(c):'Prospect')}</b><div class="sub">${esc([(r.types||[]).join(', '),(r.villes||[]).slice(0,3).join(', ')].filter(Boolean).join(' · '))}</div><div class="mrow">${n(r.budgetMax)?`<span class="mp">≤ ${eur(r.budgetMax)}</span>`:''}</div></div>${qAct(c)}`},
@@ -595,6 +603,7 @@ function extraHTML(c,r){
   if(c==='estimations'&&r.id){const b=byId('biens',r.bienId)||{};h+=dvfCard({ville:r.ville||b.ville,adresse:r.adresse||b.adresse,type:r.type||b.type,surface:r.surface||b.surface},'est')}
   if(c==='estimations'||c==='mandats')h+=docsSection(c==='estimations'?{contactId:r.contactId||'',bienId:r.bienId||''}:{bienId:r.bienId||''});
   if(c==='transactions'){h+=relList('Visites du bien par cet acquéreur','visites',S.visites.filter(x=>x.bienId===r.bienId&&(!r.acquereurId||x.acquereurId===r.acquereurId)),{bienId:r.bienId,acquereurId:r.acquereurId},visFmt);h+=docsSection({transactionId:id});}
+  if(c==='avis'&&id)h=avisCard(r)+h;
   if(c==='documents'&&photoUrl(r.assetId)){const im=/^image\//.test(r.mime||'');h+=`<div class="card"><h3>Fichier</h3>${im?`<img src="${photoUrl(r.assetId)}" alt="" style="max-width:100%;border-radius:10px">`:''}<p><a class="btn" href="${photoUrl(r.assetId)}" target="_blank" rel="noopener">Ouvrir ${esc(r.fichier||'le fichier')}</a></p></div>`}
   if(r.maj)h+=`<p class="sub">Créé le ${dfr(r.creeLe)}${r.creePar?' par '+esc(r.creePar):''} · modifié le ${dfr(String(r.maj).slice(0,10))}${r.majPar?' par '+esc(r.majPar):''}</p>`;
   return h}
@@ -1025,7 +1034,7 @@ function render(){
    acquereurs:()=>vList('recherches','Prospects acquéreurs','Recherches en cours et rapprochement automatique avec les biens.'),
    estimations:()=>vList('estimations','Estimations','De la demande à l\'avis de valeur et au mandat.'),mandats:vMandats,
    visites:()=>vList('visites','Visites','Comptes rendus et relances après visite.'),ventes:vVentes,agenda:vAgenda,taches:vTaches,documents:vDocuments,prospection:vProspectionReg,partenaires:vPartenaires,argumentaires:vArgumentaires,
-   statistiques:vStatistiques,finances:vFinances,parametres:vParametres,reseaux:vReseaux,annonces:vAnnonces,notaires:vNotaires}[p]();
+   statistiques:vStatistiques,finances:vFinances,parametres:vParametres,reseaux:vReseaux,avis:vAvis,annonces:vAnnonces,notaires:vNotaires}[p]();
   v.innerHTML=warn+html;
   if(qa){const e=v.querySelector(`[data-q="${qa}"]`);if(e){e.focus();try{e.setSelectionRange(pos,pos)}catch(_){}}}
   if(p==='reseaux')drawRS();
@@ -2479,7 +2488,7 @@ async function importWeb(){
     set((k?k+' nouvelle'+(k>1?'s':'')+' demande'+(k>1?'s':'')+' ajoutée'+(k>1?'s':''):'à jour')+' · vérifié à '+new Date().toLocaleTimeString('fr-FR',{hour:'2-digit',minute:'2-digit'}));
     if(k)toast(k+' demande'+(k>1?'s':'')+' du site ajoutée'+(k>1?'s':'')+' (Prospection)')}
   catch(e){const c=e&&e.code;set({needs_reauth:'reconnectez Gmail dans claude.ai (Paramètres → Connecteurs)',server_not_connected:'Gmail n\'est pas connecté pour ce compte',not_in_manifest:'accès Gmail non autorisé pour cette page',approval_required:'cliquez sur « Vérifier » pour autoriser Gmail'}[c]||'Gmail injoignable pour le moment')}
-  webBusy=false}
+  webBusy=false;try{await importAvis()}catch(_){}}
 
 /* ---------- reprise de l'ancienne version ---------- */
 async function migrate(){
@@ -2650,3 +2659,100 @@ render();
   setInterval(()=>{if(document.visibilityState==='visible')importWeb()},600000);
   setInterval(checkReminders,60000);setTimeout(checkReminders,5000);
 })();
+
+/* ---------- avis clients ---------- */
+const stars=n=>{const k=Math.max(0,Math.min(5,parseInt(n)||0));return k?`<span class="stars" title="${k}/5">${'★'.repeat(k)}<i>${'☆'.repeat(5-k)}</i></span>`:''};
+function vAvis(){
+  const A=S.avis.filter(mine);const notes=A.map(a=>parseInt(a.note)).filter(x=>x>0);
+  const moy=notes.length?(notes.reduce((s,x)=>s+x,0)/notes.length).toLocaleString('fr-FR',{maximumFractionDigits:1}):'—';
+  const aRep=A.filter(a=>(a.statut||'À répondre')==='À répondre').length;
+  const top=`<div class="kpis"><div class="kpi"><b>${moy}${notes.length?' ★':''}</b><span>Note moyenne</span></div><div class="kpi"><b>${A.length}</b><span>Avis reçus</span></div><div class="kpi ${aRep?'alert':''}" data-fset="avis|statut|À répondre"><b>${aRep}</b><span>À répondre</span></div><div class="kpi"><b>${A.filter(a=>parseInt(a.note)===5).length}</b><span>Avis 5 étoiles</span></div></div>
+  <div class="banner i" style="margin-bottom:14px"><span class="g">Les avis Google arrivent automatiquement depuis les e-mails de notification (Gmail) ; Google n'y met que le début du texte : collez le texte complet dans l'avis pour une réponse plus précise. <span id="avStatus">${esc(avStatus)}</span></span><button class="ghost" data-avimp="1">Vérifier les nouveaux avis</button><a class="btn" href="https://business.google.com/reviews" target="_blank" rel="noopener">Avis Google ↗</a></div>`;
+  return vList('avis','Avis clients','Les avis reçus sur Google, Immodvisor… et la réponse à publier, générée en un clic.',{top})}
+let avStatus='',avBusy=false;
+function parseAvisGoogle(m){
+  const subj=m.subject||'';const mm=subj.match(/^(.+?) a laissé un avis sur (.+)$/i);if(!mm)return null;
+  const body=String(m.plaintextBody||'').replace(/\r/g,'');const L=body.split('\n').map(x=>x.trim());
+  const note=(body.match(/avec (\d) étoile/i)||[])[1]||'';
+  const lien=((body.match(/<(https:\/\/business\.google\.com\/[^>\s]*\/reviews\/[^>\s]*)>/)||[])[1]||'').replace(/&trk=.*$/,'');
+  let i=L.findIndex(x=>/^Lire l'avis/i.test(x));let auteur=mm[1],texte='';
+  if(i>=0){i++;while(i<L.length&&(!L[i]||/^</.test(L[i])))i++;if(L[i]&&!/^Répondre aux avis/i.test(L[i])){auteur=L[i];i++}
+    const T=[];while(i<L.length&&!/^Répondre aux avis/i.test(L[i])){if(L[i]&&!/^</.test(L[i]))T.push(L[i]);i++}
+    texte=T.join(' ').replace(/\s+/g,' ').trim()}
+  const trad=/^\((Translated by Google|Traduit par Google)\)\s*/i.test(texte);texte=texte.replace(/^\((Translated by Google|Traduit par Google)\)\s*/i,'');
+  const d=m.date?new Date(m.date):null;
+  return{date:d&&!isNaN(d)?d.toISOString().slice(0,10):today(),plateforme:'Google',agent:/nathalie/i.test(mm[2])?'Nathalie':'Manon',note,auteur,texte,lien,statut:'À répondre',
+    notes:'Importé depuis la notification Google du '+(d&&!isNaN(d)?d.toLocaleDateString('fr-FR'):'')+(trad?' (extrait traduit par Google)':'')+(/\.\.\.$|…$/.test(texte)?' : texte tronqué par Google, collez le texte complet si besoin.':'.')}}
+async function importAvis(force){
+  if(!mcp||!db||!canWrite||avBusy||!loaded)return;avBusy=true;
+  const set=t=>{avStatus=t;const e=$('#avStatus');if(e)e.textContent=t};if(force)set('Vérification…');
+  try{const r=await mcp.callTool('Gmail','search_threads',{query:'from:businessprofile-noreply@google.com subject:"a laissé un avis" newer_than:400d',pageSize:50,view:'THREAD_VIEW_MINIMAL'},{cache:false});
+    const th=((r.payload&&r.payload.threads)||[]).filter(x=>x&&x.id&&!byId('avis','gavis-'+x.id));let k=0;
+    for(const x of th){const g=await mcp.callTool('Gmail','get_thread',{threadId:x.id,messageFormat:'PLAIN_TEXT'},{cache:false});const m=((g.payload&&g.payload.messages)||[])[0];if(!m)continue;
+      const a=parseAvisGoogle(m);if(!a)continue;const cl=S.contacts.find(c=>norm(cName(c))===norm(a.auteur)||norm((c.prenom||'')+' '+(c.nom||''))===norm(a.auteur));if(cl)a.contactId=cl.id;
+      await put('avis',null,a,{id:'gavis-'+x.id,log:false});k++}
+    set((k?k+' nouvel'+(k>1?'s':'')+' avis ajouté'+(k>1?'s':''):'Avis à jour')+' · vérifié à '+new Date().toLocaleTimeString('fr-FR',{hour:'2-digit',minute:'2-digit'}));if(k)toast(k+' nouvel'+(k>1?'s':'')+' avis client'+(k>1?'s':''))}
+  catch(e){set('Gmail injoignable : connectez Google (Paramètres) puis réessayez.')}
+  avBusy=false}
+/* générateur de réponse */
+function avisThemes(t){const x=norm(t);const T=[];const has=re=>re.test(x);
+  if(has(/vend|vente|sold|sale|selling/))T.push(['vente','la vente de votre bien']);
+  if(has(/achat|achet|acquisi|acquereur|purchas|buy|bought/))T.push(['achat','votre projet d\'achat']);
+  if(has(/estimat|evaluat|valuat/))T.push(['estim','l\'estimation de votre bien']);
+  if(has(/locat|louer|rent/))T.push(['loc','votre projet de location']);
+  const Q=[];
+  if(has(/professionn|serieu|rigoureu|competen|professional|serious/))Q.push('mon professionnalisme');
+  if(has(/reacti|disponib|joignable|repond|responsive|available|quick|rapide|vite/))Q.push('ma disponibilité');
+  if(has(/conseil|advice|advis|expert/))Q.push('mes conseils');
+  if(has(/ecoute|bienveil|humain|gentil|agreable|sympa|souriant|pleasant|kind|friendly|nice|chaleur/))Q.push('mon écoute');
+  if(has(/accompagn|suivi|assist|guid|support|accompan/))Q.push('mon accompagnement');
+  if(has(/transparen|honnet|confian|trust|honest/))Q.push('ma transparence');
+  return{proj:T[0]?T[0][1]:'',q:Q,reco:has(/recommand|recommend|conseille vivement/)}}
+const pick=(L,v)=>L[((v%L.length)+L.length)%L.length];
+const joinFr=L=>L.length<2?L.join(''):L.slice(0,-1).join(', ')+' et '+L[L.length-1];
+function genReponse(a,v=0){
+  const pr=String(a.auteur||'').trim().split(/\s+/)[0]||'';const P=pr&&!/^(un|une|anonyme)$/i.test(pr)?' '+pr.charAt(0).toUpperCase()+pr.slice(1):'';
+  const n=parseInt(a.note)||5;const th=avisThemes(a.texte||'');const ag=a.agent||defAgent();const sig=(rg(ag).sigNom||ag).split(/\s+/)[0];
+  const tel=rg(ag).sigTel||'';const L=[];
+  if(n>=4){
+    L.push(pick([`Bonjour${P},`,`Merci beaucoup${P} !`,`Bonjour${P}, et un grand merci !`],v));
+    const q=th.q.slice(0,2);
+    L.push(pick([
+      `Merci pour ce très bel avis${q.length?', et pour vos mots sur '+joinFr(q):''}, cela me touche beaucoup.`,
+      `Je suis ravie de lire votre message${q.length?' : votre retour sur '+joinFr(q)+' me fait particulièrement plaisir':''}.`,
+      `Votre retour me fait vraiment plaisir${q.length?', notamment sur '+joinFr(q):''}.`],v+1));
+    L.push(th.proj?pick([`Ce fut un plaisir de vous accompagner dans ${th.proj}.`,`J'ai pris beaucoup de plaisir à vous accompagner dans ${th.proj}.`,`Merci pour la confiance que vous m'avez accordée pour ${th.proj}.`],v):
+      pick([`Ce fut un plaisir de vous accompagner.`,`Merci pour la confiance que vous m'avez accordée.`,`C'est toujours un plaisir d'accompagner des clients comme vous.`],v));
+    if(th.reco)L.push(pick([`Merci aussi pour votre recommandation, c'est la plus belle des récompenses.`,`Et merci de me recommander, c'est précieux pour moi.`],v));
+    L.push(pick([`Je reste à votre disposition pour tout projet à venir, pour vous ou vos proches.`,`N'hésitez pas à revenir vers moi pour vos futurs projets immobiliers sur la presqu'île.`,`Au plaisir de vous retrouver pour un prochain projet !`],v+2))}
+  else if(n===3){
+    L.push(`Bonjour${P},`);
+    L.push(pick([`Merci d'avoir pris le temps de partager votre avis.`,`Merci pour votre retour, qui m'est précieux.`],v));
+    L.push(pick([`Je prends note de vos remarques pour continuer à m'améliorer.`,`Vos remarques m'aident à progresser, et j'en tiens compte.`],v));
+    L.push(`Si vous le souhaitez, je serais heureuse d'en échanger directement avec vous${tel?' au '+tel:''}.`)}
+  else{
+    L.push(`Bonjour${P},`);
+    L.push(pick([`Merci d'avoir pris le temps de laisser cet avis. Je suis sincèrement désolée que votre expérience n'ait pas été à la hauteur de vos attentes.`,`Je regrette que vous n'ayez pas été pleinement satisfait(e), et je vous remercie de me l'avoir signalé.`],v));
+    L.push(`Je prends vos remarques très au sérieux et je souhaiterais en parler avec vous afin de comprendre ce qui n'a pas fonctionné.`);
+    L.push(`Je vous invite à me contacter directement${tel?' au '+tel:''}, je serai à votre écoute.`)}
+  L.push(pick([`Bien à vous,`,`Belle journée,`,`Très belle journée à vous,`],v));L.push(sig+' – La Cabane Immobilière');
+  return L[0]+'\n\n'+L.slice(1,-2).join(' ')+'\n\n'+L.slice(-2).join('\n')}
+function promptClaude(a,txt){const ag=a.agent||defAgent();
+  return`Rédige une réponse publique à cet avis ${a.plateforme||'Google'} (${a.note||'?'}/5) laissé par ${a.auteur||'un client'} sur ma fiche. Je suis ${rg(ag).sigNom||ag}, agent commercial indépendant en immobilier (La Cabane Immobilière, réseau 3G Immo, presqu'île guérandaise).
+Contraintes : 3 à 5 phrases, vouvoiement, ton chaleureux, naturel et professionnel ; ne parle jamais d'« agence » ; aucune donnée personnelle ni détail de la transaction (adresse, prix) ; si l'avis est négatif, reste calme, reconnais le ressenti et propose d'en parler directement. Signe « ${(rg(ag).sigNom||ag).split(/\s+/)[0]} – La Cabane Immobilière ». Donne uniquement la réponse.
+
+Avis : « ${a.texte||''} »${txt?`
+
+Voici mon premier jet, à améliorer : « ${txt} »`:''}`}
+function avisCard(a){const r0=a.reponse||genReponse(a,0);
+  return`<div class="card" style="margin-bottom:12px"><h3>Réponse à publier ${stars(a.note)}</h3><textarea id="avRep" rows="8" style="width:100%">${esc(r0)}</textarea>
+  <div class="row" style="display:flex;flex-wrap:wrap;gap:8px;margin-top:10px"><button class="ghost" data-avgen="1">✨ Autre proposition</button><button class="ghost" data-avclaude="1">Rédiger avec Claude ↗</button><button class="ghost" data-avcopy="1">Copier</button>${a.lien?`<a class="btn" href="${esc(a.lien)}" target="_blank" rel="noopener">Répondre sur ${esc(a.plateforme||'Google')} ↗</a>`:''}${canWrite?`<button class="pri" data-avdone="1">${(a.statut==='Répondu')?'Enregistrer la réponse':'Marquer comme répondu'}</button>`:''}</div>
+  <p class="sub" style="margin:8px 0 0">Copiez la réponse, publiez-la sur ${esc(a.plateforme||'Google')}, puis cliquez sur « Marquer comme répondu ». « Rédiger avec Claude » ouvre Claude avec l'avis et vos consignes pour une version entièrement rédigée par l'IA.</p></div>`}
+let avVar=0;
+document.addEventListener('click',async e=>{const b=e.target.closest('[data-avgen],[data-avclaude],[data-avcopy],[data-avdone],[data-avimp]');if(!b)return;
+  if(b.dataset.avimp){e.preventDefault();importAvis(true);return}
+  if(!D||D.c!=='avis')return;e.preventDefault();e.stopPropagation();const a=byId('avis',D.id);if(!a)return;const ta=$('#avRep');
+  if(b.dataset.avgen){avVar++;ta.value=genReponse(a,avVar);return}
+  if(b.dataset.avcopy){try{await navigator.clipboard.writeText(ta.value);toast('Réponse copiée')}catch(_){ta.select();toast('Sélectionnez puis copiez')}return}
+  if(b.dataset.avclaude){window.open('https://claude.ai/new?q='+encodeURIComponent(promptClaude(a,ta.value)),'_blank','noopener');return}
+  if(b.dataset.avdone){await put('avis',a.id,{reponse:ta.value,statut:'Répondu',dateReponse:a.dateReponse||today()});toast('Réponse enregistrée')}},true);
