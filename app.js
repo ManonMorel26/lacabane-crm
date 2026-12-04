@@ -2903,7 +2903,9 @@ function cadFromFeature(f,g){const p=f.properties;const ring=(f.geometry.type===
   return{idu:p.idu,section:p.section,numero:p.numero,prefixe:p.com_abs||'000',insee:p.code_insee,commune:p.nom_com,contenance:p.contenance,feuille:p.feuille,
     lon:g?g.lon:+(ring.reduce((s,c)=>s+c[0],0)/ring.length).toFixed(6),lat:g?g.lat:+(ring.reduce((s,c)=>s+c[1],0)/ring.length).toFixed(6),geom:ring.map(c=>[+c[0].toFixed(6),+c[1].toFixed(6)]),maj:today()}}
 async function cadChercher(b){const a=adrBien(b.id)||[b.adresse,b.cp,b.ville].filter(Boolean).join(' ');if(!a)throw Object.assign(new Error('adresse'),{code:'adresse'});
-  const g=await geocode(a);if(!g)throw Object.assign(new Error('geo'),{code:'geo'});
+  const gr=await fetch('https://api-adresse.data.gouv.fr/search/?q='+encodeURIComponent(a)+'&limit=1&lat=47.28&lon=-2.39').then(r=>r.json()).catch(()=>null);const gf=gr&&gr.features&&gr.features[0];
+  if(!gf||gf.properties.score<0.5)throw Object.assign(new Error('geo'),{code:'geo'});if(gf.properties.type!=='housenumber')throw Object.assign(new Error('num'),{code:'num'});
+  const g={lon:gf.geometry.coordinates[0],lat:gf.geometry.coordinates[1],label:gf.properties.label,precis:true};
   const q=geom=>fetch(CAD_API+'?geom='+encodeURIComponent(JSON.stringify(geom))).then(r=>r.ok?r.json():null);
   let j=await q({type:'Point',coordinates:[g.lon,g.lat]});
   if(!j||!j.features||!j.features.length){const d=0.00012;j=await q({type:'Polygon',coordinates:[[[g.lon-d,g.lat-d],[g.lon+d,g.lat-d],[g.lon+d,g.lat+d],[g.lon-d,g.lat+d],[g.lon-d,g.lat-d]]]})}
@@ -2913,7 +2915,7 @@ async function cadParRef(b,section,numero){const g=b.cadastre||{};let insee=g.in
   if(!insee)throw Object.assign(new Error('insee'),{code:'geo'});
   const j=await fetch(CAD_API+'?code_insee='+insee+'&section='+encodeURIComponent(section.toUpperCase().padStart(2,'0'))+'&numero='+String(numero).padStart(4,'0')).then(r=>r.ok?r.json():null);
   const f=j&&j.features&&j.features[0];if(!f)throw Object.assign(new Error('none'),{code:'none'});const c=cadFromFeature(f);c.manuel=true;return c}
-const cadErr=e=>({adresse:'Adresse du bien manquante',geo:'Adresse introuvable',none:'Aucune parcelle trouvée à cette adresse'}[e&&e.code]||'Service du cadastre injoignable');
+const cadErr=e=>({num:'Il faut le numéro de rue pour trouver la parcelle : complétez l\'adresse ou saisissez la référence',adresse:'Adresse du bien manquante',geo:'Adresse introuvable',none:'Aucune parcelle trouvée à cette adresse'}[e&&e.code]||'Service du cadastre injoignable');
 function cadSvg(c,w=150,h=110){if(!c||!c.geom||c.geom.length<3)return'';const k=Math.cos(c.lat*Math.PI/180);const X=c.geom.map(p=>p[0]*k),Y=c.geom.map(p=>p[1]);
   const x1=Math.min(...X),x2=Math.max(...X),y1=Math.min(...Y),y2=Math.max(...Y);const s=Math.min((w-16)/(x2-x1||1e-9),(h-16)/(y2-y1||1e-9));const ox=(w-(x2-x1)*s)/2,oy=(h-(y2-y1)*s)/2;
   return`<svg viewBox="0 0 ${w} ${h}" width="${w}" height="${h}" style="background:var(--soft);border-radius:10px"><polygon points="${X.map((x,i)=>((x-x1)*s+ox).toFixed(1)+','+((y2-Y[i])*s+oy).toFixed(1)).join(' ')}" fill="#7B8FC655" stroke="#232D52" stroke-width="2"/></svg>`}
