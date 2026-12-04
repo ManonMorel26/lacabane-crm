@@ -33,4 +33,10 @@ document.addEventListener('click',async e=>{const t=e.target.closest('[data-wlog
   if(t.dataset.wgconn){const v=$('#wgcid')&&$('#wgcid').value.trim();if(v)localStorage.setItem('crm_gclient',v);try{await window.__gConnect();toast('Google connecté');Object.keys(gcache).forEach(k=>delete gcache[k]);importWeb();render()}catch(err){toast(err&&err.code==='no_client'?'Renseignez d\'abord l\'identifiant client Google':'Connexion Google annulée ou refusée')}}});
 /* bandeau discret quand Google n'est pas connecté (agenda, tableau de bord) */
 if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
+/* mise à jour automatique de l'appli quand une nouvelle version est en ligne */
+async function checkVersion(){try{const t=await fetch('index.html?v='+Date.now(),{cache:'no-store'}).then(r=>r.text());const m=t.match(/CRM_VERSION='(\d+)'/);if(!m||m[1]===window.CRM_VERSION)return;
+  const busy=document.querySelector('#drawer.on, #modal.on, .modal.on')||document.activeElement&&/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName)||(typeof AN!=='undefined'&&AN.dirty);
+  if(!busy){location.reload();return}
+  if(!document.getElementById('majBar')){const d=document.createElement('div');d.id='majBar';d.style.cssText='position:fixed;left:50%;transform:translateX(-50%);bottom:calc(84px + env(safe-area-inset-bottom));z-index:60;background:#002054;color:#fff;padding:10px 14px;border-radius:12px;font:600 14px Montserrat,sans-serif;box-shadow:0 8px 24px #0004;display:flex;gap:10px;align-items:center';d.innerHTML='Nouvelle version disponible <button style="background:#fff;color:#002054;border:0;border-radius:8px;padding:6px 10px;font:inherit">Mettre à jour</button>';d.querySelector('button').onclick=()=>location.reload();document.body.appendChild(d)}}catch(_){}}
+setInterval(checkVersion,5*60e3);document.addEventListener('visibilitychange',()=>{if(!document.hidden)checkVersion()});setTimeout(checkVersion,20000);
 })();
