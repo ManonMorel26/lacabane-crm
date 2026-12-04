@@ -54,6 +54,7 @@ const jourLong=d=>new Date(d+'T12:00:00').toLocaleDateString('fr-FR',{weekday:'l
 const MOIS=['janv.','févr.','mars','avr.','mai','juin','juil.','août','sept.','oct.','nov.','déc.'];
 function toast(t,ms=2600){const e=$('#toast');e.textContent=t;e.classList.add('on');clearTimeout(toast.t);toast.t=setTimeout(()=>e.classList.remove('on'),ms)}
 const ICON={
+ eye:'<path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z"/><circle cx="12" cy="12" r="3"/>',
  tableau:'<path d="M4 13h6V4H4zM14 20h6v-9h-6zM4 20h6v-4H4zM14 4v4h6V4z"/>',
  argumentaires:'<path d="M4 5h16v10H9l-5 4z"/><path d="M8 9h8M8 12h5"/>',
  partenaires:'<path d="M3 12.5 7.5 8l3 2.5L14 7l7 5.5"/><path d="M7.5 13.5 10 16l2-1.5 2.5 2 2.5-2"/><path d="M3 12.5V18M21 12.5V18"/>',
@@ -282,6 +283,19 @@ function tagCls(s){
   return''}
 const tag=s=>s?`<span class="tag ${tagCls(s)}">${esc(s)}</span>`:'';
 const photoUrl=id=>!id?'':/^https:\/\//.test(id)?id:window.__assetUrl?window.__assetUrl(id):/^[A-Za-z0-9_-]{8,64}$/.test(id)?'/_blob/'+id:'';
+const docsMandat=m=>{if(!m)return[];return S.documents.filter(d=>d.assetId&&(d.mandatId===m.id||(d.bienId&&d.bienId===m.bienId&&(d.categorie==='Mandats'||/mandat|avenant|d[ée]l[ée]gation/i.test(d.nom||''))))).sort((a,b)=>String(a.creeLe||'').localeCompare(String(b.creeLe||'')))};
+const docKind=d=>/avenant/i.test(d.nom||'')?'Avenant':/d[ée]l[ée]gation/i.test(d.nom||'')?'Délégation':'Mandat';
+const eyeBtn=(d,label)=>d&&d.assetId?`<button type="button" class="eye" data-view="${esc(d.id)}" data-stop="1" title="Voir ${esc(d.nom||'le document')}" aria-label="Voir ${esc(d.nom||'le document')}">${ico('eye')}${label?`<span>${esc(label)}</span>`:''}</button>`:'';
+const eyesMandat=m=>{const L=docsMandat(m);return L.map(d=>eyeBtn(d,L.length>1?docKind(d):'')).join('')};
+function viewDoc(id){const d=byId('documents',id);const u=d&&photoUrl(d.assetId);if(!u){toast('Fichier indisponible');return}
+  const im=/^image\//.test(d.mime||'');const touch=matchMedia('(max-width:760px),(pointer:coarse)').matches;
+  if(touch&&!im){window.open(u,'_blank','noopener');return}
+  let v=document.getElementById('docView');if(!v){v=document.createElement('div');v.id='docView';document.body.appendChild(v);
+    v.addEventListener('click',e=>{if(e.target===v||e.target.closest('[data-dvclose]'))v.classList.remove('on')});
+    document.addEventListener('keydown',e=>{if(e.key==='Escape')v.classList.remove('on')})}
+  v.innerHTML=`<div class="dvbox"><div class="dvhead"><b>${esc(d.nom||d.fichier||'Document')}</b><span class="g"></span><a class="btn" href="${u}" target="_blank" rel="noopener">Ouvrir dans un onglet</a><button class="ghost" data-dvclose="1" aria-label="Fermer">✕</button></div>${im?`<div class="dvimg"><img src="${u}" alt=""></div>`:`<iframe src="${u}#view=FitH" title="${esc(d.nom||'Document')}"></iframe>`}</div>`;
+  v.classList.add('on')}
+document.addEventListener('click',e=>{const b=e.target.closest('[data-view]');if(!b)return;e.preventDefault();e.stopPropagation();viewDoc(b.dataset.view)},true);
 
 /* ---------- automatismes entre rubriques ---------- */
 const ETAPE_TO_BIEN={'Offre reçue':'Sous offre','Offre en négociation':'Sous offre','Offre acceptée':'Sous offre','Compromis en préparation':'Sous offre','Compromis signé':'Compromis signé','Conditions suspensives en cours':'Compromis signé','Acte authentique programmé':'Acte authentique prévu','Vente réalisée':'Vendu'};
@@ -342,7 +356,7 @@ const LIST={
  estimations:{cols:[['Vendeur',r=>nameCell(byId('contacts',r.contactId))],['Adresse',r=>`${esc(r.adresse)}<div class="sub">${esc(r.ville)}</div>`],['Rendez-vous',r=>r.dateRdv?dfr(r.dateRdv)+(r.heureRdv?' '+esc(r.heureRdv):''):'','num'],
    ['Fourchette',r=>r.prixMin||r.prixMax?eur(r.prixMin)+' – '+eur(r.prixMax):'','num'],['Conseillé',r=>eur(r.prixConseille),'num'],['Statut',r=>tag(r.statut)],['Agent',r=>`<span class="ag">${av(r.agent,'sm')} ${esc(r.agent)}</span>`]],
    filters:['statut','agent'],sort:(a,b)=>String(b.dateRdv||b.creeLe).localeCompare(a.dateRdv||a.creeLe)},
- mandats:{cols:[['N°',r=>`<span class="b">${esc(r.numero||'—')}</span>`],['Bien',r=>bTag(r.bienId)],['Mandant(s)',r=>esc((r.mandants&&r.mandants.length?r.mandants:[r.vendeurId].filter(Boolean)).map(id=>lbl('contacts',id)).join(', '))],['Type',r=>esc(r.type)],
+ mandats:{cols:[['N°',r=>`<span class="b">${esc(r.numero||'—')}</span>`],['',r=>`<span class="eyes">${eyesMandat(r)}</span>`],['Bien',r=>bTag(r.bienId)],['Mandant(s)',r=>esc((r.mandants&&r.mandants.length?r.mandants:[r.vendeurId].filter(Boolean)).map(id=>lbl('contacts',id)).join(', '))],['Type',r=>esc(r.type)],
    ['Fin',r=>r.dateFin?`<span class="${['Expiré','Expire bientôt'].includes(mandatEtat(r))?'late':''}">${dfr(r.dateFin)}</span>`:'','num'],['Statut',r=>tag(mandatEtat(r))],['Prix',r=>eur(r.prix),'num'],['Agent',r=>`<span class="ag">${av(r.agent,'sm')} ${esc(r.agent)}</span>`]],
    filters:['_etat','type','agent'],sort:(a,b)=>String(a.dateFin||'9').localeCompare(b.dateFin||'9')},
  visites:{cols:[['Date',r=>dfr(r.date)+(r.heure?' '+esc(r.heure):''),'num'],['Bien',r=>bTag(r.bienId)],['Acquéreur',r=>esc(lbl('contacts',r.acquereurId))],['Intérêt',r=>tag(r.interet)],
@@ -352,7 +366,7 @@ const LIST={
    filters:['etape','agent'],sort:(a,b)=>ETAPES_ALL.indexOf(a.etape)-ETAPES_ALL.indexOf(b.etape)},
  taches:{cols:[['Tâche',r=>`<span class="b">${esc(r.titre)}</span><div class="sub">${esc([lbl('contacts',r.contactId),lbl('biens',r.bienId)].filter(Boolean).join(' · '))}</div>`],['Échéance',r=>r.echeance?`<span class="${tacheLate(r)?'late':''}">${dfr(r.echeance)}</span>`:'','num'],['Priorité',r=>r.priorite==='Haute'?tag('Haute'):esc(r.priorite||'Normale')],['Statut',r=>tag(tacheStatut(r))],['Agent',r=>`<span class="ag">${av(r.agent,'sm')} ${esc(r.agent)}</span>`]],
    filters:['_tstat','priorite','agent'],sort:(a,b)=>(a.statut==='Terminé')-(b.statut==='Terminé')||String(a.echeance||'9').localeCompare(b.echeance||'9')||PRIOS.indexOf(a.priorite||'Normale')-PRIOS.indexOf(b.priorite||'Normale')},
- documents:{cols:[['Document',r=>`<span class="b">${esc(r.nom)}</span><div class="sub">${esc(r.fichier||'')}${r.taille?' · '+Math.max(1,Math.round(r.taille/1024))+' Ko':''}</div>`],['Catégorie',r=>esc(r.categorie)],['Rattaché à',r=>esc([lbl('contacts',r.contactId),lbl('biens',r.bienId),r.transactionId?lbl('transactions',r.transactionId):''].filter(Boolean).join(' · '))],['Ajouté le',r=>dfr(r.creeLe),'num'],['',r=>photoUrl(r.assetId)?`<a href="${photoUrl(r.assetId)}" target="_blank" rel="noopener" data-stop="1">Ouvrir</a>`:'']],
+ documents:{cols:[['Document',r=>`<span class="b">${esc(r.nom)}</span><div class="sub">${esc(r.fichier||'')}${r.taille?' · '+Math.max(1,Math.round(r.taille/1024))+' Ko':''}</div>`],['Catégorie',r=>esc(r.categorie)],['Rattaché à',r=>esc([lbl('contacts',r.contactId),lbl('biens',r.bienId),r.transactionId?lbl('transactions',r.transactionId):''].filter(Boolean).join(' · '))],['Ajouté le',r=>dfr(r.creeLe),'num'],['',r=>eyeBtn(r)]],
    filters:['categorie','agent'],sort:(a,b)=>String(b.maj).localeCompare(a.maj)},
  actions:{cols:[['Date',r=>dfr(r.date),'num'],['Action',r=>`<span class="b">${esc(r.type)}</span><div class="sub">${esc(r.adresse||'')}</div>`],['Contact',r=>esc(lbl('contacts',r.contactId))],['Résultat',r=>tag(r.resultat)],['Relance',r=>r.relance?`<span class="${r.relance<=today()&&r.resultat==='À relancer'?'late':''}">${dfr(r.relance)}</span>`:'','num'],['Agent',r=>`<span class="ag">${av(r.agent,'sm')} ${esc(r.agent)}</span>`]],
    filters:['type','resultat','agent'],sort:(a,b)=>String(b.date).localeCompare(a.date)},
@@ -392,7 +406,7 @@ const MCARD={
  contacts:r=>`<span class="mav">${esc(((r.prenom||'')[0]||'')+((r.nom||'')[0]||'')).toUpperCase()||'?'}</span><div class="mg"><b>${esc(cName(r))}</b><div class="sub">${esc([r.categorie,r.ville].filter(Boolean).join(' · '))}</div></div>${qAct(r)}`,
  recherches:r=>{const c=byId('contacts',r.contactId);return`<span class="mav">${esc(((c&&c.prenom||'')[0]||'')+((c&&c.nom||'')[0]||'')).toUpperCase()||'?'}</span><div class="mg"><b>${esc(c?cName(c):'Prospect')}</b><div class="sub">${esc([(r.types||[]).join(', '),(r.villes||[]).slice(0,3).join(', ')].filter(Boolean).join(' · '))}</div><div class="mrow">${n(r.budgetMax)?`<span class="mp">≤ ${eur(r.budgetMax)}</span>`:''}</div></div>${qAct(c)}`},
  visites:r=>{const b=byId('biens',r.bienId),c=byId('contacts',r.acquereurId);return`${mPhoto(b)}<div class="mg"><b>${dfr(r.date)}${r.heure?' · '+esc(r.heure):''}</b><div class="sub">${esc(b?[b.type,b.ville].filter(Boolean).join(' · '):'')}</div><div class="sub">${esc(c?cName(c):'')}</div></div>${qAct(c)}`},
- mandats:r=>{const b=byId('biens',r.bienId);return`${mPhoto(b)}<div class="mg"><b>Mandat ${esc(r.numero||'')}</b><div class="sub">${esc(b?[b.type,b.ville].filter(Boolean).join(' · '):'')}</div><div class="mrow">${r.type?tag(r.type):''}${r.dateFin?`<span class="sub">fin ${dfr(r.dateFin)}</span>`:''}</div></div>`},
+ mandats:r=>{const b=byId('biens',r.bienId);return`${mPhoto(b)}<div class="mg"><b>Mandat ${esc(r.numero||'')}</b><span class="eyes">${eyesMandat(r)}</span><div class="sub">${esc(b?[b.type,b.ville].filter(Boolean).join(' · '):'')}</div><div class="mrow">${r.type?tag(r.type):''}${r.dateFin?`<span class="sub">fin ${dfr(r.dateFin)}</span>`:''}</div></div>`},
  estimations:r=>{const c=byId('contacts',r.contactId);return`<span class="mav">€</span><div class="mg"><b>${esc(c?cName(c):'Estimation')}</b><div class="sub">${esc([r.adresse,r.ville].filter(Boolean).join(', '))}</div><div class="mrow">${r.dateRdv?`<span class="sub">RDV ${dfr(r.dateRdv)}${r.heureRdv?' '+esc(r.heureRdv):''}</span>`:''}${r.statut?tag(r.statut):''}</div></div>${qAct(c)}`},
  taches:r=>`<span class="mav">${r.statut==='Terminé'?'✓':'•'}</span><div class="mg"><b>${esc(r.titre||'')}</b><div class="sub">${r.echeance?`<span class="${r.echeance<today()&&r.statut!=='Terminé'?'late':''}">${dfr(r.echeance)}</span>`:''}</div></div>`};
 function mobileList(c,rows){const f=MCARD[c];const tot=S[c].filter(mine).length,pl=c==='recherches'?'prospects acquéreurs':E[c].title.toLowerCase();
@@ -514,8 +528,8 @@ function synHTML(c,r){
   return''}
 function footActions(c,r){
   const b=(k,l)=>canWrite?`<button class="ghost" data-act="${k}">${l}</button>`:'';
-  if(c==='biens')return(r.id?`<button class="pri" data-act="promesse">${ico('documents')} Mail notaire : promesse de vente</button>`:'')+b('point','Point vendeur fait aujourd\'hui')+b('fichepdf','Fiche PDF')+(r.id?`<button class="ghost" data-fiche="b">${ico('mandats')} Fiche descriptive</button>`:'')+(canWrite&&r.id?`<button class="ghost" data-mpdf="1">${ico('up')} Déposer le mandat (PDF)</button>`:'');
-  if(c==='mandats'&&r.id)return`<button class="ghost" data-act="bilan">${ico('pdf')} Bilan de fin de mandat (PDF)</button><button class="pri" data-fiche="m">${ico('mandats')} Fiche descriptive</button>`+(canWrite?`<button class="ghost" data-mpdf="1">${ico('up')} Lire le mandat (PDF)</button>`:'');
+  if(c==='biens')return(r.id?docsMandat(S.mandats.find(m=>m.bienId===r.id)||{bienId:r.id}).map(d=>`<button class="ghost" data-view="${esc(d.id)}">${ico('eye')} Voir ${esc(docKind(d)==='Mandat'?'le mandat':'l\''+docKind(d).toLowerCase())}</button>`).join(''):'')+(r.id?`<button class="pri" data-act="promesse">${ico('documents')} Mail notaire : promesse de vente</button>`:'')+b('point','Point vendeur fait aujourd\'hui')+b('fichepdf','Fiche PDF')+(r.id?`<button class="ghost" data-fiche="b">${ico('mandats')} Fiche descriptive</button>`:'')+(canWrite&&r.id?`<button class="ghost" data-mpdf="1">${ico('up')} Déposer le mandat (PDF)</button>`:'');
+  if(c==='mandats'&&r.id)return docsMandat(r).map(d=>`<button class="pri" data-view="${esc(d.id)}">${ico('eye')} Voir ${esc(docKind(d).toLowerCase()==='mandat'?'le mandat':'l\'' +docKind(d).toLowerCase())}</button>`).join('')+`<button class="ghost" data-act="bilan">${ico('pdf')} Bilan de fin de mandat (PDF)</button><button class="pri" data-fiche="m">${ico('mandats')} Fiche descriptive</button>`+(canWrite?`<button class="ghost" data-mpdf="1">${ico('up')} Lire le mandat (PDF)</button>`:'');
   if(c==='estimations')return(r.bienId?'':b('est2bien','Créer la fiche bien'))+b('est2mandat','Créer le mandat');
   if(c==='contacts')return`<button class="ghost" data-act="qr">${ico('phone')} Ajouter à mon téléphone</button>`+b('rgpd','Exporter ses données (RGPD)');
   if(c==='recherches')return'';
@@ -537,7 +551,7 @@ function docsSection(preset){
   preset=Object.fromEntries(Object.entries(preset).filter(x=>x[1]));if(!Object.keys(preset).length)return'';
   const rows=S.documents.filter(d=>Object.entries(preset).every(([k,v])=>d[k]===v));
   const up=assets&&canWrite?`<div class="filters" style="margin:10px 0 0"><select id="upCat" aria-label="Catégorie">${DOC_CATS.map(x=>`<option>${esc(x)}</option>`).join('')}</select><button class="ghost sm" data-upload="docs" data-preset="${esc(JSON.stringify(preset))}">${ico('up')} Déposer un fichier</button></div>`:'';
-  return`<div class="card rel" style="margin-bottom:12px"><h3>Documents <span class="sub" style="font:500 13px Montserrat">${rows.length||''}</span></h3>${rows.length?`<div class="list">${rows.map(d=>`<div class="it" data-open="documents" data-id="${esc(d.id)}"><span class="dot n"></span><div class="g"><span class="b">${esc(d.nom)}</span><div class="sub">${esc(d.categorie)} · ${dfr(d.creeLe)}${photoUrl(d.assetId)?` · <a href="${photoUrl(d.assetId)}" target="_blank" rel="noopener" data-stop="1">ouvrir</a>`:''}</div></div></div>`).join('')}</div>`:'<div class="sub">Aucun document.</div>'}${up}${!assets?'<div class="sub" style="margin-top:8px">Le dépôt de fichiers demande un accès Éditeur ou Contributeur à l\'outil.</div>':''}</div>`}
+  return`<div class="card rel" style="margin-bottom:12px"><h3>Documents <span class="sub" style="font:500 13px Montserrat">${rows.length||''}</span></h3>${rows.length?`<div class="list">${rows.map(d=>`<div class="it" data-open="documents" data-id="${esc(d.id)}"><span class="dot n"></span><div class="g"><span class="b">${esc(d.nom)}</span><div class="sub">${esc(d.categorie)} · ${dfr(d.creeLe)}</div></div>${eyeBtn(d)}</div>`).join('')}</div>`:'<div class="sub">Aucun document.</div>'}${up}${!assets?'<div class="sub" style="margin-top:8px">Le dépôt de fichiers demande un accès Éditeur ou Contributeur à l\'outil.</div>':''}</div>`}
 const visFmt=v=>`${dfr(v.date)} · ${bTag(v.bienId)} · ${esc(lbl('contacts',v.acquereurId))} ${tag(v.interet)}`;
 const rdvFmt=x=>`${dfr(x.date)}${x.heure?' '+esc(x.heure):''} · <span class="b">${esc(x.titre)}</span> <span class="sub">${esc(x.type||'')}</span>`;
 const tFmt=x=>`<span class="b">${esc(x.titre)}</span> ${tag(tacheStatut(x))} <span class="sub">${dfr(x.echeance)}</span>`;
