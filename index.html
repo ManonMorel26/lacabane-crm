@@ -217,7 +217,7 @@ pre,.scroll{overflow-x:auto}
  .me{display:none}
 }
 @media(max-width:700px){
- .form{grid-template-columns:1fr}.syn{grid-template-columns:1fr}
+ .form{grid-template-columns:1fr 1fr}.form>label{grid-column:1/-1}.form>label.hh{grid-column:auto}.syn{grid-template-columns:1fr}
  .top{flex-wrap:wrap}.gsearch{order:3;flex-basis:100%;max-width:none}
  .mf{display:block}
  .week{grid-template-columns:1fr}.cal .day{min-height:64px}.cal .ev{display:none}.cal .day.has .n{outline:2px solid var(--sky)}
@@ -290,6 +290,23 @@ pre,.scroll{overflow-x:auto}
 .plside input[type=checkbox]{width:16px!important;height:16px!important;vertical-align:middle;margin:0 6px 0 0}.plside label{display:inline-block}
 .pltab tr.plsel td{background:#fff3e8}
 @media(max-width:1100px){.plgrid{grid-template-columns:1fr}}
+input.flash{box-shadow:0 0 0 3px #7B8FC688;transition:box-shadow .3s}
+.tgrid{border:1px solid var(--line);border-radius:14px;background:var(--card);overflow:hidden;user-select:none}
+.tg-head,.tg-all{display:grid;border-bottom:1px solid var(--line)}
+.tg-dh{text-align:center;padding:8px 0 6px;cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:2px}.tg-dh span{font:600 11px Montserrat;text-transform:uppercase;color:var(--muted);letter-spacing:.04em}
+.tg-dh b{font:500 22px Montserrat;width:40px;height:40px;display:grid;place-items:center;border-radius:50%}.tg-dh.today span{color:#1a73e8}.tg-dh.today b{background:#1a73e8;color:#fff}.tg-dh:hover b{background:var(--soft)}.tg-dh.today:hover b{background:#1765cc}
+.tg-all>div{padding:3px;border-left:1px solid var(--line);min-height:26px}.tg-ad{font:500 12px Montserrat;border-radius:5px;padding:2px 6px;margin-bottom:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;cursor:pointer}
+.tg-body{height:calc(100vh - 290px);min-height:420px;overflow-y:auto;overscroll-behavior:contain;scroll-behavior:auto}
+.tg-in{display:grid;position:relative}
+.tg-h{height:48px;position:relative}.tg-h span{position:absolute;top:-8px;right:8px;font:500 10.5px Montserrat;color:var(--muted)}
+.tg-col{position:relative;border-left:1px solid var(--line);cursor:cell}.tg-cell{height:48px;border-top:1px solid var(--line)}.tg-cell:first-child{border-top:0}
+.tg-col.today{background:#1a73e80a}
+.tg-ev{position:absolute;border-radius:6px;border-left:4px solid;padding:2px 6px;font:500 12px/1.25 Montserrat;overflow:hidden;cursor:pointer;box-shadow:0 1px 2px #0001;transition:box-shadow .15s;z-index:2;display:flex;flex-direction:column;touch-action:none}
+.tg-ev b{font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.tg-ev span{font-size:11px;opacity:.85;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tg-ev:hover{box-shadow:0 3px 10px #0002;z-index:3}.tg-ev.drag{opacity:.85;box-shadow:0 8px 22px #0003;z-index:5;cursor:grabbing;transition:none}
+.tg-ev.g{cursor:pointer;touch-action:auto}.tg-rs{position:absolute;left:0;right:0;bottom:0;height:7px;cursor:ns-resize}
+.tg-now{position:absolute;left:-1px;right:0;height:2px;background:#ea4335;z-index:4;pointer-events:none}.tg-now::before{content:"";position:absolute;left:-6px;top:-5px;width:12px;height:12px;border-radius:50%;background:#ea4335}
+@media(max-width:700px){.tg-body{height:calc(100vh - 250px)}.tg-dh b{font-size:18px;width:34px;height:34px}.tg-h span{right:4px}}
 </style>
 <script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;{const h=c.closest('table').rows[0].cells[i];c.dataset.l=h?(h.dataset.label||h.textContent):''}}}).observe(document,{childList:true,subtree:true})</script>
 <style>
@@ -336,9 +353,9 @@ pre,.scroll{overflow-x:auto}
 <div class="toast" id="toast" role="status"></div>
 <input type="file" id="fileIn" hidden>
 <div id="login" hidden></div>
-<script>window.CRM_VERSION='202612041444'</script>
+<script>window.CRM_VERSION='202612041500'</script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
-<script src="config.js?v=202612041444"></script>
-<script src="shim.js?v=202612041444"></script>
+<script src="config.js?v=202612041500"></script>
+<script src="shim.js?v=202612041500"></script>
 </body>
 </html>
