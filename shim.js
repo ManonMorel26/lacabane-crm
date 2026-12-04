@@ -41,17 +41,17 @@ const assets={async upload(blob,o={}){const id=rid();const type=o.type||blob.typ
 /* ---------- téléchargements ---------- */
 const downloads={async save({filename,data}){const b=data instanceof Blob?data:new Blob([data]);const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download=filename;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},2000);return{status:'saved'}}};
 /* ---------- Google (Gmail, Agenda) ---------- */
-let tok=JSON.parse(sessionStorage.getItem('crm_gtok')||'null'),tc=null;
+let tok=JSON.parse(localStorage.getItem('crm_gtok')||sessionStorage.getItem('crm_gtok')||'null'),tc=null;
 const gClient=()=>(typeof CFG!=='undefined'&&CFG.reglages&&CFG.reglages.commun&&CFG.reglages.commun.googleClientId)||CF.googleClientId||localStorage.getItem('crm_gclient')||'';
 const SCOPES='https://www.googleapis.com/auth/gmail.readonly https://www.googleapis.com/auth/calendar.events https://www.googleapis.com/auth/contacts.readonly';
 function loadGis(){return window.google&&google.accounts?Promise.resolve():new Promise((res,rej)=>{const s=document.createElement('script');s.src='https://accounts.google.com/gsi/client';s.onload=res;s.onerror=rej;document.head.appendChild(s)})}
 window.__gConnect=async function(){const id=gClient();if(!id)throw Object.assign(new Error('client'),{code:'no_client'});await loadGis();
-  return new Promise((res,rej)=>{tc=google.accounts.oauth2.initTokenClient({client_id:id,scope:SCOPES,callback:r=>{if(r.error)return rej(Object.assign(new Error(r.error),{code:'needs_reauth'}));tok={t:r.access_token,exp:Date.now()+(r.expires_in-60)*1000};sessionStorage.setItem('crm_gtok',JSON.stringify(tok));localStorage.setItem('crm_gok','1');res(true)}});
+  return new Promise((res,rej)=>{tc=google.accounts.oauth2.initTokenClient({client_id:id,scope:SCOPES,callback:r=>{if(r.error)return rej(Object.assign(new Error(r.error),{code:'needs_reauth'}));tok={t:r.access_token,exp:Date.now()+(r.expires_in-60)*1000};localStorage.setItem('crm_gtok',JSON.stringify(tok));localStorage.setItem('crm_gok','1');res(true);try{window.dispatchEvent(new Event('crm-google'))}catch(_){}}});
     tc.requestAccessToken({prompt:localStorage.getItem('crm_gok')?'':'consent',login_hint:ME&&ME.email||undefined})})};
 window.__gState=()=>tok&&tok.exp>Date.now()?'connecté':(localStorage.getItem('crm_gok')?'à reconnecter':'non connecté');
 async function gfetch(url,opt={}){if(!tok||tok.exp<Date.now())throw Object.assign(new Error('google'),{code:'needs_reauth'});
-  const r=await fetch(url,Object.assign({},opt,{headers:Object.assign({Authorization:'Bearer '+tok.t,'Content-Type':'application/json'},opt.headers||{})}));if(r.status===401){tok=null;sessionStorage.removeItem('crm_gtok');throw Object.assign(new Error('google'),{code:'needs_reauth'})}
-  if(!r.ok)throw Object.assign(new Error('google '+r.status),{code:'upstream_error'});return r.json()}
+  const r=await fetch(url,Object.assign({},opt,{headers:Object.assign({Authorization:'Bearer '+tok.t,'Content-Type':'application/json'},opt.headers||{})}));if(r.status===401){tok=null;localStorage.removeItem('crm_gtok');throw Object.assign(new Error('google'),{code:'needs_reauth'})}
+  if(!r.ok)throw Object.assign(new Error('google '+r.status),{code:r.status===404||r.status===410?'not_found':'upstream_error'});if(r.status===204)return{};const t=await r.text();return t?JSON.parse(t):{}}
 const b64=s=>{try{return decodeURIComponent(escape(atob(String(s).replace(/-/g,'+').replace(/_/g,'/'))))}catch(_){return''}};
 function plain(p){if(!p)return'';if(p.mimeType==='text/plain'&&p.body&&p.body.data)return b64(p.body.data);for(const q of p.parts||[]){const t=plain(q);if(t)return t}if(p.mimeType==='text/html'&&p.body&&p.body.data)return b64(p.body.data).replace(/<br\s*\/?>/gi,'\n').replace(/<\/(p|div|tr)>/gi,'\n').replace(/<[^>]+>/g,'').replace(/&nbsp;/g,' ').replace(/&amp;/g,'&');return''}
 const isoLocal=s=>new Date(s).toISOString();
@@ -69,7 +69,14 @@ const mcp={async callTool(server,tool,a={}){
   if(server==='Google Calendar'&&tool==='create_event'){const cal=encodeURIComponent(a.calendarId||'primary');const body={summary:a.summary,description:a.description||'',location:a.location||''};
     if(a.allDay){body.start={date:a.startTime.slice(0,10)};body.end={date:a.endTime.slice(0,10)}}else{body.start={dateTime:a.startTime,timeZone:'Europe/Paris'};body.end={dateTime:a.endTime,timeZone:'Europe/Paris'}}
     const j=await gfetch(G+`calendar/v3/calendars/${cal}/events`,{method:'POST',body:JSON.stringify(body)});return{payload:j}}
+  if(server==='Google Calendar'&&tool==='update_event'){const cal=encodeURIComponent(a.calendarId||'primary');const body={summary:a.summary,description:a.description||'',location:a.location||''};
+    if(a.allDay){body.start={date:a.startTime.slice(0,10),dateTime:null};body.end={date:a.endTime.slice(0,10),dateTime:null}}else{body.start={dateTime:a.startTime,timeZone:'Europe/Paris',date:null};body.end={dateTime:a.endTime,timeZone:'Europe/Paris',date:null}}
+    const j=await gfetch(G+`calendar/v3/calendars/${cal}/events/${encodeURIComponent(a.eventId)}`,{method:'PATCH',body:JSON.stringify(body)});return{payload:j}}
+  if(server==='Google Calendar'&&tool==='delete_event'){const cal=encodeURIComponent(a.calendarId||'primary');try{await gfetch(G+`calendar/v3/calendars/${cal}/events/${encodeURIComponent(a.eventId)}`,{method:'DELETE'})}catch(e){if(e.code!=='not_found')throw e}return{payload:{}}}
   throw Object.assign(new Error('outil'),{code:'not_in_manifest'})}};
+/* reconnexion Google automatique : au premier clic après expiration du jeton (Google exige un geste) */
+let gReco=0;document.addEventListener('click',()=>{if(!localStorage.getItem('crm_gok')||(tok&&tok.exp>Date.now()+90e3)||Date.now()-gReco<60e3)return;gReco=Date.now();window.__gConnect().catch(()=>{})},true);
+setInterval(()=>{if(localStorage.getItem('crm_gok')&&tok&&tok.exp<Date.now()+90e3){const b=document.getElementById('gExp');if(!b&&document.body){const d=document.createElement('div');d.id='gExp';d.style.cssText='position:fixed;bottom:84px;left:50%;transform:translateX(-50%);z-index:70;background:#232D52;color:#fff;padding:10px 16px;border-radius:999px;font:500 13px Montserrat,sans-serif;box-shadow:0 8px 24px #0004;cursor:pointer';d.textContent='Touchez ici pour garder Google Agenda relié';d.onclick=()=>d.remove();document.body.appendChild(d)}}else{const b=document.getElementById('gExp');if(b)b.remove()}},30e3);
 /* ---------- connexion ---------- */
 const user={async can(){return true},async id(){return ME&&ME.email}};
 const caps={db,assets,downloads,mcp,user};

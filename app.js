@@ -246,6 +246,7 @@ async function put(c,id,data,opt={}){
   if(opt.log!==false)logAct(old?'a modifié':'a ajouté',c,newId,LBL[c]?LBL[c](Object.assign({id:newId},d)):'');
   return newId}
 async function removeRec(c,id){
+  if(['rdv','visites','estimations'].includes(c)){const r0=byId(c,id);if(r0&&r0.gcalId)await gDelete(r0)}
   if(c==='rdv'&&byId('taches','rprev-'+id)){try{if(db)await db.collection('taches').doc('rprev-'+id).delete()}catch(_){}}
   if(c==='visites'){for(const t of ['vprev-'+id,'vret-'+id,'vveil-'+id,'vpiece-'+id,'vrel-'+id,'avis-v-'+id])if(byId('taches',t)){try{if(db)await db.collection('taches').doc(t).delete();else S.taches=S.taches.filter(x=>x.id!==t)}catch(_){}}}
   const r=byId(c,id);const label=r&&LBL[c]?LBL[c](r):'';
@@ -493,6 +494,7 @@ function rdvMajTitre(){const x=rdvForm();if(!x||!x.f.elements.titre)return;const
 function rdvBienDuVendeur(cid){if(!cid)return'';const L=S.biens.filter(b=>(b.vendeurs||[]).includes(cid));if(!L.length){const t=S.transactions.find(t=>t.vendeurId===cid||t.acquereurId===cid);return t?t.bienId:''}const act=L.find(b=>SUIVI_VENDEUR.includes(b.statut))||L[0];return act.id}
 function rdvAutre(){const f=$('#dForm');if(!f||!f.elements.type||!f.elements.typeAutre)return;const on=f.elements.type.value==='Autre';const l=f.elements.typeAutre.closest('label');if(l)l.hidden=!on;if(on&&!f.elements.typeAutre.value)setTimeout(()=>f.elements.typeAutre.focus(),50)}
 function openRec(c,id,preset){
+  if(!id&&['rdv','visites','estimations'].includes(c))preset=Object.assign({gcal:true},preset||{});
   let r=id?byId(c,id):Object.assign({agent:defAgent()},preset||{});
   if(id&&!r)return toast('Élément introuvable');
   if(c==='visites'&&r.bienId&&lieuVisite(r)!==r.adresseBien)r=Object.assign({},r,{adresseBien:lieuVisite(r)});
@@ -644,9 +646,11 @@ async function saveRec(btn){
   if(['rdv','visites','estimations'].includes(c)&&d.gcal&&!(old&&old.gcalId)&&evDate&&mcp){
     try{const summary=c==='rdv'?d.titre+(d.type?' ('+d.type+')':''):c==='visites'?(d.type||'Visite')+' – '+lbl('biens',d.bienId)+' – '+lbl('contacts',d.acquereurId):'Estimation – '+lbl('contacts',d.contactId)+' – '+(d.adresse||'');
       const ev=await createEvent({agent:d.agent||defAgent(),summary,date:evDate,heure:c==='estimations'?d.heureRdv:d.heure,heureFin:c==='rdv'?d.heureFin:'',duree:d.duree,description:d.notes||d.commentaires||'',location:c==='rdv'?d.lieu:c==='estimations'?[d.adresse,d.ville].filter(Boolean).join(', '):(d.adresseBien||adrBien(d.bienId)||lbl('biens',d.bienId))});
-      if(ev&&ev.id){d.gcalId=ev.id;d.gcalUrl=ev.htmlLink||''}}catch(e){warn=e&&e.code==='server_not_connected'?' (Google Agenda non connecté)':' (pas ajouté à Google Agenda)'}}
+      if(ev&&ev.id){d.gcalId=ev.id;d.gcalUrl=ev.htmlLink||'';d.gcalCal=GCAL[d.agent||defAgent()]||'primary';d.gSyncAt=new Date().toISOString();d.gcalNon=false}}catch(e){warn=e&&e.code==='server_not_connected'?' (Google Agenda non connecté)':' (pas ajouté à Google Agenda)'}}
+  else if(['rdv','visites','estimations'].includes(c)&&old&&old.gcalId&&mcp){const nw=Object.assign({},old,d);if(gSig(c,nw)!==gSig(c,old)){if(await gUpdate(c,nw))d.gSyncAt=new Date().toISOString();else warn=' (Google Agenda pas mis à jour)'}}
+  if(['rdv','visites','estimations'].includes(c)&&!d.gcal&&!(old&&old.gcalId))d.gcalNon=true;
   try{const nid=await put(c,id,d);await afterSave(c,nid,Object.assign({},old||{},d),old);
-    toast((d.gcalId&&!(old&&old.gcalId)?'Enregistré et ajouté à Google Agenda':(id?'Modifications enregistrées':'Ajouté'))+warn);
+    toast((d.gcalId&&!(old&&old.gcalId)?'Enregistré et ajouté à Google Agenda':d.gSyncAt&&old&&old.gcalId?'Enregistré et mis à jour dans Google Agenda':(id?'Modifications enregistrées':'Ajouté'))+warn);
     if(!id&&!['depenses','trajets','actions','rdv','taches'].includes(c)){closeRec();openWhenReady(c,nid)}else closeRec()}
   catch(_){if(btn)btn.disabled=false}}
 
@@ -778,7 +782,7 @@ function vAgenda(){
     body=`<div class="cal">${['lun.','mar.','mer.','jeu.','ven.','sam.','dim.'].map(x=>`<div class="dh2">${x}</div>`).join('')}${days.map(d=>{const E2=ev.filter(e=>e.date===d);return`<div class="day ${d.slice(0,7)!==mo?'out':''} ${d===t?'today':''} ${E2.length?'has':''}" data-day="${d}"><span class="n">${+d.slice(8)}</span>${E2.slice(0,4).map(e=>evHTML(e)).join('')}${E2.length>4?`<span class="sub">+${E2.length-4}</span>`:''}</div>`}).join('')}</div>`}
   else{const days=c.mode==='jour'?[c.d]:[...Array(7)].map((_,i)=>addTo(a,i));
     body=`<div class="week" style="${c.mode==='jour'?'grid-template-columns:1fr':''}">${days.map(d=>{const E2=ev.filter(e=>e.date===d);return`<div class="wd ${d===t?'today':''} ${E2.length||d===t?'':'vide'}" data-day="${d}"><h4 style="text-transform:capitalize">${esc(new Date(d+'T12:00:00').toLocaleDateString('fr-FR',{weekday:'short',day:'numeric',month:'short'}))}</h4>${E2.map(e=>evHTML(e)+(c.mode==='jour'&&e.sub?`<div class="sub" style="margin:-2px 0 8px 8px">${esc(e.sub)}${e.agent?' · '+esc(e.agent):''}</div>`:'')).join('')||'<div class="sub">—</div>'}</div>`}).join('')}</div>`}
-  return pageHead('Agenda','Rendez-vous, visites, estimations, compromis et actes. Cliquez sur un jour pour ajouter un rendez-vous.',addBtn('rdv','Nouveau rendez-vous'))+bar+body}
+  return pageHead('Agenda','Rendez-vous, visites, estimations, compromis et actes. Cliquez sur un jour pour ajouter un rendez-vous.',addBtn('rdv','Nouveau rendez-vous'))+(mcp?`<div class="sub" style="margin:-6px 0 10px;display:flex;gap:10px;align-items:center;flex-wrap:wrap"><span id="gSyncSt">${esc(gSyncMsg||'Liaison avec Google Agenda…')}</span><button class="ghost sm" data-gsync="1">Synchroniser maintenant</button>${window.__gState&&window.__gState()!=='connecté'?`<button class="pri sm" data-gconn="1">Connecter Google</button>`:''}</div>`:'')+bar+body}
 
 /* ---------- annonces (rédaction pour les sites de diffusion) ---------- */
 const AN={bienId:'',titre:'',texte:'',lbcTitre:'',lbcTexte:'',lots:'',eMin:'',eMax:'',eAnnee:'',proc:false,dirty:false};
@@ -2546,7 +2550,7 @@ document.addEventListener('click',async e=>{
     const names=ids.slice(0,6).map(id=>esc(LBL[c](byId(c,id)))).join('<br>');
     if(!(await ask(`<h2>Supprimer ${ids.length} élément${ids.length>1?'s':''} ?</h2><p>${names}${ids.length>6?'<br>… et '+(ids.length-6)+' autre'+(ids.length-6>1?'s':''):''}</p><p>Cette suppression est définitive.</p>`,'Supprimer',true)))return;
     let k=0;toast('Suppression en cours…');
-    for(const id of ids){const r=byId(c,id);try{if(c==='documents'&&r&&r.assetId&&assets){try{await assets.delete(r.assetId)}catch(_){}}if(!db){S[c]=S[c].filter(x=>x.id!==id)}else await db.collection(c).doc(id).delete();if(c==='visites')for(const t of ['vprev-'+id,'vret-'+id,'vveil-'+id,'vpiece-'+id,'vrel-'+id,'avis-v-'+id])if(byId('taches',t)&&db){try{await db.collection('taches').doc(t).delete()}catch(_){}}k++}catch(_){}await new Promise(r2=>setTimeout(r2,50))}
+    for(const id of ids){const r=byId(c,id);try{if(['rdv','visites','estimations'].includes(c)&&r&&r.gcalId)await gDelete(r);if(c==='documents'&&r&&r.assetId&&assets){try{await assets.delete(r.assetId)}catch(_){}}if(!db){S[c]=S[c].filter(x=>x.id!==id)}else await db.collection(c).doc(id).delete();if(c==='visites')for(const t of ['vprev-'+id,'vret-'+id,'vveil-'+id,'vpiece-'+id,'vrel-'+id,'avis-v-'+id])if(byId('taches',t)&&db){try{await db.collection('taches').doc(t).delete()}catch(_){}}k++}catch(_){}await new Promise(r2=>setTimeout(r2,50))}
     logAct('a supprimé',c,'',k+' '+E[c].title.toLowerCase());ui.sel[c]=new Set();rerender();toast(k+' élément'+(k>1?'s':'')+' supprimé'+(k>1?'s':''));return}
   if(ds.a){ui.agent=ds.a;try{localStorage.setItem('lc_agent',ui.agent)}catch(_){}render();return}
   if(ds.iam){if(meId)await setIdentity(ds.iam);return}
@@ -2655,7 +2659,7 @@ render();
   if(userCap){try{if(await userCap.can('data.write')===false)canWrite=false}catch(_){}try{meId=await userCap.id()}catch(_){}}
   if(!db){clearTimeout(timer);loaded=true;render();return}
   const subs=[...COLS.map(c=>['c',c]),['d','reglages'],['d','users'],['d','webImport'],['d','meta'],['d','sync3g'],['d','argumentaires']];let got=0;
-  const done=()=>{if(++got>=subs.length&&!loaded){clearTimeout(timer);loaded=true;render();askIdentity();autoBackup().then(()=>migrate()).then(()=>migrateV3()).then(()=>{setTimeout(importWeb,600);setTimeout(ensureVisitTasks,1500);setTimeout(()=>kmDepuisAgenda(false),2500);setTimeout(ensureBilanTasks,3500);if(window.__WEB){setTimeout(()=>auto3g(),5000);setInterval(()=>auto3g(),20*60e3);document.addEventListener('visibilitychange',()=>{if(!document.hidden)auto3g()})}})}};
+  const done=()=>{if(++got>=subs.length&&!loaded){clearTimeout(timer);loaded=true;render();askIdentity();autoBackup().then(()=>migrate()).then(()=>migrateV3()).then(()=>{setTimeout(importWeb,600);setTimeout(ensureVisitTasks,1500);setTimeout(()=>kmDepuisAgenda(false),2500);setTimeout(()=>gSync(true),7000);setInterval(()=>{if(!document.hidden)gSync()},5*60e3);document.addEventListener('visibilitychange',()=>{if(!document.hidden)gSync()});window.addEventListener('crm-google',()=>gSync(true));setTimeout(ensureBilanTasks,3500);if(window.__WEB){setTimeout(()=>auto3g(),5000);setInterval(()=>auto3g(),20*60e3);document.addEventListener('visibilitychange',()=>{if(!document.hidden)auto3g()})}})}};
   for(const[k,name]of subs){let first=true;const fin=()=>{if(first){first=false;done()}};
     if(k==='c')db.collection(name).onSnapshot(s=>{S[name]=s.docs.map(d=>Object.assign({},d.data(),{id:d.id}));if(!s.metadata.fromCache)fin();if(loaded)rerender()},er=>{fin();if(er&&er.code==='revoked'){canWrite=false;rerender()}});
     else db.doc('config/'+name).onSnapshot(d=>{CFG[name]=d.exists?d.data():(['webImport','meta','sync3g','argumentaires'].includes(name)?null:{});if(!d.metadata.fromCache)fin();if(loaded)rerender()},()=>fin())}
@@ -2949,3 +2953,52 @@ document.addEventListener('click',async e=>{const t=e.target.closest('[data-cad]
     else if(a==='png'||a==='doc'){toast('Préparation de l\'extrait…');const bl=await cadImage(b);const fn=('Cadastre '+cadRef(b.cadastre)+' '+(b.cadastre.commune||'')).replace(/[\\/:*?"<>|]+/g,' ').replace(/\s+/g,' ').trim()+'.png';
       if(a==='png')await saveFile(fn,bl);else{const f=new File([bl],fn,{type:'image/png'});const r=await assets.upload(f,{type:'image/png'});await put('documents',null,{nom:fn.replace(/\.png$/,''),categorie:'Plans',agent:b.agent||defAgent(),assetId:r.id,fichier:fn,mime:r.contentType,taille:r.sizeBytes,bienId:b.id},{log:false});toast('Extrait ajouté aux documents du bien')}}}
   catch(er){toast(a==='png'||a==='doc'?'Plan cadastral indisponible pour le moment':cadErr(er))}},true);
+
+/* ---------- liaison CRM <-> Google Agenda ---------- */
+const GSYNC_COLS=['rdv','visites','estimations'];
+function gEvO(c,d){return{agent:d.agent||defAgent(),date:c==='estimations'?d.dateRdv:d.date,heure:c==='estimations'?d.heureRdv:d.heure,heureFin:c==='rdv'?d.heureFin:'',duree:d.duree,
+  summary:c==='rdv'?(d.titre||rdvTitreDe(d))+(d.type&&d.type!=='Autre'&&!(d.titre||'').includes(d.type)?' ('+d.type+')':''):c==='visites'?(d.type||'Visite')+' – '+lbl('biens',d.bienId)+' – '+lbl('contacts',d.acquereurId):'Estimation – '+lbl('contacts',d.contactId)+' – '+(d.adresse||''),
+  description:d.notes||d.commentaires||'',location:c==='rdv'?d.lieu:c==='estimations'?[d.adresse,d.ville].filter(Boolean).join(', '):(d.adresseBien||adrBien(d.bienId)||lbl('biens',d.bienId))}}
+function gArgs(o){const allDay=!o.heure||o.duree==='Journée';let end;if(o.heureFin&&o.heure&&o.heureFin>o.heure&&!allDay)end=o.date+'T'+o.heureFin+':00';
+  else if(allDay)end=addTo(o.date,1)+'T00:00:00';else{const dur=o.duree==='30 min'?30:o.duree==='1 h 30'?90:o.duree==='2 h'?120:60;const[h,m]=o.heure.split(':').map(Number);const t=h*60+(m||0)+dur;end=t>=1440?o.date+'T23:59:00':o.date+'T'+pad(Math.floor(t/60))+':'+pad(t%60)+':00'}
+  return{summary:o.summary,startTime:o.date+'T'+(allDay?'00:00':o.heure)+':00',endTime:end,allDay,description:o.description||'',location:o.location||''}}
+const gCalOf=r=>r.gcalCal||GCAL[r.agent]||'primary';
+async function gUpdate(c,r){if(!mcp||!r.gcalId)return false;const a=gArgs(gEvO(c,r));
+  try{await mcp.callTool('Google Calendar','update_event',Object.assign({calendarId:gCalOf(r),eventId:r.gcalId},a),{cache:false});return true}catch(e){return false}}
+async function gDelete(r){if(!mcp||!r||!r.gcalId)return;try{await mcp.callTool('Google Calendar','delete_event',{calendarId:gCalOf(r),eventId:r.gcalId},{cache:false})}catch(_){}}
+const gSig=(c,r)=>JSON.stringify(gArgs(gEvO(c,r)));
+let gSyncBusy=false,gSyncAt=0,gSyncMsg='';const gPushed=new Set();
+async function gSync(force){
+  if(!mcp||!db||!canWrite||!loaded||gSyncBusy)return;if(!force&&Date.now()-gSyncAt<4*60e3)return;gSyncBusy=true;gSyncAt=Date.now();
+  const from=addTo(today(),-14),to=addTo(today(),90);let pulled=0,imported=0,pushed=0,unlinked=0;
+  try{pushed+=await gPushAll();const q={startTime:from+'T00:00:00',endTime:to+'T23:59:00',orderBy:'startTime',pageSize:250};const ok={},byCal={};
+    const cals=[['perso','primary'],...Object.entries(GCAL)];
+    for(const[ag,cal]of cals){try{const r=await mcp.callTool('Google Calendar','list_events',cal==='primary'?q:Object.assign({calendarId:cal},q),{cache:false});byCal[cal]=((r.payload&&r.payload.events)||[]).map(e=>Object.assign({},e,{_ag:ag,_cal:cal}));ok[cal]=true}catch(e){ok[cal]=false;if(cal==='primary')throw e}}
+    const all=new Map();Object.values(byCal).flat().forEach(e=>{if(e&&e.id&&e.status!=='cancelled')all.set(e.id,e)});
+    const recs=[];for(const c of GSYNC_COLS)S[c].forEach(r=>{if(r.gcalId)recs.push([c,r])});const linked=new Set(recs.map(([c,r])=>r.gcalId));
+    for(const[c,r]of recs){const d0=c==='estimations'?r.dateRdv:r.date;const e=all.get(r.gcalId);
+      if(!e){const cal=gCalOf(r);if(d0&&d0>=from&&d0<=to&&ok[cal]&&(byCal[cal]||[]).length<250){
+          if(String(r.id).startsWith('g-')){await removeRec(c,r.id)}else{await put(c,r.id,{gcalId:'',gcalUrl:'',gcal:false,notes:((r.notes||'')+'\n(Retiré de Google Agenda le '+dfr(today())+')').trim()},{log:false})}unlinked++}continue}
+      const st=e.start||{},en=e.end||{};const gd=(st.dateTime||st.date||'').slice(0,10),gh=st.dateTime?st.dateTime.slice(11,16):'',gf=en.dateTime?en.dateTime.slice(11,16):'';
+      const ch=c==='estimations'?(r.dateRdv!==gd||(r.heureRdv||'')!==gh):(r.date!==gd||(r.heure||'')!==gh||(c==='rdv'&&gf&&(r.heureFin||'')!==gf));
+      const gUpd=e.updated||'',cUpd=r.gSyncAt||'';
+      if(ch&&gUpd>cUpd){const u=c==='estimations'?{dateRdv:gd,heureRdv:gh}:Object.assign({date:gd,heure:gh},c==='rdv'&&gf?{heureFin:gf}:{});
+        if(c==='rdv'&&String(r.id).startsWith('g-')){u.titre=e.summary||r.titre;u.lieu=e.location||r.lieu||''}
+        u.gSyncAt=new Date().toISOString();await put(c,r.id,u,{log:false});logAct('a déplacé (depuis Google Agenda)',c,r.id,LBL[c](Object.assign({},r,u)),r.agent);pulled++}
+      else if(String(r.id).startsWith('g-')&&c==='rdv'&&gUpd>cUpd&&((e.summary||'')!==(r.titre||'')||(e.location||'')!==(r.lieu||''))){await put(c,r.id,{titre:e.summary||r.titre,lieu:e.location||'',gSyncAt:new Date().toISOString()},{log:false});pulled++}
+      else if(ch&&cUpd>gUpd){if(await gUpdate(c,r)){await put(c,r.id,{gSyncAt:new Date().toISOString()},{log:false});pushed++}}}
+    for(const[ag,cal]of Object.entries(GCAL)){if(!ok[cal])continue;for(const e of byCal[cal]||[]){if(!e.id||e.status==='cancelled'||linked.has(e.id)||gPushed.has(e.id)||byId('rdv','g-'+e.id))continue;const st=e.start||{},en=e.end||{};const gd=(st.dateTime||st.date||'').slice(0,10);if(!gd)continue;
+        const gh=st.dateTime?st.dateTime.slice(11,16):'';const twin=[['rdv','date','heure'],['visites','date','heure'],['estimations','dateRdv','heureRdv']].map(([c2,kd,kh])=>[c2,S[c2].find(x=>!x.gcalId&&x.agent===ag&&x[kd]===gd&&(x[kh]||'')===gh)]).find(x=>x[1]);
+        if(twin){await put(twin[0],twin[1].id,{gcal:true,gcalId:e.id,gcalCal:cal,gcalUrl:typeof e.htmlLink==='string'?e.htmlLink:'',gSyncAt:e.updated||new Date().toISOString()},{log:false});continue}
+        await put('rdv',null,{type:'Autre',typeAutre:'',titre:e.summary||'(sans titre)',agent:ag,date:gd,heure:st.dateTime?st.dateTime.slice(11,16):'',heureFin:en.dateTime?en.dateTime.slice(11,16):'',lieu:e.location||'',notes:e.description||'',rappel:'Aucun',gcal:true,gcalId:e.id,gcalCal:cal,gcalUrl:typeof e.htmlLink==='string'?e.htmlLink:'',origine:'Google Agenda',gSyncAt:e.updated||new Date().toISOString()},{id:'g-'+e.id,log:false});imported++}}
+    gSyncMsg='Agenda relié · synchronisé à '+new Date().toLocaleTimeString('fr-FR',{hour:'2-digit',minute:'2-digit'})+((pulled+imported+pushed+unlinked)?` (${[imported?imported+' ajouté(s) depuis Google':'',pulled?pulled+' mis à jour depuis Google':'',pushed?pushed+' envoyé(s) vers Google':'',unlinked?unlinked+' retiré(s)':''].filter(Boolean).join(', ')})`:'');
+    Object.keys(gcache).forEach(k=>delete gcache[k]);if(imported||pulled)toast(gSyncMsg)}
+  catch(e){gSyncMsg=(e&&e.code)==='needs_reauth'?'Google Agenda à reconnecter':'Google Agenda injoignable pour le moment'}
+  gSyncBusy=false;const el=$('#gSyncSt');if(el)el.textContent=gSyncMsg;if(page()==='agenda')rerender()}
+async function gPushAll(){/* envoie dans Google les RDV / visites / estimations à venir qui n'y sont pas encore */
+  if(!mcp||!canWrite)return 0;let k=0;for(const c of GSYNC_COLS)for(const r of S[c]){const d0=c==='estimations'?r.dateRdv:r.date;if(r.gcalId||!d0||d0<today()||r.gcalNon)continue;
+    try{const o=gEvO(c,r);const ev=await createEvent(o);if(ev&&ev.id){gPushed.add(ev.id);await put(c,r.id,{gcal:true,gcalId:ev.id,gcalUrl:ev.htmlLink||'',gcalCal:o._fallback?'primary':(GCAL[o.agent]||'primary'),gSyncAt:new Date().toISOString()},{log:false});k++}}catch(_){break}}
+  return k}
+document.addEventListener('click',async e=>{const b=e.target.closest('[data-gsync],[data-gconn]');if(!b)return;e.preventDefault();
+  if(b.dataset.gconn){try{await window.__gConnect();toast('Google connecté');gSync(true)}catch(_){toast('Connexion Google refusée')}return}
+  const el=$('#gSyncSt');if(el)el.textContent='Synchronisation…';await gSync(true)});
