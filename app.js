@@ -26,9 +26,9 @@ const ACT_TYPES=['Appel entrant','Prospection téléphonique','Demande d\'estima
 const ACT_RES=['À relancer','Rendez-vous obtenu','Estimation obtenue','Mandat obtenu','Pas intéressé','Sans réponse'];
 const CIVILITES=['','Monsieur','Madame','Monsieur et Madame','Madame et Monsieur','Mesdames','Messieurs'];
 const ECHANGES=['Appel','E-mail','SMS','Rendez-vous','Visite','Courrier','Note'];
-const DEF_REG={sigNom:'',sigTel:'',sigEmail:'contact@lacabane-immo.com',lienGoogle:'',lienImmodvisor:'',depart:'',objMandats:0,objVentes:0,objEstimations:0,regime:'micro',part3g:0,tauxTva:20,cv:5,taux:25.6,seuil:83600,tva:37500,objectif:0,mention:''};
+const DEF_REG={sigNom:'',sigTel:'',sigEmail:'contact@lacabane-immo.com',lienGoogle:'',lienImmodvisor:'',depart:'',objMandats:0,objVentes:0,objEstimations:0,regime:'micro',part3g:0,tauxTva:20,cv:5,taux:25.6,seuil:83600,tva:37500,objectif:0,mention:'',acreFin:'',acrePct:25};
 const DEF_AG={Manon:{regime:'micro',part3g:20,sigNom:'Manon Morel',sigTel:'06 44 16 80 54',cv:5},Nathalie:{regime:'reel',part3g:8,sigNom:'Nathalie Chaudet-Morel',sigTel:'06 48 38 43 75',cv:8}};
-const STR_REG=new Set(['mention','regime','sigNom','sigTel','sigEmail','lienGoogle','lienImmodvisor','depart']);
+const STR_REG=new Set(['acreFin','mention','regime','sigNom','sigTel','sigEmail','lienGoogle','lienImmodvisor','depart']);
 const DEF_MENTION={Manon:"Manon MOREL – Agent commercial - EI, du réseau 3G IMMO, immatriculé sous le n°131 051 831 au RSAC de Saint-Nazaire, agissant pour le compte de la SAS 3G IMMO-CONSULTANT – 4 bis avenue d’Aléry – 74000 ANNECY – au capital de 10 000 € – RCS ANNECY 491 726 915 – Carte professionnelle CPI 7401 2016 000 012 709 délivrée par la CCI de Haute-Savoie",Nathalie:"Nathalie CHAUDET MOREL – Agent commercial - EI, du réseau 3G IMMO, agissant pour le compte de la SAS 3G IMMO-CONSULTANT – 4 bis avenue d’Aléry – 74000 ANNECY – RCS ANNECY 491 726 915 – Carte professionnelle CPI 7401 2016 000 012 709 délivrée par la CCI de Haute-Savoie"};
 const BAREME={3:[[.529,0],[.316,1065],[.37,0]],4:[[.606,0],[.34,1330],[.407,0]],5:[[.636,0],[.357,1395],[.427,0]],6:[[.665,0],[.374,1457],[.447,0]],7:[[.697,0],[.394,1515],[.47,0]]};
 
@@ -461,6 +461,7 @@ function fieldHTML(c,f,r){
   if(f.t==='bool'){if(f.k==='gcal'&&(r.gcalId||!mcp))return r.gcalId&&/^https:\/\/www\.google\.com\/calendar\//.test(r.gcalUrl||'')?`<label class="w sub">Dans Google Agenda · <a href="${esc(r.gcalUrl)}" target="_blank" rel="noopener">ouvrir l'événement</a></label>`:'';
     return`<label class="ck ${w}"><input type="checkbox" name="${f.k}" ${v?'checked':''} ${dis}>${esc(f.l)}</label>`}
   if(f.t==='select')return`<label class="${w}">${lab}<select name="${f.k}" id="${id}" ${dis}>${f.o.map(o=>`<option value="${esc(o)}" ${o===v?'selected':''}>${esc(o||'—')}</option>`).join('')}${v&&!f.o.includes(v)?`<option selected>${esc(v)}</option>`:''}</select></label>`;
+  if(f.t==='ref'&&f.o==='contacts'&&canWrite)return`<label class="${w}">${lab}<div class="cbo"><input type="text" class="cbq" id="${id}" placeholder="Tapez le début du nom…" autocomplete="off" value="${esc(v&&byId('contacts',v)?cName(byId('contacts',v)):'')}"><select name="${f.k}" hidden tabindex="-1">${refOptions(f.o,v)}</select><div class="cbl" hidden></div></div></label>`;
   if(f.t==='ref')return`<label class="${w}">${lab}<select name="${f.k}" id="${id}" ${dis}>${refOptions(f.o,v)}</select></label>`;
   if(f.t==='refs'){const arr=Array.isArray(v)?v:[];return`<label class="w">${lab}<div class="refs" data-refs="${f.k}" data-col="${f.o}"><input type="hidden" name="${f.k}" value="${esc(JSON.stringify(arr))}">${arr.map(x=>`<span class="rc">${esc(lbl(f.o,x))}<button type="button" data-unref="${esc(x)}" aria-label="Retirer">×</button></span>`).join('')}${canWrite?`<select data-addref="${f.k}" aria-label="Ajouter">${refOptions(f.o,'').replace('<option value="">—</option>','<option value="">+ Ajouter…</option>')}</select>`:''}</div></label>`}
   if(f.t==='tags'){const arr=Array.isArray(v)?v:(v?[v]:[]);return`<label class="w">${lab}<div class="tags" data-tags="${f.k}"><input type="hidden" name="${f.k}" value="${esc(JSON.stringify(arr))}">${f.o.map(o=>`<button type="button" data-tag="${esc(o)}" aria-pressed="${arr.includes(o)}" ${dis}>${esc(o)}</button>`).join('')}</div></label>`}
@@ -950,7 +951,7 @@ function finAgent(g,y,m){const per=m?y+'-'+m:y,pl=perLbl(y,m);
   const K=(v,l,cls='')=>`<div class="kpi ${cls}"><b>${v}</b><span>${l}</span></div>`;
   const kp=[K(eur(hon),'Honoraires encaissés'),K('− '+eur(p3),`Part 3G Immo (${String(r.part3g).replace('.',',')} %)`),K(eur(net),'Commission nette'+(reel?' (TTC)':''))];
   if(reel)kp.push(K(eur(ht),'CA HT'),K(eur(tvaC),`TVA collectée (${tv} %)`),K(eur(depT+ikT),'Charges déductibles'),K(eur(ht-depT-ikT),'Résultat estimé avant cotisations'));
-  else kp.push(K(eur(net*n(r.taux)/100),`Cotisations Urssaf (${String(r.taux).replace('.',',')} %)`),K(eur(net-net*n(r.taux)/100),'Net après cotisations'),K(eur(depT),'Dépenses'));
+  else{const cot=r2(encL.reduce((s2,a)=>s2+a.net*tauxAt(g,a.date)/100,0));const ac=acreOn(g,m?per+'-28':y+'-01-01');kp.push(K(eur(cot),`Cotisations Urssaf (${String(r.taux).replace('.',',')} %${ac?' · ACRE −'+n(r.acrePct)+' %':''})`),K(eur(net-cot),'Net après cotisations'),K(eur(depT),'Dépenses'))}
 
   const pS=netY/n(r.seuil||1)*100,pT=netY/n(r.tva||1)*100,base=reel?netY/(1+tv/100):netY;
   const prev=`<h4 style="margin:4px 0 6px">Prévisionnel (commission nette)</h4><div class="kpis" style="margin:0 0 12px">${K(eur(net),'Encaissé '+esc(pl))}${K(eur(comp),'Sous compromis')}${K(eur(offre),'Sous offre d\'achat')}${K(eur(net+comp+offre),'Total prévisionnel','alert')}</div>`;
@@ -976,7 +977,7 @@ function finHisto(){const A=affaires().filter(a=>a.etat==='Vendu'&&a.date&&agOk(
 
 function finAVenir(ags){const t0=today().slice(0,7);const M=[];for(let i=0;i<12;i++){const d=new Date(+t0.slice(0,4),+t0.slice(5,7)-1+i,1);M.push(d.getFullYear()+'-'+pad(d.getMonth()+1))}
   const A=affaires().filter(a=>ags.includes(a.agent)&&a.etat!=='Vendu').map(a=>{const t=a.trId?byId('transactions',a.trId):null;const pv=(byId('biens',a.bienId)||{}).promesse||{};const acte=(t&&(t.dateActe||t.dateSignature))||pv.dateActe||'';const r=rg(a.agent);const reel=r.regime==='reel';
-    return Object.assign({},a,{acte,apres:reel?a.net:r2(a.net*(1-n(r.taux)/100)),reel})});
+    return Object.assign({},a,{acte,apres:reel?a.net:r2(a.net*(1-tauxAt(a.agent,acte||today())/100)),reel})});
   const byM={};A.forEach(a=>{const k=a.acte?a.acte.slice(0,7):'';(byM[k]=byM[k]||[]).push(a)});
   const passe=A.filter(a=>a.acte&&a.acte.slice(0,7)<t0),sans=byM['']||[];
   const tot=k=>(byM[k]||[]).reduce((s,a)=>s+a.net,0),totA=k=>(byM[k]||[]).reduce((s,a)=>s+a.apres,0);
@@ -984,7 +985,7 @@ function finAVenir(ags){const t0=today().slice(0,7);const M=[];for(let i=0;i<12;
   const line=a=>`<div class="avl" data-open="${a.trId?'transactions':'biens'}" data-id="${esc(a.trId||a.bienId)}" style="cursor:pointer">${bTag(a.bienId)}<span class="sub">${esc(a.etat)}${ags.length>1?' · '+esc(a.agent):''}${a.partage?' · partagé '+a.pct+' %':''}</span><b>${eur(a.net)}</b></div>`;
   const rows=M.map(k=>{const L=byM[k]||[];const[yy,mm]=k.split('-');return`<div class="avm ${L.length?'':'vide'}"><div class="avh"><b style="text-transform:capitalize">${MOIS_LONG[+mm-1]} ${yy}</b><span class="avbar"><i style="width:${tot(k)/mx*100}%"></i></span><span class="avt"><b>${L.length?eur(tot(k)):'–'}</b>${L.length&&!anyReel?`<span class="sub">${eur(totA(k))} après cotisations</span>`:''}</span></div>${L.map(line).join('')}</div>`}).join('');
   const T12=M.reduce((s,k)=>s+tot(k),0),T12a=M.reduce((s,k)=>s+totA(k),0);
-  return`<div class="card" style="margin-bottom:22px"><h3>À toucher dans les mois à venir</h3><p class="sub" style="margin:-4px 0 10px">Commission nette (après la part 3G Immo) des ventes en cours, placée au mois de la <b>date de l'acte</b>${anyReel?'':' ; « après cotisations » retire aussi les cotisations Urssaf de votre taux'}. Les biens sous offre sont des affaires pas encore sûres.</p>
+  return`<div class="card" style="margin-bottom:22px"><h3>À toucher dans les mois à venir</h3><p class="sub" style="margin:-4px 0 10px">Commission nette (après la part 3G Immo) des ventes en cours, placée au mois de la <b>date de l'acte</b>${anyReel?'':' ; « après cotisations » retire aussi les cotisations Urssaf de votre taux'+(ags.some(g=>rg(g).acreFin)?' (ACRE déduite jusqu\'au '+ags.filter(g=>rg(g).acreFin).map(g=>dfr(rg(g).acreFin)+(ags.length>1?' pour '+g:'')).join(', ')+')':'')}. Les biens sous offre sont des affaires pas encore sûres.</p>
    <div class="kpis" style="margin-bottom:12px"><div class="kpi"><b>${eur(T12)}</b><span>Sur les 12 prochains mois</span></div>${anyReel?'':`<div class="kpi"><b>${eur(T12a)}</b><span>Après cotisations</span></div>`}<div class="kpi"><b>${eur(A.filter(a=>a.etat==='Compromis'&&a.acte).reduce((s,a)=>s+a.net,0))}</b><span>Dont sous compromis</span></div><div class="kpi ${sans.length?'alert':''}"><b>${sans.length}</b><span>Vente${sans.length>1?'s':''} sans date d'acte</span></div></div>
    ${rows}
    ${passe.length?`<div class="avm"><div class="avh"><b class="late">Date d'acte dépassée</b><span class="avbar"></span><span class="avt"><b>${eur(passe.reduce((s,a)=>s+a.net,0))}</b></span></div>${passe.map(line).join('')}<p class="sub">Acte signé ? Passez le bien en « Vendu » ou indiquez la date réelle dans la vente.</p></div>`:''}
@@ -1005,7 +1006,7 @@ function vParametres(){
     return`<div class="card"><h3>Réglages · ${g}</h3><div class="form" data-reg="${g}">
      <label>Statut fiscal<select name="regime" ${dis}><option value="micro" ${reel?'':'selected'}>EI micro-entreprise</option><option value="reel" ${reel?'selected':''}>EI au réel</option></select></label>
      ${num('part3g','Part reversée au réseau 3G Immo (%)')}
-     ${num('seuil','Plafond micro-entreprise (€)','rm')}${num('tva','Seuil franchise TVA (€)','rm')}${num('taux','Taux de cotisations Urssaf (%)','rm')}${num('tauxTva','Taux de TVA (%)','rr')}
+     ${num('seuil','Plafond micro-entreprise (€)','rm')}${num('tva','Seuil franchise TVA (€)','rm')}${num('taux','Taux de cotisations Urssaf (%)','rm')}<label class="rm" ${reel?'hidden':''}>ACRE jusqu'au (date de fin)<input type="date" name="acreFin" value="${esc(r.acreFin||'')}" ${dis}></label>${num('acrePct','Exonération ACRE (% des cotisations)','rm')}${num('tauxTva','Taux de TVA (%)','rr')}
      ${num('cv','Puissance fiscale voiture (CV)')}
      <label class="w" style="margin-top:6px;font-weight:700;color:var(--acc)">Objectifs annuels</label>${num('objectif','Chiffre d\'affaires net (€)')}${num('objMandats','Nombre de mandats')}${num('objVentes','Nombre de ventes')}${num('objEstimations','Nombre d\'estimations')}
      <label class="w" style="margin-top:6px;font-weight:700;color:var(--acc)">Signature (mails, courriers, messages)</label>${txt('sigNom','Prénom et nom')}${txt('sigTel','Téléphone')}${txt('sigEmail','E-mail')}
@@ -3060,3 +3061,23 @@ function rdvBienAcq(cid,ag){if(!cid)return'';const ok=id=>{const b=byId('biens',
   const T=S.transactions.filter(t=>t.acquereurId===cid&&t.bienId&&ok(t.bienId)&&t.etape!=='Annulée').sort((a,b)=>String(b.dateOffre||b.creeLe||'').localeCompare(a.dateOffre||a.creeLe||''));
   const R=S.rdv.filter(r=>r.acquereurId===cid&&r.bienId&&ok(r.bienId)).sort((a,b)=>String(b.date).localeCompare(a.date));
   return(T[0]&&T[0].bienId)||(V[0]&&V[0].bienId)||(R[0]&&R[0].bienId)||''}
+
+/* ACRE : taux de cotisations réduit jusqu'à la date de fin */
+function acreOn(g,date){const r=rg(g);return r.regime!=='reel'&&!!r.acreFin&&String(date||today())<=r.acreFin&&n(r.acrePct)>0}
+function tauxAt(g,date){const r=rg(g);const t=n(r.taux);return acreOn(g,date)?r2(t*(1-n(r.acrePct)/100)*100)/100:t}
+
+/* champ contact avec recherche par début de nom */
+function cbMatch(q,cat){const Q=norm(q).split(/\s+/).filter(Boolean);const L=S.contacts.filter(c=>{if(!Q.length)return true;const W=norm([c.prenom,c.nom,cName(c),c.societe].filter(Boolean).join(' ')).split(/[\s'-]+/);return Q.every(x=>W.some(w=>w.startsWith(x)))});
+  const pr=c=>(cat&&new RegExp(cat,'i').test(c.categorie||'')?0:1);return L.sort((a,b)=>pr(a)-pr(b)||byNom(a,b)).slice(0,12)}
+function cbShow(inp){const box=inp.closest('.cbo'),list=box.querySelector('.cbl'),sel=box.querySelector('select');const cat=sel.name==='vendeurId'?'vendeur':sel.name==='acquereurId'?'acqu':'';
+  const L=cbMatch(inp.value===inp.dataset.cur?'':inp.value,cat);box._L=L;box._i=0;
+  list.innerHTML=L.length?L.map((c,i)=>`<div class="cbi ${i?'':'on'}" data-cbi="${esc(c.id)}"><b>${esc(cName(c))}</b><span>${esc([c.categorie,c.ville,c.tel].filter(Boolean).join(' · '))}</span></div>`).join('')+(sel.value?'<div class="cbi cbx0" data-cbi="">Aucun (vider le champ)</div>':''):'<div class="sub" style="padding:8px 10px">Aucun contact ne commence par « '+esc(inp.value)+' »</div>';list.hidden=false}
+function cbPick(box,id){const sel=box.querySelector('select'),inp=box.querySelector('.cbq');sel.value=id;const c=id&&byId('contacts',id);inp.value=c?cName(c):'';inp.dataset.cur=inp.value;box.querySelector('.cbl').hidden=true;sel.dispatchEvent(new Event('change',{bubbles:true}))}
+document.addEventListener('focusin',e=>{const i=e.target.closest&&e.target.closest('.cbq');if(!i)return;i.dataset.cur=i.value;setTimeout(()=>{try{i.select()}catch(_){}},0);cbShow(i)});
+document.addEventListener('input',e=>{const i=e.target.closest&&e.target.closest('.cbq');if(i)cbShow(i)});
+document.addEventListener('keydown',e=>{const i=e.target.closest&&e.target.closest('.cbq');if(!i)return;const box=i.closest('.cbo'),list=box.querySelector('.cbl'),it=[...list.querySelectorAll('[data-cbi]')];if(list.hidden||!it.length)return;
+  if(e.key==='ArrowDown'||e.key==='ArrowUp'){e.preventDefault();box._i=Math.max(0,Math.min(it.length-1,(box._i||0)+(e.key==='ArrowDown'?1:-1)));it.forEach((x,k)=>x.classList.toggle('on',k===box._i));it[box._i].scrollIntoView({block:'nearest'})}
+  else if(e.key==='Enter'){e.preventDefault();cbPick(box,it[box._i||0].dataset.cbi)}else if(e.key==='Escape'){e.stopPropagation();i.value=i.dataset.cur||'';list.hidden=true}});
+document.addEventListener('mousedown',e=>{const x=e.target.closest('[data-cbi]');if(!x)return;e.preventDefault();cbPick(x.closest('.cbo'),x.dataset.cbi)});
+document.addEventListener('focusout',e=>{const i=e.target.closest&&e.target.closest('.cbq');if(!i)return;setTimeout(()=>{const box=i.closest('.cbo');if(!box)return;box.querySelector('.cbl').hidden=true;const sel=box.querySelector('select');if(!i.value.trim()&&sel.value)cbPick(box,'');else{const c=sel.value&&byId('contacts',sel.value);i.value=c?cName(c):''}},150)});
+document.addEventListener('change',e=>{const s=e.target;if(s.tagName==='SELECT'&&s.closest&&s.closest('.cbo')){const i=s.closest('.cbo').querySelector('.cbq');const c=s.value&&byId('contacts',s.value);if(i&&document.activeElement!==i)i.value=c?cName(c):''}});
