@@ -18,7 +18,7 @@ const ETAPES_ALL=[...ETAPES,'Annulée'];
 const OFFRES_EN_COURS=['Offre reçue','Offre en négociation','Offre acceptée'];
 const EST_STATUTS=['Demande reçue','Rendez-vous programmé','Estimation réalisée','Avis de valeur à transmettre','Avis de valeur transmis','En attente de décision','Mandat obtenu','Sans suite'];
 const INTERETS=['','Très intéressé','Intéressé','À revoir','Pas intéressé'];
-const RDV_TYPES=['Estimation','Rendez-vous vendeur','Signature de mandat','Visite','Contre-visite','Rendez-vous notaire','Signature compromis','Signature acte authentique','Prospection','Autre'];
+const RDV_TYPES=['Estimation','Rendez-vous vendeur','Visite','Contre-visite','Signature compromis','Signature acte authentique','Autre'];
 const T_STATUTS=['À faire','En cours','Terminé'];
 const PRIOS=['Haute','Normale','Basse'];
 const DOC_CATS=['Mandats','Diagnostics','Copropriété','Plans','Fiches générées','Titres de propriété','Avis de valeur','Comptes rendus de visite','Offres d\'achat','Compromis','Documents notariés','Documents acquéreurs','Documents vendeurs','Autre'];
@@ -131,7 +131,7 @@ const E={
    SEP('Notaires et conditions'),F('notaireVendeur','Notaire vendeur'),F('notaireAcquereur','Notaire acquéreur'),F('conditions','Conditions suspensives','textarea'),F('commentaires','Commentaires','textarea'),F('partenaires','Partenaires du dossier (notaires, courtier…)','refs','contacts',{w:1}),
    SEP('Commission de recommandation (apporteur)'),F('commRecoA','Apporteur','ref','contacts'),F('commRecoMontant','Montant (€)','number'),F('commRecoStatut','Statut','select',['','À verser','Versée']),F('commRecoDate','Versée le','date')]},
  rdv:{one:'rendez-vous',un:'un rendez-vous',title:'Agenda',icon:'agenda',
-  fields:[F('titre','Titre','text',null,{w:1,req:1}),F('type','Type','select',RDV_TYPES),F('agent','Agent responsable','select',AG),F('date','Date','date',null,{req:1}),F('heure','Heure','time'),
+  fields:[F('titre','Titre','text',null,{w:1,req:1}),F('type','Type','select',RDV_TYPES),F('typeAutre','Intitulé du rendez-vous (type « Autre »)','text'),F('agent','Agent responsable','select',AG),F('date','Date','date',null,{req:1}),F('heure','Heure','time'),
    F('duree','Durée','select',['1 h','30 min','1 h 30','2 h','Journée']),F('rappel','Rappel','select',['1 h avant','15 min avant','La veille','Aucun']),
    F('contactId','Contact','ref','contacts'),F('bienId','Bien','ref','biens'),F('lieu','Lieu (adresse exacte : sert aussi au calcul des kilomètres)','text',null,{w:1}),F('gcal','Ajouter à mon Google Agenda','bool',null,{w:1}),F('notes','Notes','textarea')]},
  taches:{one:'tâche',un:'une tâche',title:'Tâches et relances',icon:'taches',
@@ -358,7 +358,7 @@ const LIST={
    filters:['origine','statut','dpe','ville','agent'],sort:(a,b)=>String(b.date||'').localeCompare(a.date||'')},
  depenses:{cols:[['Date',r=>dfr(r.date),'num'],['Libellé',r=>esc(r.libelle)],['Catégorie',r=>esc(r.categorie)],['Montant',r=>eur(r.montant),'num'],['Agent',r=>`<span class="ag">${av(r.agent,'sm')} ${esc(r.agent)}</span>`]],filters:['categorie','agent'],sort:(a,b)=>String(b.date).localeCompare(a.date)},
  trajets:{cols:[['Date',r=>dfr(r.date),'num'],['Motif',r=>`${esc(r.motif)}<div class="sub">${esc([r.depart,r.arrivee].filter(Boolean).join(' → '))}${r.auto?(r.calcul?' · distance routière'+(r.precis?'':' (une adresse approximative)'):' · estimation par commune'):''}</div>`],['Km',r=>nf.format(n(r.km)*(r.ar?2:1))+' km','num'],['Agent',r=>`<span class="ag">${av(r.agent,'sm')} ${esc(r.agent)}</span>`]],filters:['agent'],sort:(a,b)=>String(b.date).localeCompare(a.date)},
- rdv:{cols:[['Date',r=>dfr(r.date)+(r.heure?' '+esc(r.heure):''),'num'],['Rendez-vous',r=>`<span class="b">${esc(r.titre)}</span>`],['Type',r=>esc(r.type)],['Contact',r=>esc(lbl('contacts',r.contactId))],['Agent',r=>`<span class="ag">${av(r.agent,'sm')} ${esc(r.agent)}</span>`]],filters:['type','agent'],sort:(a,b)=>String(a.date).localeCompare(b.date)}
+ rdv:{cols:[['Date',r=>dfr(r.date)+(r.heure?' '+esc(r.heure):''),'num'],['Rendez-vous',r=>`<span class="b">${esc(r.titre)}</span>`],['Type',r=>esc(r.type==='Autre'&&r.typeAutre?r.typeAutre:r.type)],['Contact',r=>esc(lbl('contacts',r.contactId))],['Agent',r=>`<span class="ag">${av(r.agent,'sm')} ${esc(r.agent)}</span>`]],filters:['type','agent'],sort:(a,b)=>String(a.date).localeCompare(b.date)}
 };
 const FLABEL={_etat:'Statut',_tstat:'Statut'};
 const FCOL={contacts:{'Catégorie':'categorie','Ville':'ville','Origine':'origine','Agent':'agent'},biens:{'Type':'type','Statut':'statut','Agent':'agent'},recherches:{'Financement':'financement','Statut':'statut','Agent':'agent'},
@@ -457,6 +457,7 @@ function ask(html,ok='Confirmer',danger=false,cancel='Annuler'){
    4. Fiche détaillée (panneau latéral)
    ========================================================= */
 let D=null;
+function rdvAutre(){const f=$('#dForm');if(!f||!f.elements.type||!f.elements.typeAutre)return;const on=f.elements.type.value==='Autre';const l=f.elements.typeAutre.closest('label');if(l)l.hidden=!on;if(on&&!f.elements.typeAutre.value)setTimeout(()=>f.elements.typeAutre.focus(),50)}
 function openRec(c,id,preset){
   let r=id?byId(c,id):Object.assign({agent:defAgent()},preset||{});
   if(id&&!r)return toast('Élément introuvable');
@@ -472,6 +473,7 @@ function openRec(c,id,preset){
    <div class="db" id="dBody">${id?`<div id="dSyn">${synHTML(c,r)}</div>`:''}${formHTML(c,r,!id)}<div id="dExtra">${id?extraHTML(c,r):''}</div></div>
    <div class="df">${id?`<button class="ghost fa-t" type="button" data-fat="1">Actions ▾</button>`:''}<div class="fa-l">${id?footActions(c,r):''}${id&&canWrite?`<button class="ghost" data-del="1" style="color:var(--red)">Supprimer</button>`:''}</div><span class="sp"></span><button class="ghost" data-close="1">Fermer</button>${canWrite?`<button class="pri" data-save="1">Enregistrer</button>`:''}</div>`;
   dr.classList.add('on');$('#ov').classList.add('on');document.body.style.overflow='hidden';
+  if(c==='rdv')rdvAutre();
   setTimeout(()=>{const f=dr.querySelector('#dForm input:not([readonly]):not([type=checkbox]),#dForm select');if(f&&!id)f.focus()},60)}
 function closeRec(){$('#drawer').classList.remove('on');$('#ov').classList.remove('on');document.body.style.overflow='';D=null}
 function refreshRec(){if(!D||!D.id)return;const r=byId(D.c,D.id);if(!r)return closeRec();D.r=r;const s=$('#dSyn');if(s)s.innerHTML=synHTML(D.c,r);const x=$('#dExtra');if(x)x.innerHTML=extraHTML(D.c,r);const t=$('#dSub');if(t)t.innerHTML=subLine(D.c,r)}
@@ -2568,6 +2570,7 @@ document.addEventListener('click',async e=>{
 document.addEventListener('change',e=>{const t=e.target,ds=t.dataset;
   if(D&&D.c==='visites'&&t.name==='acquereurId'&&t.value){const c=byId('contacts',t.value),f=$('#dForm');if(c&&f){if(!f.elements.email.value)f.elements.email.value=c.email||'';if(!f.elements.tel.value)f.elements.tel.value=c.tel||'';}}
   if(D&&D.c==='visites'&&t.name==='bienId'){const f=$('#dForm');if(f&&f.elements.adresseBien)f.elements.adresseBien.value=adrBien(t.value)}
+  if(D&&D.c==='rdv'&&t.name==='type')rdvAutre();
   if(D&&D.c==='rdv'&&t.name==='bienId'){const f=$('#dForm');if(f&&f.elements.lieu&&!f.elements.lieu.value.trim())f.elements.lieu.value=adrBien(t.value)}
   if(ds.filter){ui.f[ds.filter]=Object.assign({},ui.f[ds.filter],{[ds.k]:t.value});render();return}
   if(ds.addref&&t.value){const box=t.closest('[data-refs]');const inp=box.querySelector('input');const arr=JSON.parse(inp.value||'[]');if(!arr.includes(t.value)){arr.push(t.value);inp.value=JSON.stringify(arr);const sp=document.createElement('span');sp.className='rc';sp.innerHTML=`${esc(lbl(box.dataset.col,t.value))}<button type="button" data-unref="${esc(t.value)}" aria-label="Retirer">×</button>`;box.insertBefore(sp,t)}t.value='';return}
