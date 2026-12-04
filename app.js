@@ -756,25 +756,47 @@ function anLegal(b,lbc){
   const ref=String(b.g3mandat||(b.ref||'').replace(/^3G-/,'')||'');if(ref)L.push('Réf. '+ref+'.');
   L.push(`${anAgent(b)}, agent commerciale indépendante du réseau 3G Immobilier – La Cabane Immobilière.`+(lbc?'':' Barème des honoraires sur lacabane-immo.com.'));
   return L.join('\n')}
-function anPoints(b,puce){const p=puce||'– ',X=[];
-  if(b.surface)X.push(`Surface habitable : ${b.surface} m²`);if(b.terrain)X.push(`Terrain : ${nf.format(b.terrain)} m²`);
-  if(b.pieces)X.push(`${b.pieces} pièce${b.pieces>1?'s':''}${b.chambres?' dont '+b.chambres+' chambre'+(b.chambres>1?'s':''):''}`);else if(b.chambres)X.push(b.chambres+' chambre'+(b.chambres>1?'s':''));
-  if(b.sdb)X.push(b.sdb+' salle'+(b.sdb>1?'s':'')+' de bains');if(b.annee)X.push('Construction : '+b.annee);if(b.etatBien)X.push('État : '+String(b.etatBien).toLowerCase());
-  (b.equipements||[]).forEach(e=>X.push(e));if(n(b.taxeFonciere))X.push('Taxe foncière : '+anEur(b.taxeFonciere)+' / an');
+const AN_COM={'la baule escoublac':"La Baule-Escoublac, station balnéaire réputée pour sa grande plage de sable fin",'la baule':"La Baule-Escoublac, station balnéaire réputée pour sa grande plage de sable fin",'pornichet':"Pornichet, station balnéaire vivante avec son port de plaisance et ses plages",'le pouliguen':"Le Pouliguen, charmant port niché au bord de la baie",'le croisic':"Le Croisic, port de caractère à la pointe de la presqu'île",'batz sur mer':"Batz-sur-Mer, entre marais salants et Côte sauvage",'guerande':"Guérande, cité médiévale entourée de remparts et de marais salants",'la turballe':"La Turballe, port de pêche authentique et plages de sable",'piriac sur mer':"Piriac-sur-Mer, petite cité de caractère au bord de l'océan",'mesquer':"Mesquer, village balnéaire entre marais et plages",'saint nazaire':"Saint-Nazaire, ville dynamique entre plages, port et gare TGV",'saint andre des eaux':"Saint-André-des-Eaux, au calme entre golf et marais de Brière",'saint lyphard':"Saint-Lyphard, au cœur du Parc naturel de Brière",'saint molf':"Saint-Molf, commune paisible aux portes de Guérande",'herbignac':"Herbignac, commune verdoyante proche du Parc de Brière",'assérac':"Assérac, entre campagne et océan"};
+const normTxt=x=>String(x||'').normalize('NFD').replace(/[̀-ͯ]/g,'').toLowerCase().replace(/[^a-z ]+/g,' ').replace(/\s+/g,' ').trim();
+function anVille(b){const k=normTxt(b.ville);for(const[c,v]of Object.entries(AN_COM))if(k===c||k===normTxt(c))return v.split(',')[0];return String(b.ville||'').replace(/^BATZ SUR MER$/i,'Batz-sur-Mer').replace(/^Guerande$/i,'Guérande')}
+function anCom(b){const k=normTxt(b.ville);return AN_COM[k]||null}
+function anAccroche(b){const T=(b.type||'bien').toLowerCase();const fem=/^(maison|propriété|villa)/.test(T);
+  const typ=b.type==='Appartement'&&b.pieces?'appartement T'+b.pieces:T+(b.pieces&&b.type!=='Appartement'?' de '+b.pieces+' pièces':'');
+  const det=fem?'cette':/^[aeéèiouhy]/i.test(typ)?'cet':'ce';
+  let q=typ;if(b.surface)q+=' de '+String(b.surface).replace('.',',')+' m²';if(b.expo)q+=' exposé'+(fem?'e':'')+' '+b.expo.toLowerCase();
+  const eq=(b.equipements||[]).map(x=>x.toLowerCase());const at=eq.includes('vue mer')?'avec vue mer':n(b.terrain)>=300?'sur un terrain de '+nf.format(b.terrain)+' m²':eq.includes('terrasse')?'avec terrasse':eq.includes('jardin')?'avec jardin':(eq.includes('balcon')||n(b.balcons))?'avec balcon':'';if(at)q+=', '+at;
+  const com=anCom(b),ville=anVille(b);const rue=String(AN.adr||'').replace(/,?\s*\d{5}.*$/,'').trim();
+  const lieu=[rue?(/^\d/.test(rue)?'au '+rue:rue.charAt(0).toLowerCase()+rue.slice(1)):'',String(AN.rep||'').trim()].filter(Boolean).join(', ');
+  return`Situé${fem?'e':''} ${lieu?lieu+', ':''}${com?'au cœur de '+com:'à '+ville}. Découvrez ${det} ${q}.`.replace(/\s+/g,' ')}
+function anPoints(b,puce){const p=puce||'– ',X=[];const pl=(k,w)=>k+' '+w+(k>1?'s':'');
+  if(b.surface)X.push(`Surface habitable : ${String(b.surface).replace('.',',')} m²`);if(b.terrain)X.push(`Terrain : ${nf.format(b.terrain)} m²${b.terrainPlat?' ('+b.terrainPlat.toLowerCase()+')':''}`);
+  if(b.pieces)X.push(`${pl(b.pieces,'pièce')}${b.chambres?' dont '+pl(b.chambres,'chambre'):''}`);else if(b.chambres)X.push(pl(b.chambres,'chambre'));
+  const sd=[n(b.nbSdb)?pl(n(b.nbSdb),'salle')+' de bains':'',n(b.nbSde)?pl(n(b.nbSde),'salle')+" d'eau":''].filter(Boolean);if(sd.length)X.push(sd.join(' et '));else if(b.sdb)X.push(pl(b.sdb,'salle')+' de bains');
+  if(n(b.nbWc))X.push(pl(n(b.nbWc),'WC')+(n(b.nbWcSep)?' dont '+n(b.nbWcSep)+' séparé'+(n(b.nbWcSep)>1?'s':''):''));
+  if(n(b.niveaux)>1)X.push(n(b.niveaux)+' niveaux');if(b.expo)X.push('Exposition : '+b.expo.toLowerCase());
+  if(n(b.balcons))X.push(pl(n(b.balcons),'balcon'));
+  const st=[n(b.garages)?pl(n(b.garages),'garage'):'',n(b.parkingsInt)?pl(n(b.parkingsInt),'place')+' de parking intérieure'+(n(b.parkingsInt)>1?'s':''):'',n(b.parkingsExt)?pl(n(b.parkingsExt),'place')+' de parking extérieure'+(n(b.parkingsExt)>1?'s':''):''].filter(Boolean);if(st.length)X.push('Stationnement : '+st.join(', '));
+  const eqx=(b.equipements||[]).filter(e=>!/^(garage|parking|balcon)$/i.test(e));if(eqx.length)X.push('Atouts : '+eqx.join(', ').toLowerCase());
+  if(b.chauffage)X.push('Chauffage : '+b.chauffage.toLowerCase());if(b.huisseries)X.push('Menuiseries : '+b.huisseries);
+  if(b.annee)X.push('Construction : '+b.annee);if(b.etatBien)X.push('État : '+String(b.etatBien).toLowerCase());
+  if(n(b.taxeFonciere))X.push('Taxe foncière : '+anEur(b.taxeFonciere)+' / an');if(b.video)X.push('Visite vidéo disponible');
   return X.map(x=>p+x).join('\n')}
-function anTitre(b){return[anTypeCourt(b),b.surface?b.surface+' m²':'',b.ville||''].filter(Boolean).join(' – ')}
-function anTexte(b){const desc=String(b.description||'').trim()||'[Présentez le bien en 3 ou 4 phrases : situation, ambiance, points forts, pour qui il est idéal.]';
-  return`${anTypeCourt(b).toUpperCase()}${b.ville?' – '+b.ville.toUpperCase():''}\n\n${desc}\n\nLes points clés :\n${anPoints(b)}\n\nPour organiser une visite ou obtenir plus d'informations, contactez ${anAgent(b).split(' ')[0]}.\n\n${anLegal(b,false)}`}
+function anTitre(b){return[anTypeCourt(b),b.surface?b.surface+' m²':'',anVille(b)||''].filter(Boolean).join(' – ')}
+function anDesc(b){return String(b.description||'').replace(/[ \t]*(?:Manon|Nathalie)\s+(?:Chaudet[\s-]*)?Morel\s*[–—-]\s*La\s+Cabane\s+Immobili[eè]re[^\n]*/gi,'').trim()}
+function anTexte(b){const desc=anDesc(b)||'[Présentez le bien en 3 ou 4 phrases : ambiance, points forts, pour qui il est idéal.]';
+  return`${anTypeCourt(b).toUpperCase()}${b.ville?' – '+anVille(b).toUpperCase():''}\n\n${anAccroche(b)}\n\n${desc}\n\nLes points clés :\n${anPoints(b)}\n\nPour organiser une visite ou obtenir plus d'informations, contactez ${anAgent(b).split(' ')[0]}.\n\n${anLegal(b,false)}`}
 function anLbcTitre(b){return[anTypeCourt(b),b.surface?b.surface+' m²':'',b.terrain?'terrain '+nf.format(b.terrain)+' m²':''].filter(Boolean).join(' ')}
-function anLbcTexte(b){const desc=String(b.description||'').trim()||'[2 ou 3 phrases d\'accroche : le point fort du bien, le quartier, pour qui il est idéal.]';
-  return`${desc}\n\n${anPoints(b,'✔️ ')}\n\n📍 ${b.ville||'[ville]'}${b.cp?' ('+b.cp+')':''}\n\n📩 Pour une visite, écrivez-moi via la messagerie leboncoin : je vous réponds rapidement.\n\n${anLegal(b,true)}`}
+function anLbcTexte(b){const desc=anDesc(b)||'[2 ou 3 phrases : le point fort du bien, pour qui il est idéal.]';
+  return`${anAccroche(b)}\n\n${desc}\n\n${anPoints(b,'✔️ ')}\n\n📍 ${anVille(b)||'[ville]'}${b.cp?' ('+b.cp+')':''}\n\n📩 Pour une visite, écrivez-moi via la messagerie leboncoin : je vous réponds rapidement.\n\n${anLegal(b,true)}`}
 function anCheck(t,lbc){const W=[];if(/\[[^\]]+\]/.test(t))W.push('des éléments [entre crochets] restent à compléter');
   if(lbc){if(/(?:\+33|0)\s*[1-9](?:[\s.-]*\d{2}){4}/.test(t))W.push('un numéro de téléphone (interdit sur leboncoin)');if(/[\w.+-]+@[\w-]+\.[\w.]+/.test(t))W.push('une adresse e-mail (interdite sur leboncoin)');if(/https?:\/\/|www\.(?!georisques)|\.(com|fr|net)\b(?<!georisques\.gouv\.fr)/i.test(t.replace(/www\.georisques\.gouv\.fr/g,'')))W.push('un lien vers un autre site (interdit sur leboncoin)')}
   if(!/CLASSE ÉNERGIE/.test(t))W.push('la classe énergie et la classe climat (obligatoires)');if(!/georisques/i.test(t))W.push('la mention Géorisques (obligatoire)');
   return W}
 function anLoad(id){const b=byId('biens',id);AN.bienId=id;AN.dirty=false;if(!b)return;const a=b.annonce||{};
-  Object.assign(AN,{lots:a.lots||'',eMin:a.eMin||b.coutEnergieMin||'',eMax:a.eMax||b.coutEnergieMax||'',eAnnee:a.eAnnee||'',proc:!!a.proc});
+  Object.assign(AN,{adr:a.adr||(b.adresse&&normTxt(b.adresse)!==normTxt(b.ville)?b.adresse:''),rep:a.rep||'',lots:a.lots||b.lotsCopro||'',eMin:a.eMin||b.coutEnergieMin||'',eMax:a.eMax||b.coutEnergieMax||'',eAnnee:a.eAnnee||'',proc:!!a.proc});
   AN.titre=a.titre||anTitre(b);AN.texte=a.texte||anTexte(b);AN.lbcTitre=a.lbcTitre||anLbcTitre(b);AN.lbcTexte=a.lbcTexte||anLbcTexte(b)}
+function anReaccroche(){const b=byId('biens',AN.bienId);if(!b)return;const acc=anAccroche(b);
+  for(const k of['texte','lbcTexte']){const t=AN[k]||'';const L=t.split('\n');const i=L.findIndex(l=>/^Situé.*Découvrez c/.test(l));if(i<0)continue;L[i]=acc;AN[k]=L.join('\n');const ta=document.querySelector(`[data-an="${k}"]`);if(ta)ta.value=AN[k]}}
 function anRelegal(){const b=byId('biens',AN.bienId);if(!b)return;
   for(const[k,lbc]of[['texte',false],['lbcTexte',true]]){const t=AN[k]||'';const i=t.lastIndexOf('\nPrix : ');if(i<0)continue;AN[k]=t.slice(0,i+1)+anLegal(b,lbc);const ta=document.querySelector(`[data-an="${k}"]`);if(ta)ta.value=AN[k]}
   const pw=$('#anWarnP'),lw=$('#anWarnL');for(const[box,k,lbc]of[[pw,'texte',false],[lw,'lbcTexte',true]])if(box){const W=anCheck(AN[k],lbc);box.innerHTML=W.length?`<p class="late" style="margin:6px 0 0">À vérifier : ${esc(W.join(' ; '))}.</p>`:'<p class="sub" style="margin:6px 0 0;color:#2e7d32">Mentions obligatoires présentes.</p>'}}
@@ -786,7 +808,7 @@ function vAnnonces(){
   const warn=(t,lbc)=>{const W=anCheck(t,lbc);return W.length?`<p class="late" style="margin:6px 0 0">À vérifier : ${esc(W.join(' ; '))}.</p>`:'<p class="sub" style="margin:6px 0 0;color:#2e7d32">Mentions obligatoires présentes.</p>'};
   const head=pageHead('Annonces','Rédigez le texte de vos annonces pour les sites de diffusion, avec les mentions obligatoires, et un texte à part pour Le Bon Coin.');
   const pick=`<div class="card"><div class="form"><label class="w">Bien<select id="anBien"><option value="">— Choisir un bien —</option>${biens.map(x=>`<option value="${esc(x.id)}" ${x.id===AN.bienId?'selected':''}>${esc(lbl('biens',x.id))}</option>`).join('')}</select></label></div>${b?`<div style="margin-top:10px">${bTag(b.id,true)}</div>`:''}
-   ${b?`<div class="form" style="margin-top:8px"><label>Nombre de lots (copropriété)<input data-an="lots" type="number" value="${esc(AN.lots)}"></label><label>Dépenses d'énergie min (€/an)<input data-an="eMin" type="number" value="${esc(AN.eMin)}"></label><label>Dépenses d'énergie max (€/an)<input data-an="eMax" type="number" value="${esc(AN.eMax)}"></label><label>Année de référence des prix<input data-an="eAnnee" type="number" value="${esc(AN.eAnnee)}" placeholder="2025"></label><label class="ck w"><input type="checkbox" data-an="proc" ${AN.proc?'checked':''}> Procédure en cours contre le syndicat des copropriétaires</label></div>
+   ${b?`<div class="form" style="margin-top:8px"><label>Adresse (rue) pour l'accroche<input data-an="adr" value="${esc(AN.adr||'')}" placeholder="avenue des Pins"></label><label>Repère / quartier<input data-an="rep" value="${esc(AN.rep||'')}" placeholder="à 300 m de la plage, quartier du Pouliguen…"></label><label>Nombre de lots (copropriété)<input data-an="lots" type="number" value="${esc(AN.lots)}"></label><label>Dépenses d'énergie min (€/an)<input data-an="eMin" type="number" value="${esc(AN.eMin)}"></label><label>Dépenses d'énergie max (€/an)<input data-an="eMax" type="number" value="${esc(AN.eMax)}"></label><label>Année de référence des prix<input data-an="eAnnee" type="number" value="${esc(AN.eAnnee)}" placeholder="2025"></label><label class="ck w"><input type="checkbox" data-an="proc" ${AN.proc?'checked':''}> Procédure en cours contre le syndicat des copropriétaires</label></div>
    <p class="sub">Ces informations viennent du DPE et du dossier de copropriété ; elles se mettent à jour dans les deux textes. Le reste (prix, honoraires, DPE, surface, description…) vient de la fiche du bien.</p>
    <div class="acts"><button class="ghost" data-anregen="1">Régénérer les textes depuis la fiche</button>${canWrite?'<button class="pri" data-ansave="1">Enregistrer les textes sur la fiche</button>':''}<span class="sub" id="anMsg">${AN.dirty?'Modifications non enregistrées':''}</span></div>`:''}</div>`;
   if(!b)return head+pick;
@@ -804,6 +826,7 @@ function vAnnonces(){
 document.addEventListener('input',e=>{const t=e.target;if(!t.dataset||!t.dataset.an)return;const k=t.dataset.an;AN[k]=t.type==='checkbox'?t.checked:t.value;AN.dirty=true;
   const m=$('#anMsg');if(m)m.textContent='Modifications non enregistrées';
   if(['lots','eMin','eMax','eAnnee','proc'].includes(k))anRelegal();
+  if(k==='adr'||k==='rep')anReaccroche();
   const ids={titre:'anTitreN',texte:'anTexteN',lbcTitre:'anLbcTitreN',lbcTexte:'anLbcTexteN'};if(ids[k]){const c=$('#'+ids[k]);if(c)c.textContent=String(t.value).length+' caractères'}
   if(k==='texte'||k==='lbcTexte'){const box=$(k==='texte'?'#anWarnP':'#anWarnL');if(box){const W=anCheck(t.value,k==='lbcTexte');box.innerHTML=W.length?`<p class="late" style="margin:6px 0 0">À vérifier : ${esc(W.join(' ; '))}.</p>`:'<p class="sub" style="margin:6px 0 0;color:#2e7d32">Mentions obligatoires présentes.</p>'}}});
 document.addEventListener('change',e=>{const t=e.target;
@@ -814,7 +837,7 @@ async function anAction(ds){
   if(ds.ancopy){const v=AN[ds.ancopy]||'';try{await navigator.clipboard.writeText(v);toast('Copié')}catch(_){toast('Copie refusée : sélectionnez le texte et copiez-le')}return true}
   if(ds.anregen){const b=byId('biens',AN.bienId);if(!b)return true;if(AN.dirty||(b.annonce&&b.annonce.texte)){if(!await ask('<h2>Régénérer les textes ?</h2><p>Les textes actuels (portails et Le Bon Coin) seront remplacés par une nouvelle version construite depuis la fiche du bien.</p>','Régénérer',false,'Annuler'))return true}
     AN.titre=anTitre(b);AN.texte=anTexte(b);AN.lbcTitre=anLbcTitre(b);AN.lbcTexte=anLbcTexte(b);AN.dirty=true;render();return true}
-  if(ds.ansave){const b=byId('biens',AN.bienId);if(!b)return true;const a=Object.assign({},b.annonce||{},{titre:AN.titre,texte:AN.texte,lbcTitre:AN.lbcTitre,lbcTexte:AN.lbcTexte,lots:AN.lots,eMin:AN.eMin,eMax:AN.eMax,eAnnee:AN.eAnnee,proc:AN.proc,maj:today()});
+  if(ds.ansave){const b=byId('biens',AN.bienId);if(!b)return true;const a=Object.assign({},b.annonce||{},{adr:AN.adr,rep:AN.rep,titre:AN.titre,texte:AN.texte,lbcTitre:AN.lbcTitre,lbcTexte:AN.lbcTexte,lots:AN.lots,eMin:AN.eMin,eMax:AN.eMax,eAnnee:AN.eAnnee,proc:AN.proc,maj:today()});
     try{await put('biens',b.id,{annonce:a});AN.dirty=false;toast('Textes enregistrés sur la fiche du bien')}catch(_){}return true}
   return false}
 
@@ -2218,7 +2241,7 @@ function g3Map(a){
   return{ref:'3G-'+(a.num_mandat||a.i),type:G3_SOUS[a.sous_type]||G3_TYPE[a.type]||'Autre',agent:ag,prix:v(a.prix),surface:v(a.surface_bien),terrain:v(a.surface_terrain),pieces:v(a.nb_pieces),chambres:v(a.nb_chambres),
     sdb:(n(a.nb_salle_bain)+n(a.nb_salle_eau))||'',annee:v(a.annee_construction),dpe:LETTRES.includes(a.dpe_note_energie)?a.dpe_note_energie:'',ges:LETTRES.includes(a.dpe_note_co2||a.dpe_note_co)?(a.dpe_note_co2||a.dpe_note_co):'',
     taxeFonciere:v(a.taxe_fonciere),charges:v(a.montant_charges),coutEnergieMin:v(a.cout_min),coutEnergieMax:v(a.cout_max),copro:String(a.soumis_statut_copro)==='1'?true:String(a.soumis_statut_copro)==='0'?false:'',cp:String(a.adresse_bien_cp||a.code_postal||''),ville:String(a.adresse_bien_ville||a.ville_diffusion||''),description:desc,equipements:[...new Set(eq)],
-    dateEnLigne:String(a.created_at||'').slice(0,10),g3id:String(a.i),g3mandat:String(a.num_mandat||''),g3accroche:String(a.accroche||''),g3photo:String(a.photo1||a.photo||''),en3g:true}}
+    expo:{1:'Nord',2:'Sud',3:'Ouest',4:'Est',13:'Nord-Ouest',14:'Nord-Est',23:'Sud-Ouest',24:'Sud-Est'}[a.exposition]||'',chauffage:{2:'Bois',3:'Électrique',4:'Fioul',5:'Gaz',6:'Granulés',7:'Climatisation réversible',8:'Pompe à chaleur',9:'Solaire',10:'Collectif',11:'Chauffage au sol',12:'Géothermie'}[a.type_chauffage_principal]||'',huisseries:{1:'Bois',2:'PVC',3:'Alu',4:'Alu et bois',5:'Alu et PVC',6:'Bois et PVC',7:'Alu, bois et PVC'}[a.huisseries]||'',terrainPlat:String(a.inclinaison_terrain)==='1'?'Plat':String(a.inclinaison_terrain)==='2'?'En pente':'',nbSdb:v(a.nb_salle_bain),nbSde:v(a.nb_salle_eau),nbWc:v(a.nb_wc),nbWcSep:v(a.nb_wc_separe),niveaux:v(a.nb_niveaux),balcons:v(a.nb_balcons),garages:v(a.nb_garages),parkingsInt:v(a.nb_parkings_interieur),parkingsExt:v(a.nb_parkings_exterieur),lotsCopro:v(a.total_lots_copropriete),video:String(a.valeur_lien_1||''),dateEnLigne:String(a.created_at||'').slice(0,10),g3id:String(a.i),g3mandat:String(a.num_mandat||''),g3accroche:String(a.accroche||''),g3photo:String(a.photo1||a.photo||''),en3g:true}}
 function auto3g(){const at=CFG.sync3g&&CFG.sync3g.at?Date.parse(CFG.sync3g.at):0;if(Date.now()-at>15*60e3)sync3g(false)}
 async function sync3g(manual,fromFile){
   if(!db||!canWrite||g3Busy)return;if(!fromFile&&!can3g())return;
