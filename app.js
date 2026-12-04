@@ -2689,7 +2689,7 @@ async function importAvis(force){
   try{const r=await mcp.callTool('Gmail','search_threads',{query:'from:businessprofile-noreply@google.com subject:"a laissé un avis" newer_than:400d',pageSize:50,view:'THREAD_VIEW_MINIMAL'},{cache:false});
     const th=((r.payload&&r.payload.threads)||[]).filter(x=>x&&x.id&&!byId('avis','gavis-'+x.id));let k=0;
     for(const x of th){const g=await mcp.callTool('Gmail','get_thread',{threadId:x.id,messageFormat:'PLAIN_TEXT'},{cache:false});const m=((g.payload&&g.payload.messages)||[])[0];if(!m)continue;
-      const a=parseAvisGoogle(m);if(!a)continue;const cl=S.contacts.find(c=>norm(cName(c))===norm(a.auteur)||norm((c.prenom||'')+' '+(c.nom||''))===norm(a.auteur));if(cl)a.contactId=cl.id;
+      const a=parseAvisGoogle(m);if(!a)continue;if(S.avis.some(v=>v.plateforme==='Google'&&v.agent===a.agent&&norm(v.auteur)===norm(a.auteur)))continue;const cl=S.contacts.find(c=>norm(cName(c))===norm(a.auteur)||norm((c.prenom||'')+' '+(c.nom||''))===norm(a.auteur));if(cl)a.contactId=cl.id;
       await put('avis',null,a,{id:'gavis-'+x.id,log:false});k++}
     set((k?k+' nouvel'+(k>1?'s':'')+' avis ajouté'+(k>1?'s':''):'Avis à jour')+' · vérifié à '+new Date().toLocaleTimeString('fr-FR',{hour:'2-digit',minute:'2-digit'}));if(k)toast(k+' nouvel'+(k>1?'s':'')+' avis client'+(k>1?'s':''))}
   catch(e){set('Gmail injoignable : connectez Google (Paramètres) puis réessayez.')}
