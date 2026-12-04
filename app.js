@@ -131,9 +131,9 @@ const E={
    SEP('Notaires et conditions'),F('notaireVendeur','Notaire vendeur'),F('notaireAcquereur','Notaire acquéreur'),F('conditions','Conditions suspensives','textarea'),F('commentaires','Commentaires','textarea'),F('partenaires','Partenaires du dossier (notaires, courtier…)','refs','contacts',{w:1}),
    SEP('Commission de recommandation (apporteur)'),F('commRecoA','Apporteur','ref','contacts'),F('commRecoMontant','Montant (€)','number'),F('commRecoStatut','Statut','select',['','À verser','Versée']),F('commRecoDate','Versée le','date')]},
  rdv:{one:'rendez-vous',un:'un rendez-vous',title:'Agenda',icon:'agenda',
-  fields:[F('titre','Titre','text',null,{w:1,req:1}),F('type','Type','select',RDV_TYPES),F('typeAutre','Intitulé du rendez-vous (type « Autre »)','text'),F('agent','Agent responsable','select',AG),F('date','Date','date',null,{req:1}),F('heure','Heure','time'),
-   F('duree','Durée','select',['1 h','30 min','1 h 30','2 h','Journée']),F('rappel','Rappel','select',['1 h avant','15 min avant','La veille','Aucun']),
-   F('contactId','Contact','ref','contacts'),F('bienId','Bien','ref','biens'),F('lieu','Lieu (adresse exacte : sert aussi au calcul des kilomètres)','text',null,{w:1}),F('gcal','Ajouter à mon Google Agenda','bool',null,{w:1}),F('notes','Notes','textarea')]},
+  fields:[F('type','Type','select',RDV_TYPES),F('typeAutre','Intitulé du rendez-vous (type « Autre »)','text'),F('agent','Agent responsable','select',AG),F('date','Date','date',null,{req:1}),F('heure','Heure de début','time'),F('heureFin','Heure de fin','time'),
+   F('rappel','Rappel','select',['Aucun','15 min avant','1 h avant','La veille']),
+   F('vendeurId','Vendeur','ref','contacts'),F('acquereurId','Acquéreur','ref','contacts'),F('bienId','Bien (choisi automatiquement d\'après le vendeur)','ref','biens'),F('titre','Titre (généré automatiquement, modifiable)','text',null,{w:1}),F('lieu','Lieu (adresse exacte : sert aussi au calcul des kilomètres)','text',null,{w:1}),F('gcal','Ajouter à mon Google Agenda','bool',null,{w:1}),F('notes','Notes','textarea')]},
  taches:{one:'tâche',un:'une tâche',title:'Tâches et relances',icon:'taches',
   fields:[F('titre','Titre','text',null,{w:1,req:1}),F('statut','Statut','select',T_STATUTS),F('priorite','Priorité','select',['Normale','Haute','Basse']),F('echeance','Échéance','date'),F('agent','Agent responsable','select',AG),
    F('contactId','Contact associé','ref','contacts'),F('bienId','Bien associé','ref','biens'),F('description','Description','textarea')]},
@@ -457,6 +457,13 @@ function ask(html,ok='Confirmer',danger=false,cancel='Annuler'){
    4. Fiche détaillée (panneau latéral)
    ========================================================= */
 let D=null;
+
+function rdvTitreDe(d){const ty=d.type==='Autre'?(d.typeAutre||'Rendez-vous'):(d.type||'Rendez-vous');const civ=id=>{const c=id&&byId('contacts',id);if(!c)return'';const cv=/^mme|madame/i.test(c.civilite||'')?'Mme':/^m\.?$|monsieur/i.test(c.civilite||'')?'M.':'';return(cv?cv+' ':'')+(c.nom||cName(c))};
+  const who=[civ(d.vendeurId),civ(d.acquereurId)].filter(Boolean).join(' / ');const b=d.bienId&&byId('biens',d.bienId);const bi=b?[b.type==='Appartement'&&b.pieces?'T'+b.pieces:b.type,anVille?anVille(b):b.ville].filter(Boolean).join(' '):'';
+  return[ty,who,bi].filter(Boolean).join(' – ')}
+function rdvForm(){const f=$('#dForm');if(!f)return null;const g=k=>f.elements[k]?f.elements[k].value:'';return{f,d:{type:g('type'),typeAutre:g('typeAutre'),vendeurId:g('vendeurId'),acquereurId:g('acquereurId'),bienId:g('bienId')}}}
+function rdvMajTitre(){const x=rdvForm();if(!x||!x.f.elements.titre)return;const T=x.f.elements.titre;const auto=T.dataset.auto;if(T.value&&auto!==undefined&&T.value!==auto)return;if(T.value&&auto===undefined&&D&&D.id)return;const v=rdvTitreDe(x.d);T.value=v;T.dataset.auto=v}
+function rdvBienDuVendeur(cid){if(!cid)return'';const L=S.biens.filter(b=>(b.vendeurs||[]).includes(cid));if(!L.length){const t=S.transactions.find(t=>t.vendeurId===cid||t.acquereurId===cid);return t?t.bienId:''}const act=L.find(b=>SUIVI_VENDEUR.includes(b.statut))||L[0];return act.id}
 function rdvAutre(){const f=$('#dForm');if(!f||!f.elements.type||!f.elements.typeAutre)return;const on=f.elements.type.value==='Autre';const l=f.elements.typeAutre.closest('label');if(l)l.hidden=!on;if(on&&!f.elements.typeAutre.value)setTimeout(()=>f.elements.typeAutre.focus(),50)}
 function openRec(c,id,preset){
   let r=id?byId(c,id):Object.assign({agent:defAgent()},preset||{});
@@ -473,7 +480,7 @@ function openRec(c,id,preset){
    <div class="db" id="dBody">${id?`<div id="dSyn">${synHTML(c,r)}</div>`:''}${formHTML(c,r,!id)}<div id="dExtra">${id?extraHTML(c,r):''}</div></div>
    <div class="df">${id?`<button class="ghost fa-t" type="button" data-fat="1">Actions ▾</button>`:''}<div class="fa-l">${id?footActions(c,r):''}${id&&canWrite?`<button class="ghost" data-del="1" style="color:var(--red)">Supprimer</button>`:''}</div><span class="sp"></span><button class="ghost" data-close="1">Fermer</button>${canWrite?`<button class="pri" data-save="1">Enregistrer</button>`:''}</div>`;
   dr.classList.add('on');$('#ov').classList.add('on');document.body.style.overflow='hidden';
-  if(c==='rdv')rdvAutre();
+  if(c==='rdv'){rdvAutre();if(!id)rdvMajTitre()}
   setTimeout(()=>{const f=dr.querySelector('#dForm input:not([readonly]):not([type=checkbox]),#dForm select');if(f&&!id)f.focus()},60)}
 function closeRec(){$('#drawer').classList.remove('on');$('#ov').classList.remove('on');document.body.style.overflow='';D=null}
 function refreshRec(){if(!D||!D.id)return;const r=byId(D.c,D.id);if(!r)return closeRec();D.r=r;const s=$('#dSyn');if(s)s.innerHTML=synHTML(D.c,r);const x=$('#dExtra');if(x)x.innerHTML=extraHTML(D.c,r);const t=$('#dSub');if(t)t.innerHTML=subLine(D.c,r)}
@@ -583,8 +590,8 @@ async function checkDup(c,d,id){
   return true}
 const GCAL={Manon:'7e82ab7cf1f07ccdb4b989c3b109935ba8dcde469d0f53d86046d0f4d05c8117@group.calendar.google.com',Nathalie:'11f98fccefc23fba3e430828ff670b9432f9716913e64da01fe2b898f1d671a8@group.calendar.google.com'};
 async function createEvent(o){
-  const allDay=!o.heure;let end;const dur=o.duree==='30 min'?30:o.duree==='1 h 30'?90:o.duree==='2 h'?120:60;
-  if(allDay||o.duree==='Journée')end=addTo(o.date,1)+'T00:00:00';else{const[h,m]=o.heure.split(':').map(Number);const t=h*60+(m||0)+dur;end=t>=1440?o.date+'T23:59:00':o.date+'T'+pad(Math.floor(t/60))+':'+pad(t%60)+':00'}
+  const allDay=!o.heure;let end;if(o.heureFin&&o.heure&&o.heureFin>o.heure&&o.duree!=='Journée'){end=o.date+'T'+o.heureFin+':00'}const dur=o.duree==='30 min'?30:o.duree==='1 h 30'?90:o.duree==='2 h'?120:60;
+  if(end){}else if(allDay||o.duree==='Journée')end=addTo(o.date,1)+'T00:00:00';else{const[h,m]=o.heure.split(':').map(Number);const t=h*60+(m||0)+dur;end=t>=1440?o.date+'T23:59:00':o.date+'T'+pad(Math.floor(t/60))+':'+pad(t%60)+':00'}
   const args={summary:o.summary,startTime:o.date+'T'+(allDay||o.duree==='Journée'?'00:00':o.heure)+':00',endTime:end,allDay:allDay||o.duree==='Journée',description:o.description||'',location:o.location||''};const cal=GCAL[o.agent];let r;
   try{r=await mcp.callTool('Google Calendar','create_event',cal?Object.assign({calendarId:cal},args):args,{cache:false})}
   catch(e){if(!cal||['needs_reauth','server_not_connected','not_in_manifest','approval_required','blocked_by_policy'].includes(e&&e.code))throw e;r=await mcp.callTool('Google Calendar','create_event',args,{cache:false});o._fallback=true}
@@ -594,6 +601,7 @@ async function saveRec(btn){
   const miss=E[c].fields.filter(f=>f.req&&(d[f.k]===''||d[f.k]==null));
   if(miss.length)return toast('À remplir : '+miss.map(f=>f.l).join(', '));
   if(!(await checkDup(c,d,id)))return;
+  if(c==='rdv'){if(!d.titre)d.titre=rdvTitreDe(d);if(!d.contactId)d.contactId=d.vendeurId||d.acquereurId||''}
   if(c==='trajets'&&id&&/^auto-/.test(id)){const o0=byId(c,id);if(o0&&(n(o0.km)!==n(d.km)||o0.motif!==d.motif))d.corrige=true}
   if(c==='biens'){const o0=id?byId(c,id):null;const auto=!n(d.honoraires)||(o0&&o0.honoAuto&&n(d.honoraires)===n(o0.honoraires)&&(n(d.prix)!==n(o0.prix)||n(d.honoPct)!==n(o0.honoPct)));
     if(auto&&n(d.prix)){d.honoraires=honoCalc(d.prix,d.honoPct,(o0&&n(d.prix)===n(o0.prix))?o0.prixNet:0);d.honoAuto=true}else if(o0&&n(d.honoraires)!==n(o0.honoraires))d.honoAuto=false}
@@ -606,7 +614,7 @@ async function saveRec(btn){
   const evDate=c==='estimations'?d.dateRdv:d.date;
   if(['rdv','visites','estimations'].includes(c)&&d.gcal&&!(old&&old.gcalId)&&evDate&&mcp){
     try{const summary=c==='rdv'?d.titre+(d.type?' ('+d.type+')':''):c==='visites'?(d.type||'Visite')+' – '+lbl('biens',d.bienId)+' – '+lbl('contacts',d.acquereurId):'Estimation – '+lbl('contacts',d.contactId)+' – '+(d.adresse||'');
-      const ev=await createEvent({agent:d.agent||defAgent(),summary,date:evDate,heure:c==='estimations'?d.heureRdv:d.heure,duree:d.duree,description:d.notes||d.commentaires||'',location:c==='rdv'?d.lieu:c==='estimations'?[d.adresse,d.ville].filter(Boolean).join(', '):(d.adresseBien||adrBien(d.bienId)||lbl('biens',d.bienId))});
+      const ev=await createEvent({agent:d.agent||defAgent(),summary,date:evDate,heure:c==='estimations'?d.heureRdv:d.heure,heureFin:c==='rdv'?d.heureFin:'',duree:d.duree,description:d.notes||d.commentaires||'',location:c==='rdv'?d.lieu:c==='estimations'?[d.adresse,d.ville].filter(Boolean).join(', '):(d.adresseBien||adrBien(d.bienId)||lbl('biens',d.bienId))});
       if(ev&&ev.id){d.gcalId=ev.id;d.gcalUrl=ev.htmlLink||''}}catch(e){warn=e&&e.code==='server_not_connected'?' (Google Agenda non connecté)':' (pas ajouté à Google Agenda)'}}
   try{const nid=await put(c,id,d);await afterSave(c,nid,Object.assign({},old||{},d),old);
     toast((d.gcalId&&!(old&&old.gcalId)?'Enregistré et ajouté à Google Agenda':(id?'Modifications enregistrées':'Ajouté'))+warn);
@@ -2571,6 +2579,8 @@ document.addEventListener('change',e=>{const t=e.target,ds=t.dataset;
   if(D&&D.c==='visites'&&t.name==='acquereurId'&&t.value){const c=byId('contacts',t.value),f=$('#dForm');if(c&&f){if(!f.elements.email.value)f.elements.email.value=c.email||'';if(!f.elements.tel.value)f.elements.tel.value=c.tel||'';}}
   if(D&&D.c==='visites'&&t.name==='bienId'){const f=$('#dForm');if(f&&f.elements.adresseBien)f.elements.adresseBien.value=adrBien(t.value)}
   if(D&&D.c==='rdv'&&t.name==='type')rdvAutre();
+  if(D&&D.c==='rdv'&&(t.name==='vendeurId'||t.name==='acquereurId')){const f=$('#dForm');if(f&&f.elements.bienId&&!f.elements.bienId.value){const bid=rdvBienDuVendeur(t.value);if(bid){f.elements.bienId.value=bid;f.elements.bienId.dispatchEvent(new Event('change',{bubbles:true}))}}}
+  if(D&&D.c==='rdv'&&['type','typeAutre','vendeurId','acquereurId','bienId'].includes(t.name))rdvMajTitre();
   if(D&&D.c==='rdv'&&t.name==='bienId'){const f=$('#dForm');if(f&&f.elements.lieu&&!f.elements.lieu.value.trim())f.elements.lieu.value=adrBien(t.value)}
   if(ds.filter){ui.f[ds.filter]=Object.assign({},ui.f[ds.filter],{[ds.k]:t.value});render();return}
   if(ds.addref&&t.value){const box=t.closest('[data-refs]');const inp=box.querySelector('input');const arr=JSON.parse(inp.value||'[]');if(!arr.includes(t.value)){arr.push(t.value);inp.value=JSON.stringify(arr);const sp=document.createElement('span');sp.className='rc';sp.innerHTML=`${esc(lbl(box.dataset.col,t.value))}<button type="button" data-unref="${esc(t.value)}" aria-label="Retirer">×</button>`;box.insertBefore(sp,t)}t.value='';return}
