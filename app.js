@@ -309,6 +309,7 @@ const ETAPE_TO_BIEN={'Offre reçue':'Sous offre','Offre en négociation':'Sous o
 async function afterSave(c,id,d,old){
   try{
   if(['visites','rdv','estimations'].includes(c))setTimeout(()=>kmDepuisAgenda(false),800);
+  if(c==='biens'&&id&&d.adresse&&(!d.cadastre||(old&&old.adresse!==d.adresse&&!(d.cadastre&&d.cadastre.manuel)))){const bb=Object.assign({},d,{id});cadChercher(bb).then(cc=>put('biens',id,{cadastre:cc},{log:false})).catch(()=>{})}
   if(c==='rdv')await rdvVendTask(Object.assign({id},d));
   if(c==='biens'&&d.statut==='Vendu'&&!d.dateVente&&!(old&&old.statut==='Vendu'))await put('biens',id,{dateVente:today()},{log:false});
   if(c==='transactions'&&(!old||(old.dateActe||old.dateSignature)!==(d.dateActe||d.dateSignature)||!byId('taches','cad1-'+id)))await giftTasks(id,d);
@@ -581,7 +582,7 @@ function extraHTML(c,r){
     h+=relList('Tâches','taches',S.taches.filter(x=>x.contactId===id),{contactId:id},tFmt);
     h+=relList('Actions de prospection','actions',S.actions.filter(x=>x.contactId===id),{contactId:id});
     h+=docsSection({contactId:id});}
-  if(c==='biens')h+=travauxCard(r)+fichesCard(r)+(r.id?dvfCard(r,'bien'):'');
+  if(c==='biens')h+=(r.id?cadCard(r):'')+travauxCard(r)+fichesCard(r)+(r.id?dvfCard(r,'bien'):'');
   if(c==='biens'){
     const ph=r.photos||[];
     h+=`<div class="card" style="margin-bottom:12px"><h3>Photographies <span class="sub" style="font:500 13px Montserrat">${ph.length||''}</span>${assets&&canWrite?`<button class="more" data-upload="photos">+ Ajouter des photos</button>`:''}</h3>${ph.length?`<div class="photos">${ph.map((p,i)=>`<figure><a href="${photoUrl(p)}" target="_blank" rel="noopener" data-stop="1"><img src="${photoUrl(p)}" alt="Photo ${i+1}" loading="lazy"></a>${canWrite?`<div>${i?`<button class="ghost" data-cover="${i}">En couverture</button>`:'<span class="tag ok">Couverture</span>'}<button class="ghost" data-unphoto="${i}" aria-label="Retirer la photo">×</button></div>`:''}</figure>`).join('')}</div>`:`<div class="sub">${assets?'Ajoutez les photos du bien (JPEG, PNG, WebP).':'L\'ajout de photos demande un accès Éditeur ou Contributeur.'}</div>`}</div>`;
@@ -1031,7 +1032,7 @@ function render(){
   const act=document.activeElement,qa=act&&act.dataset?act.dataset.q:null,pos=qa&&act.selectionStart;
   const warn=!db?'<div class="banner"><span class="g">Base de données indisponible dans cette vue : ouvrez le CRM depuis claude.ai en étant connectée. Les saisies ne seraient pas enregistrées.</span></div>':(!canWrite?'<div class="banner i"><span class="g">Accès en lecture seule.</span></div>':'');
   const html={tableau:vTableau,contacts:()=>vList('contacts','Contacts','Vendeurs, acquéreurs, prospects, anciens clients et partenaires.',{imp:1,top:dupBanner('contacts')}),
-   biens:()=>vList('biens','Biens immobiliers','Portefeuille complet, du bien à estimer au bien vendu.',{imp:1,top:g3Banner()}),
+   biens:()=>vList('biens','Biens immobiliers','Portefeuille complet, du bien à estimer au bien vendu.',{imp:1,top:g3Banner(),btn:canWrite&&S.biens.some(b=>!b.cadastre&&b.adresse)?`<button class="ghost" data-cad="all">Rechercher les cadastres manquants</button>`:''}),
    acquereurs:()=>vList('recherches','Prospects acquéreurs','Recherches en cours et rapprochement automatique avec les biens.'),
    estimations:()=>vList('estimations','Estimations','De la demande à l\'avis de valeur et au mandat.'),mandats:vMandats,
    visites:()=>vList('visites','Visites','Comptes rendus et relances après visite.'),ventes:vVentes,agenda:vAgenda,taches:vTaches,documents:vDocuments,prospection:vProspectionReg,partenaires:vPartenaires,argumentaires:vArgumentaires,
@@ -1772,7 +1773,7 @@ function pvMail(b){const p=PV,ag=b.agent||defAgent();const V=(b.vendeurs||[]).ma
   const sujet=`Préparation de la promesse de vente – ${V.map(c=>c.nom).filter(Boolean).join(' / ')||'vendeur'} / ${A.map(c=>c.nom).filter(Boolean).join(' / ')||'acquéreur'} – ${adr}`;
   const L=[`Bonjour Maître${nt&&nt.nom?' '+nt.nom:''},`,'§',
    `Une offre d'achat ayant été acceptée${p.dateOffre?' le '+dfr(p.dateOffre):''}, je vous remercie de bien vouloir préparer la promesse de vente (compromis) concernant le bien suivant :`,'§',
-   'LE BIEN',`- ${desc||'[type et surface]'}`,`- Adresse : ${adr}`,ref?`- Référence de l'annonce : ${ref}`:'',mandat&&mandat.numero?`- Mandat de vente n° ${mandat.numero}${mandat.type?' ('+mandat.type.toLowerCase()+')':''}${mandat.dateSignature?' signé le '+dfr(mandat.dateSignature):''}`:'',b.dpe?`- DPE : classe ${b.dpe}${b.ges?', GES '+b.ges:''}`:'',b.copro!==false&&(b.copro||b.type==='Appartement')?'- Bien en copropriété':'','§',
+   'LE BIEN',`- ${desc||'[type et surface]'}`,`- Adresse : ${adr}`,b.cadastre?`- Références cadastrales : ${b.cadastre.commune||''}, ${cadRef(b.cadastre)} (contenance ${nf.format(n(b.cadastre.contenance))} m²)`:'',ref?`- Référence de l'annonce : ${ref}`:'',mandat&&mandat.numero?`- Mandat de vente n° ${mandat.numero}${mandat.type?' ('+mandat.type.toLowerCase()+')':''}${mandat.dateSignature?' signé le '+dfr(mandat.dateSignature):''}`:'',b.dpe?`- DPE : classe ${b.dpe}${b.ges?', GES '+b.ges:''}`:'',b.copro!==false&&(b.copro||b.type==='Appartement')?'- Bien en copropriété':'','§',
    `VENDEUR${V.length>1?'S':''}`,...(V.length?V.map(c=>'- '+pvParty(c)):['- [à compléter]']),p.notVend?`- Notaire du vendeur : ${p.notVend}`:'','§',
    `ACQUÉREUR${A.length>1?'S':''}`,...(A.length?A.map(c=>'- '+pvParty(c)):['- [à compléter]']),p.notAcq?`- Notaire de l'acquéreur : ${p.notAcq}`:'','§',
    'CONDITIONS FINANCIÈRES',`- Prix de vente : ${e(prix)}${hono?(p.honoCharge==='acquéreur'?` honoraires de négociation inclus, soit ${e(net)} net vendeur`:' net vendeur'):''}`,
@@ -2894,3 +2895,55 @@ document.addEventListener('click',async e=>{const o=e.target.closest('[data-plop
   if(a==='claude'){try{await navigator.clipboard.writeText(plPrompt())}catch(_){}window.open('https://claude.ai/new?q='+encodeURIComponent(plPrompt()),'_blank','noopener');toast('Ajoutez le plan d\'origine dans Claude, puis collez le résultat ici');return}
   if(a==='import'){const txt=prompt('Collez ici le JSON renvoyé par Claude :');if(!txt)return;try{const j=JSON.parse(txt.slice(txt.indexOf('{'),txt.lastIndexOf('}')+1));if(!Array.isArray(j.niveaux))throw 0;
       PL.niveaux=j.niveaux.map(l=>({nom:l.nom||'',pieces:(l.pieces||[]).map(r=>({nom:r.nom||'',surf:n(r.surf)||'',x:n(r.x),y:n(r.y),w:n(r.w),h:n(r.h),t:['p','c','a'].includes(r.t)?r.t:'p'})),portes:(l.portes||[]).map(p=>({x:n(p.x),y:n(p.y),l:n(p.l)||0.9,o:p.o||'b'}))}));PLsel={n:0,i:-1};PLdirty=true;render();toast('Plan importé : vérifiez puis enregistrez')}catch(_){toast('Format non reconnu')}return}});
+
+/* ---------- cadastre ---------- */
+const CAD_API='https://apicarto.ign.fr/api/cadastre/parcelle';
+function cadRef(c){return c?`Section ${c.section} n° ${String(+c.numero)}`+(c.prefixe&&c.prefixe!=='000'?` (préfixe ${c.prefixe})`:''):''}
+function cadFromFeature(f,g){const p=f.properties;const ring=(f.geometry.type==='MultiPolygon'?f.geometry.coordinates[0][0]:f.geometry.coordinates[0])||[];
+  return{idu:p.idu,section:p.section,numero:p.numero,prefixe:p.com_abs||'000',insee:p.code_insee,commune:p.nom_com,contenance:p.contenance,feuille:p.feuille,
+    lon:g?g.lon:+(ring.reduce((s,c)=>s+c[0],0)/ring.length).toFixed(6),lat:g?g.lat:+(ring.reduce((s,c)=>s+c[1],0)/ring.length).toFixed(6),geom:ring.map(c=>[+c[0].toFixed(6),+c[1].toFixed(6)]),maj:today()}}
+async function cadChercher(b){const a=adrBien(b.id)||[b.adresse,b.cp,b.ville].filter(Boolean).join(' ');if(!a)throw Object.assign(new Error('adresse'),{code:'adresse'});
+  const g=await geocode(a);if(!g)throw Object.assign(new Error('geo'),{code:'geo'});
+  const q=geom=>fetch(CAD_API+'?geom='+encodeURIComponent(JSON.stringify(geom))).then(r=>r.ok?r.json():null);
+  let j=await q({type:'Point',coordinates:[g.lon,g.lat]});
+  if(!j||!j.features||!j.features.length){const d=0.00012;j=await q({type:'Polygon',coordinates:[[[g.lon-d,g.lat-d],[g.lon+d,g.lat-d],[g.lon+d,g.lat+d],[g.lon-d,g.lat+d],[g.lon-d,g.lat-d]]]})}
+  const f=j&&j.features&&j.features[0];if(!f)throw Object.assign(new Error('none'),{code:'none'});
+  const c=cadFromFeature(f,{lon:g.lon,lat:g.lat});c.precis=!!g.precis;c.adresse=g.label;c.plusieurs=(j.features.length>1);return c}
+async function cadParRef(b,section,numero){const g=b.cadastre||{};let insee=g.insee;if(!insee){const geo=await geocode(adrBien(b.id)||b.ville);if(geo){const r=await fetch('https://api-adresse.data.gouv.fr/reverse/?lon='+geo.lon+'&lat='+geo.lat).then(r=>r.json());insee=r.features&&r.features[0]&&r.features[0].properties.citycode}}
+  if(!insee)throw Object.assign(new Error('insee'),{code:'geo'});
+  const j=await fetch(CAD_API+'?code_insee='+insee+'&section='+encodeURIComponent(section.toUpperCase().padStart(2,'0'))+'&numero='+String(numero).padStart(4,'0')).then(r=>r.ok?r.json():null);
+  const f=j&&j.features&&j.features[0];if(!f)throw Object.assign(new Error('none'),{code:'none'});const c=cadFromFeature(f);c.manuel=true;return c}
+const cadErr=e=>({adresse:'Adresse du bien manquante',geo:'Adresse introuvable',none:'Aucune parcelle trouvée à cette adresse'}[e&&e.code]||'Service du cadastre injoignable');
+function cadSvg(c,w=150,h=110){if(!c||!c.geom||c.geom.length<3)return'';const k=Math.cos(c.lat*Math.PI/180);const X=c.geom.map(p=>p[0]*k),Y=c.geom.map(p=>p[1]);
+  const x1=Math.min(...X),x2=Math.max(...X),y1=Math.min(...Y),y2=Math.max(...Y);const s=Math.min((w-16)/(x2-x1||1e-9),(h-16)/(y2-y1||1e-9));const ox=(w-(x2-x1)*s)/2,oy=(h-(y2-y1)*s)/2;
+  return`<svg viewBox="0 0 ${w} ${h}" width="${w}" height="${h}" style="background:var(--soft);border-radius:10px"><polygon points="${X.map((x,i)=>((x-x1)*s+ox).toFixed(1)+','+((y2-Y[i])*s+oy).toFixed(1)).join(' ')}" fill="#7B8FC655" stroke="#232D52" stroke-width="2"/></svg>`}
+function cadCard(b){const c=b.cadastre;const gp=c?`https://www.geoportail.gouv.fr/carte?c=${c.lon},${c.lat}&z=19&l0=ORTHOIMAGERY.ORTHOPHOTOS::GEOPORTAIL:OGC:WMTS(1)&l1=CADASTRALPARCELS.PARCELLAIRE_EXPRESS::GEOPORTAIL:OGC:WMTS(1)&permalink=yes`:'';
+  return`<div class="card" style="margin-bottom:12px"><h3>Cadastre</h3>${c?`<div style="display:flex;gap:14px;align-items:center;flex-wrap:wrap">${cadSvg(c)}<div><div class="b" style="font-size:16px">${esc(cadRef(c))}</div><div class="sub">${esc(c.commune||'')} (${esc(c.insee||'')}) · feuille ${esc(String(c.feuille||''))} · parcelle de ${nf.format(n(c.contenance))} m²</div><div class="sub">Identifiant : ${esc(c.idu||'')}${c.manuel?' · saisi à la main':c.precis===false?' · <b style="color:#c0392b">adresse approximative, à vérifier</b>':''}${c.plusieurs?' · <b style="color:#c0392b">plusieurs parcelles possibles, à vérifier</b>':''}</div></div></div>`:'<p class="sub" style="margin:0">Références cadastrales pas encore recherchées.</p>'}
+  <div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:10px">${canWrite?`<button class="ghost" data-cad="find">${c?'Rechercher à nouveau':'Rechercher la parcelle'}</button><button class="ghost" data-cad="ref">Saisir la référence</button>`:''}${c?`<button class="ghost" data-cad="png">Extrait de plan (PNG)</button>${canWrite&&assets?`<button class="ghost" data-cad="doc">Ajouter aux documents</button>`:''}<a class="btn" href="${gp}" target="_blank" rel="noopener">Géoportail ↗</a>`:''}<a class="btn" href="https://www.cadastre.gouv.fr/scpc/accueil.do" target="_blank" rel="noopener">cadastre.gouv.fr ↗</a></div>
+  ${c?`<p class="sub" style="margin:8px 0 0">Données DGFiP (Parcellaire Express, IGN). La parcelle est déduite de l'adresse : vérifiez-la, surtout en copropriété ou si le terrain compte plusieurs parcelles. L'extrait officiel se commande sur cadastre.gouv.fr (recherche par commune, section ${esc(c.section||'')} et numéro ${esc(String(+c.numero||''))}).</p>`:''}</div>`}
+async function cadImage(b){const c=b.cadastre;const W=1600,H=1130,top=110,bot=70;const k=Math.cos(c.lat*Math.PI/180);
+  const xs=c.geom.map(p=>p[0]),ys=c.geom.map(p=>p[1]);const cx=(Math.min(...xs)+Math.max(...xs))/2,cy=(Math.min(...ys)+Math.max(...ys))/2;
+  const extM=Math.max((Math.max(...xs)-Math.min(...xs))*111320*k,(Math.max(...ys)-Math.min(...ys))*110574);const spanM=Math.max(140,extM*4);
+  const mh=H-top-bot;const dLon=spanM/(111320*k),dLat=dLon*k*mh/W;const bb=[cy-dLat/2,cx-dLon/2,cy+dLat/2,cx+dLon/2];
+  const url='https://data.geopf.fr/wms-r?SERVICE=WMS&VERSION=1.3.0&REQUEST=GetMap&LAYERS=CADASTRALPARCELS.PARCELLAIRE_EXPRESS&STYLES=&CRS=EPSG:4326&BBOX='+bb.join(',')+`&WIDTH=${W}&HEIGHT=${mh}&FORMAT=image/png&TRANSPARENT=true`;
+  const img=await createImageBitmap(await fetch(url).then(r=>{if(!r.ok)throw new Error('wms');return r.blob()}));
+  const cv=document.createElement('canvas');cv.width=W;cv.height=H;const x=cv.getContext('2d');const F='Poppins, Montserrat, sans-serif';
+  x.fillStyle='#fff';x.fillRect(0,0,W,H);x.drawImage(img,0,top);
+  const P=([lo,la])=>[(lo-bb[1])/dLon*W,top+(bb[2]-la)/dLat*mh];x.beginPath();c.geom.forEach((p,i)=>{const[a,b2]=P(p);i?x.lineTo(a,b2):x.moveTo(a,b2)});x.closePath();x.fillStyle='rgba(123,143,198,0.38)';x.fill();x.strokeStyle='#232D52';x.lineWidth=5;x.stroke();
+  x.fillStyle='#232D52';x.fillRect(0,0,W,top);x.fillStyle='#fff';x.font=`700 40px ${F}`;x.fillText('Extrait du plan cadastral',40,52);x.font=`400 26px ${F}`;
+  x.fillText(`${c.commune} · ${cadRef(c)} · ${nf.format(n(c.contenance))} m²`+(adrBien(b.id)?' · '+adrBien(b.id):''),40,92);
+  const mpp=spanM/W;let L=[10,20,25,50,100].find(v=>v/mpp>=140)||100;const px=L/mpp;x.fillStyle='#232D52';x.fillRect(40,H-bot+22,px,8);x.font=`400 20px ${F}`;x.fillText(L+' m',40+px+12,H-bot+33);
+  x.textAlign='right';x.fillStyle='#7B8FC6';x.fillText('Source : DGFiP – Parcellaire Express (IGN). Document indicatif, sans valeur juridique.',W-40,H-bot+33);
+  x.textAlign='center';x.fillStyle='#232D52';x.font=`700 30px ${F}`;x.fillText('N',W-70,top+50);x.beginPath();x.moveTo(W-70,top+60);x.lineTo(W-82,top+95);x.lineTo(W-70,top+86);x.lineTo(W-58,top+95);x.closePath();x.fill();
+  return new Promise(r=>cv.toBlob(r,'image/png'))}
+let cadBusy=false;
+async function cadTous(){if(cadBusy)return;cadBusy=true;let ok=0,ko=[];for(const b of S.biens.filter(x=>!x.cadastre&&(x.adresse||adrBien(x.id)))){try{const c=await cadChercher(b);await put('biens',b.id,{cadastre:c},{log:false});ok++}catch(e){ko.push(b.id)}await new Promise(r=>setTimeout(r,250))}cadBusy=false;return{ok,ko}}
+document.addEventListener('click',async e=>{const t=e.target.closest('[data-cad]');if(!t)return;e.preventDefault();e.stopPropagation();
+  const a=t.dataset.cad;if(a==='all'){toast('Recherche des parcelles en cours…');const r=await cadTous();toast(r.ok+' parcelle'+(r.ok>1?'s':'')+' trouvée'+(r.ok>1?'s':'')+(r.ko.length?' · '+r.ko.length+' à vérifier':''));return}
+  if(!D||D.c!=='biens')return;const b=byId('biens',D.id);if(!b)return;
+  try{if(a==='find'){toast('Recherche de la parcelle…');const c=await cadChercher(b);await put('biens',b.id,{cadastre:c});toast(cadRef(c)+' · '+c.commune)}
+    else if(a==='ref'){const v=prompt('Référence cadastrale (ex. AW 28) :',b.cadastre?b.cadastre.section+' '+(+b.cadastre.numero):'');if(!v)return;const m=v.trim().match(/^([0-9]{0,3}\s*)?([A-Za-z0-9]{1,2})\s*[- n°]*\s*(\d{1,4})$/);if(!m){toast('Format attendu : section puis numéro, ex. AW 28');return}
+      const c=await cadParRef(b,m[2],m[3]);await put('biens',b.id,{cadastre:c});toast('Parcelle '+cadRef(c)+' enregistrée')}
+    else if(a==='png'||a==='doc'){toast('Préparation de l\'extrait…');const bl=await cadImage(b);const fn=('Cadastre '+cadRef(b.cadastre)+' '+(b.cadastre.commune||'')).replace(/[\\/:*?"<>|]+/g,' ').replace(/\s+/g,' ').trim()+'.png';
+      if(a==='png')await saveFile(fn,bl);else{const f=new File([bl],fn,{type:'image/png'});const r=await assets.upload(f,{type:'image/png'});await put('documents',null,{nom:fn.replace(/\.png$/,''),categorie:'Plans',agent:b.agent||defAgent(),assetId:r.id,fichier:fn,mime:r.contentType,taille:r.sizeBytes,bienId:b.id},{log:false});toast('Extrait ajouté aux documents du bien')}}}
+  catch(er){toast(a==='png'||a==='doc'?'Plan cadastral indisponible pour le moment':cadErr(er))}},true);
