@@ -342,8 +342,9 @@ const PAGE_COL={contacts:'contacts',biens:'biens',acquereurs:'recherches',estima
 const page=()=>{const h=(location.hash||'').slice(1);return PAGES.some(p=>p&&p[0]===h)?h:'tableau'};
 function urgentCount(){const t=today();return S.taches.filter(mine).filter(x=>x.statut!=='Terminé'&&x.echeance&&x.echeance<=t).length+S.contacts.filter(mine).filter(c=>c.relance&&c.relance<=t).length+S.visites.filter(mine).filter(v=>v.relance&&v.relance<=t).length+S.actions.filter(mine).filter(a=>a.relance&&a.relance<=t&&a.resultat==='À relancer').length+S.biens.filter(mine).filter(b=>SUIVI_VENDEUR.includes(b.statut)&&nextPoint(b)&&nextPoint(b)<=t).length}
 function renderNav(){
-  const p=page(),u=urgentCount();
-  $('#nav').innerHTML=PAGES.map(x=>x?`<a href="#${x[0]}" aria-current="${p===x[0]?'page':'false'}">${ico(x[0])}<span>${x[1]}</span>${x[0]==='taches'&&u?`<span class="cnt">${u}</span>`:''}</a>`:'<div class="navsep"></div>').join('')+'<div class="navsep"></div><a href="https://lacabane-immo.com/" target="_blank" rel="noopener" title="Ouvrir lacabane-immo.com dans un nouvel onglet"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M3.5 12h17M12 3.5c2.5 2.6 3.6 5.4 3.6 8.5s-1.1 5.9-3.6 8.5c-2.5-2.6-3.6-5.4-3.6-8.5s1.1-5.9 3.6-8.5z"/></svg><span>Mon site ↗</span></a><a href="https://admin.3gimmobilier.fr/admin" target="_blank" rel="noopener" title="Ouvrir mon espace 3G Immobilier dans un nouvel onglet"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 4.5h5.5V10M19.5 4.5 11 13"/><path d="M17 14v5.5H4.5V7H10"/></svg><span>Espace 3G ↗</span></a>';
+  try{checkNewAvis()}catch(_){}
+  const p=page(),u=urgentCount(),ar=S.avis?S.avis.filter(mine).filter(a=>(a.statut||'À répondre')==='À répondre').length:0;
+  $('#nav').innerHTML=PAGES.map(x=>x?`<a href="#${x[0]}" aria-current="${p===x[0]?'page':'false'}">${ico(x[0])}<span>${x[1]}</span>${x[0]==='taches'&&u?`<span class="cnt">${u}</span>`:''}${x[0]==='avis'&&ar?`<span class="cnt" title="Avis à répondre">${ar}</span>`:''}</a>`:'<div class="navsep"></div>').join('')+'<div class="navsep"></div><a href="https://lacabane-immo.com/" target="_blank" rel="noopener" title="Ouvrir lacabane-immo.com dans un nouvel onglet"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M3.5 12h17M12 3.5c2.5 2.6 3.6 5.4 3.6 8.5s-1.1 5.9-3.6 8.5c-2.5-2.6-3.6-5.4-3.6-8.5s1.1-5.9 3.6-8.5z"/></svg><span>Mon site ↗</span></a><a href="https://admin.3gimmobilier.fr/admin" target="_blank" rel="noopener" title="Ouvrir mon espace 3G Immobilier dans un nouvel onglet"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 4.5h5.5V10M19.5 4.5 11 13"/><path d="M17 14v5.5H4.5V7H10"/></svg><span>Espace 3G ↗</span></a>';
   document.querySelectorAll('#agentSeg button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.a===ui.agent));
   $('#me').innerHTML=meAgent()?av(meAgent())+'<span>'+esc(meAgent())+'</span>':'';
 }
@@ -2671,7 +2672,7 @@ render();
   if(userCap){try{if(await userCap.can('data.write')===false)canWrite=false}catch(_){}try{meId=await userCap.id()}catch(_){}}
   if(!db){clearTimeout(timer);loaded=true;render();return}
   const subs=[...COLS.map(c=>['c',c]),['d','reglages'],['d','users'],['d','webImport'],['d','meta'],['d','sync3g'],['d','argumentaires']];let got=0;
-  const done=()=>{if(++got>=subs.length&&!loaded){clearTimeout(timer);loaded=true;render();askIdentity();autoBackup().then(()=>migrate()).then(()=>migrateV3()).then(()=>{setTimeout(importWeb,600);setTimeout(ensureVisitTasks,1500);setTimeout(()=>kmDepuisAgenda(false),2500);setTimeout(()=>gSync(true),7000);setTimeout(migrRdvVisites,4000);setTimeout(()=>importAvisFlux(true).catch(()=>{}),9000);setInterval(()=>{if(!document.hidden)importAvisFlux().catch(()=>{})},30*60e3);setInterval(()=>{if(!document.hidden)gSync()},5*60e3);document.addEventListener('visibilitychange',()=>{if(!document.hidden)gSync()});window.addEventListener('crm-google',()=>gSync(true));setTimeout(ensureBilanTasks,3500);if(window.__WEB){setTimeout(()=>auto3g(),5000);setInterval(()=>auto3g(),20*60e3);document.addEventListener('visibilitychange',()=>{if(!document.hidden)auto3g()})}})}};
+  const done=()=>{if(++got>=subs.length&&!loaded){clearTimeout(timer);loaded=true;render();askIdentity();autoBackup().then(()=>migrate()).then(()=>migrateV3()).then(()=>{setTimeout(importWeb,600);setTimeout(ensureVisitTasks,1500);setTimeout(()=>kmDepuisAgenda(false),2500);setTimeout(()=>gSync(true),7000);setTimeout(migrRdvVisites,4000);setTimeout(()=>importAvisFlux(true).catch(()=>{}),9000);setInterval(()=>{importAvisFlux().catch(()=>{})},15*60e3);setInterval(()=>{if(!document.hidden)gSync()},5*60e3);document.addEventListener('visibilitychange',()=>{if(!document.hidden)gSync()});window.addEventListener('crm-google',()=>gSync(true));setTimeout(ensureBilanTasks,3500);if(window.__WEB){setTimeout(()=>auto3g(),5000);setInterval(()=>auto3g(),20*60e3);document.addEventListener('visibilitychange',()=>{if(!document.hidden)auto3g()})}})}};
   for(const[k,name]of subs){let first=true;const fin=()=>{if(first){first=false;done()}};
     if(k==='c')db.collection(name).onSnapshot(s=>{S[name]=s.docs.map(d=>Object.assign({},d.data(),{id:d.id}));if(!s.metadata.fromCache)fin();if(loaded)rerender()},er=>{fin();if(er&&er.code==='revoked'){canWrite=false;rerender()}});
     else db.doc('config/'+name).onSnapshot(d=>{CFG[name]=d.exists?d.data():(['webImport','meta','sync3g','argumentaires'].includes(name)?null:{});if(!d.metadata.fromCache)fin();if(loaded)rerender()},()=>fin())}
@@ -2687,7 +2688,7 @@ function vAvis(){
     return n2?`<div class="kpi" data-fset="avis|plateforme|${pl}"><b>${String((Math.round(m*10)/10).toFixed(1)).replace('.',',')} ★</b><span>${pl} · ${esc(ag)} · ${n2} avis</span></div>`:''};
   const tot=ags.reduce((s2,ag)=>{['Google','Immodvisor'].forEach(pl=>{const c=((F[pl]||{}).comptes||[]).find(x=>new RegExp(ag,'i').test(x.agent||''));if(c){s2.n+=+c.total;s2.s+=c.total*c.note}});return s2},{n:0,s:0});
   const top=`<div class="kpis">${tot.n?`<div class="kpi"><b>${(tot.s/tot.n).toFixed(1).replace('.',',')} ★</b><span>Note globale · ${tot.n} avis</span></div>`:''}${ags.map(ag=>card('Google',ag)+card('Immodvisor',ag)).join('')}<div class="kpi ${aRep?'alert':''}" data-fset="avis|statut|À répondre"><b>${aRep}</b><span>À répondre</span></div></div>
-  <div class="banner i" style="margin-bottom:14px"><span class="g">Avis repris de vos fiches <b>Google Business Profile</b> et <b>Immodvisor</b>, comme sur lacabane-immo.com, plus les notifications Google reçues dans Gmail. <span id="avStatus">${esc(avStatus)}</span></span><button class="ghost" data-avimp="1">Vérifier les nouveaux avis</button><a class="btn" href="https://business.google.com/reviews" target="_blank" rel="noopener">Google ↗</a><a class="btn" href="https://pro.immodvisor.com/" target="_blank" rel="noopener">Immodvisor ↗</a></div>`;
+  <div class="banner i" style="margin-bottom:14px"><span class="g">Avis repris de vos fiches <b>Google Business Profile</b> et <b>Immodvisor</b>, comme sur lacabane-immo.com, plus les notifications Google reçues dans Gmail. <span id="avStatus">${esc(avStatus)}</span></span><button class="ghost" data-avimp="1">Vérifier les nouveaux avis</button>${avisNotifPerm()==='default'?'<button class="pri" data-avnotif="1">Me prévenir des nouveaux avis</button>':avisNotifPerm()==='denied'?'<span class="sub">Notifications bloquées par le navigateur : autorisez-les dans les réglages du site.</span>':''}<a class="btn" href="https://business.google.com/reviews" target="_blank" rel="noopener">Google ↗</a><a class="btn" href="https://pro.immodvisor.com/" target="_blank" rel="noopener">Immodvisor ↗</a></div>`;
   return vList('avis','Avis clients','Les avis reçus sur Google et Immodvisor, et la réponse à publier, générée en un clic.',{top})}
 let avStatus='',avBusy=false;
 function parseAvisGoogle(m){
@@ -3151,3 +3152,29 @@ async function importAvisFlux(force){if(!force&&Date.now()-avFluxAt<10*60e3)retu
       await put('avis',null,{date:v.date_avis||today(),plateforme:pl,agent:ag,note:String(v.note||''),auteur:au,texte:v.texte||'',statut:(v.date_avis||'')>=lim?'À répondre':'À vérifier',
         lien:pl==='Google'?'https://business.google.com/reviews':'https://pro.immodvisor.com/',notes:'Repris de la fiche '+pl+' le '+dfr(today())+'.'},{id,log:false});k++}}
   return k}
+
+/* nouveaux avis : toast, notification système et compteur dans le menu */
+const AVN_K='lc_avis_vus';
+function avisNotifPerm(){if(desk&&desk.notification)return notifOK?'granted':'default';return('Notification' in window)?Notification.permission:'unsupported'}
+async function avisNotifShow(title,body){
+  if(desk&&desk.notification){if(notifOK)desk.notification.show({title,body}).catch(()=>{});return}
+  if(!('Notification' in window)||Notification.permission!=='granted')return;
+  const opt={body,icon:'icon.png',badge:'icon.png',tag:'lc-avis',renotify:true,data:{url:location.href.split('#')[0]+'#avis'}};
+  try{const reg=navigator.serviceWorker&&await navigator.serviceWorker.getRegistration();if(reg){await reg.showNotification(title,opt);return}}catch(_){}
+  try{const n=new Notification(title,opt);n.onclick=()=>{window.focus();location.hash='#avis';n.close()}}catch(_){}}
+function checkNewAvis(){if(!loaded||!Array.isArray(S.avis))return;const ids=S.avis.map(a=>a.id);let vus=null;try{vus=JSON.parse(localStorage.getItem(AVN_K)||'null')}catch(_){}
+  if(!Array.isArray(vus)){try{localStorage.setItem(AVN_K,JSON.stringify(ids))}catch(_){}return}
+  const set=new Set(vus);const nv=S.avis.filter(a=>!set.has(a.id));if(!nv.length)return;
+  try{localStorage.setItem(AVN_K,JSON.stringify([...new Set(vus.concat(ids))].slice(-3000)))}catch(_){}
+  const M=nv.filter(mine).filter(a=>a.statut!=='À vérifier');if(!M.length)return;
+  const one=a=>`${a.plateforme||'Avis'}${a.note?' '+a.note+'★':''} · ${a.auteur||'Anonyme'}`;
+  const title=M.length>1?M.length+' nouveaux avis clients':'Nouvel avis '+(M[0].plateforme||'client')+(M[0].note?' · '+M[0].note+'★':'');
+  const body=M.length>1?M.map(one).join('\n'):((M[0].auteur||'Anonyme')+(M[0].agent?' (fiche de '+M[0].agent+')':'')+(M[0].texte?' : « '+String(M[0].texte).slice(0,140)+(String(M[0].texte).length>140?'…':'')+' »':''));
+  toast(title+(M.length===1?' · '+(M[0].auteur||''):''),9000);avisNotifShow(title,body)}
+document.addEventListener('click',async e=>{const b=e.target.closest&&e.target.closest('[data-avnotif]');if(!b)return;e.preventDefault();
+  try{if(desk&&desk.permissions){const r=await desk.permissions.request(['notifications']);notifOK=r.notifications==='granted'}
+    else if('Notification' in window)await Notification.requestPermission();
+    const ok=avisNotifPerm()==='granted';toast(ok?'Vous serez prévenue à chaque nouvel avis':'Notifications refusées');
+    if(ok)avisNotifShow('Notifications des avis activées','Un message apparaîtra ici à chaque nouvel avis Google ou Immodvisor.')}
+  catch(_){toast('Impossible d\'activer les notifications sur cet appareil')}
+  if(page()==='avis')render()},true);
