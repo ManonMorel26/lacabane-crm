@@ -118,7 +118,7 @@ const E={
   fields:[SEP('Vendeur'),F('contactId','Contact vendeur','ref','contacts',{req:1}),F('statut','Statut','select',PV_STATUTS),F('agent','Agent responsable','select',AG),
    F('origine','Origine','select',['','Recommandation','Information donnée','Démarche / porte-à-porte','DPE','Boîtage / courrier','Appel entrant','Site web','Panneau','Réseau','Ancien client','Autre'],),F('dateContact','Premier contact le','date'),F('donnePar','Info donnée par (contact)','ref','contacts'),
    SEP('Le bien'),F('adresse','Adresse','text',null,{w:1}),F('cp','Code postal'),F('ville','Ville'),F('type','Type de bien','select',['',...TYPES_BIEN]),F('surface','Surface (m²)','number'),F('pieces','Pièces','number'),F('terrain','Terrain (m²)','number'),F('dpe','DPE','select',LETTRES),
-   SEP('Projet de vente'),F('maturite','Maturité','select',['Chaud','Tiède','Froid']),F('delai','Délai de vente','select',['','Immédiat','Moins de 3 mois','3 à 6 mois','6 à 12 mois','Plus d\'un an','Pas encore décidé']),
+   SEP('Projet de vente'),F('maturite','Maturité','select',['','Chaud','Tiède','Froid']),F('delai','Délai de vente','select',['','Immédiat','Moins de 3 mois','3 à 6 mois','6 à 12 mois','Plus d\'un an','Pas encore décidé']),
    F('motivation','Motivation','select',['','Achat d\'un autre bien','Mutation','Succession','Séparation','Retraite / changement de vie','Agrandissement','Investissement','Autre']),F('prixSouhaite','Prix souhaité (€)','number'),
    F('autreAgence','Déjà en vente ailleurs ?','select',['','Non','Oui, en agence','Oui, entre particuliers','Ne sait pas']),F('relance','Prochaine relance','date'),F('notes','Notes','textarea')]},
  estimations:{one:'estimation',un:'une estimation',title:'Estimations',icon:'estimations',
