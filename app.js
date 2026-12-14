@@ -110,7 +110,7 @@ const E={
    F('equipements','Équipements et prestations','tags',EQUIP,{w:1}),F('description','Description commerciale','textarea'),
    SEP('Commercialisation et suivi vendeur'),F('dateEnLigne','Annonce en ligne depuis le','date'),F('freqPoint','Point vendeur tous les','select',['15 jours','7 jours','21 jours','30 jours']),F('dernierPoint','Dernier point vendeur','date'),F('journal','Journal des échanges avec le vendeur','textarea')]},
  recherches:{one:'prospect acquéreur',un:'un prospect acquéreur',title:'Prospects acquéreurs',icon:'acquereurs',
-  fields:[SEP('Acquéreur'),F('contactId','Contact acquéreur','ref','contacts',{req:1}),F('statut','Statut','select',['Actif','En pause','A acheté','Abandonné']),F('agent','Agent responsable','select',AG),
+  fields:[SEP('Acquéreur'),F('contactId','Contact acquéreur','ref','contacts',{req:1}),F('statut','Statut','select',['Actif','En pause','A acheté','Abandonné']),F('agent','Agent responsable','select',AG),F('origine','D\'où vient ce contact ?','select',['',...ORIGINES]),F('origineDetail','Précision sur l\'origine'),
    SEP('Budget et secteur'),F('budgetMin','Budget minimum (€)','number'),F('budgetMax','Budget maximum (€)','number'),F('villes','Villes souhaitées (séparées par des virgules)','text',null,{w:1}),F('secteurs','Secteurs géographiques','text',null,{w:1}),
    SEP('Le bien recherché'),F('types','Type(s) de bien','tags',TYPES_BIEN,{w:1}),F('surfaceMin','Surface minimale (m²)','number'),F('piecesMin','Pièces minimum','number'),F('chambresMin','Chambres minimum','number'),
    F('terrain','Terrain souhaité','select',['Indifférent','Oui']),F('terrainMin','Terrain minimum (m²)','number'),F('exterieur','Extérieur souhaité','select',['Indifférent','Jardin','Terrasse ou balcon','Jardin ou terrasse']),
@@ -143,7 +143,7 @@ const E={
    F('bienId','Bien associé','ref','biens',{req:1}),F('vendeurId','Vendeur associé','ref','contacts'),F('mandants','Mandant(s)','refs','contacts',{w:1}),F('recommandePar','Recommandé par (apporteur d\'affaires)','ref','contacts'),
    SEP('Dates et conditions'),F('dateSignature','Date de signature','date'),F('dateDebut','Date de début','date'),F('dateFin','Date de fin','date'),F('prix','Prix de vente (€)','number'),F('honoraires','Honoraires (€)','number'),F('notes','Notes','textarea')]},
  visites:{one:'visite',un:'une visite',title:'Visites',icon:'visites',
-  fields:[SEP('Visite'),F('bienId','Bien visité','ref','biens',{req:1}),F('acquereurId','Acquéreur','ref','contacts'),F('adresseBien','Adresse du bien (lieu de la visite)','text',null,{w:1}),F('date','Date','date',null,{req:1}),F('heure','Heure','time'),F('agent','Agent responsable','select',AG),F('type','Type','select',['Visite','Contre-visite']),
+  fields:[SEP('Visite'),F('bienId','Bien visité','ref','biens',{req:1}),F('acquereurId','Acquéreur','ref','contacts'),F('origineAcq','D\'où vient ce contact ?','select',['',...ORIGINES]),F('origineDetail','Précision (ex. : Leboncoin, SeLoger, recommandé par…)'),F('adresseBien','Adresse du bien (lieu de la visite)','text',null,{w:1}),F('date','Date','date',null,{req:1}),F('heure','Heure','time'),F('agent','Agent responsable','select',AG),F('type','Type','select',['Visite','Contre-visite']),
    F('gcal','Ajouter à mon Google Agenda','bool'),
    SEP('Visiteur et pièce d\'identité'),F('email','E-mail du visiteur','email'),F('tel','Téléphone du visiteur','tel'),F('adresseVisiteur','Adresse du visiteur','text',null,{w:1}),
    F('pieceRecue','Pièce d\'identité reçue','bool'),F('pieceType','Pièce d\'identité','select',['','Carte nationale d\'identité','Passeport','Permis de conduire','Titre de séjour']),F('pieceNumero','N° de la pièce'),F('pieceDate','Délivrée le','date'),F('coVisiteurs','Autre(s) visiteur(s)','text'),
@@ -267,6 +267,7 @@ async function put(c,id,data,opt={}){
   const newId=id||(opt.id)||uid();
   if(!db){const i=S[c].findIndex(r=>r.id===newId);const rec=Object.assign({id:newId},d);if(i>=0)S[c][i]=rec;else S[c].push(rec);rerender()}
   else{try{await db.collection(c).doc(newId).set(d)}catch(e){toast(e&&e.code==='quota_exceeded'?'Base pleine : supprimez d\'anciens éléments.':'Enregistrement impossible. Réessayez.');if(e&&e.code==='invalid_argument'){canWrite=false;rerender()}throw e}}
+  if(c==='visites'&&d.acquereurId&&!opt.noRech)setTimeout(()=>rechDepuisVisite(Object.assign({id:newId},d)).catch(()=>{}),300);
   if(opt.log!==false)logAct(old?'a modifié':'a ajouté',c,newId,LBL[c]?LBL[c](Object.assign({id:newId},d)):'');
   return newId}
 async function removeRec(c,id){
@@ -373,6 +374,17 @@ function newMatches(){const R=[];S.recherches.filter(actifR).forEach(r=>{if(!Arr
   if(me)pigeForRech(r).forEach(x=>{if(!v.has(x.p.id))R.push({r,b:x.p,m:x.m,pige:1})});
   pvForRech(r).forEach(x=>{if(!v.has(x.pv.id)&&(me||mine(x.pv)))R.push({r,b:pvBien(x.pv),m:x.m,pv:x.pv})})});return R.sort((a,b)=>b.m.score-a.m.score)}
 const allMatchIds=r=>matchesForRech(r).map(x=>x.b.id).concat(pigeForRech(r).map(x=>x.p.id),pvForRech(r).map(x=>x.pv.id));
+/* visite → prospect acquéreur automatique (origine du contact conservée) */
+async function rechDepuisVisite(v){if(!canWrite)return;const ct=byId('contacts',v.acquereurId);if(!ct)return;if(v.date&&v.date<addDays(-180))return;if((S.transactions||[]).some(t=>t.acquereurId===ct.id))return;const ori=v.origineAcq||ct.origine||'',det=v.origineDetail||'';
+  const cu={};if(!ct.origine&&ori)cu.origine=ori;if(!ct.categorie||ct.categorie==='Estimation')cu.categorie='Prospect acquéreur';else if(ct.categorie==='Vendeur')cu.categorie='Vendeur et acquéreur';else if(ct.categorie==='Prospect vendeur')cu.categorie='Prospect acquéreur';
+  if(Object.keys(cu).length)await put('contacts',ct.id,cu,{log:false});
+  const ex=S.recherches.find(r=>r.contactId===ct.id);
+  if(ex){const up={};if(!ex.origine&&ori)up.origine=ori;if(!ex.origineDetail&&det)up.origineDetail=det;if(['','Découverte','Recherche active'].includes(ex.avancement||''))up.avancement='Visites en cours';if(Object.keys(up).length)await put('recherches',ex.id,up,{log:false});return}
+  if(ct.rechAuto)return;
+  const b=byId('biens',v.bienId)||{};const r={contactId:ct.id,statut:'Actif',agent:v.agent||ct.agent||defAgent(),origine:ori,origineDetail:det,types:b.type?[b.type]:[],villes:b.ville||'',budgetMax:n(b.prix)?Math.round(n(b.prix)*1.1/1000)*1000:'',surfaceMin:n(b.surface)?Math.floor(n(b.surface)*0.85):'',avancement:'Visites en cours',
+    notes:`Créé automatiquement après la visite du ${dfr(v.date)} (${[b.type,b.surface?b.surface+' m²':'',b.ville,eur(b.prix)].filter(Boolean).join(' · ')}). Critères pré-remplis d'après ce bien : à ajuster avec l'acquéreur.`};
+  r.matchVus=allMatchIds(r);const id=await put('recherches',null,r,{log:true});await put('contacts',ct.id,{rechAuto:true},{log:false});const k=matchesForRech(Object.assign({id},r)).filter(x=>x.b.id!==b.id).length;
+  toast(`${cName(ct)} ajouté(e) aux prospects acquéreurs${k?` · ${k} autre${k>1?'s':''} bien${k>1?'s':''} pourrai${k>1?'ent':'t'} lui plaire`:''}`,7000)}
 /* prospects vendeurs : rapprochement avec les acquéreurs (Manon et Nathalie) */
 const pvBien=v=>({id:v.id,prix:v.prixSouhaite,ville:v.ville,cp:v.cp,type:v.type,surface:v.surface,pieces:v.pieces,terrain:v.terrain,equipements:[],agent:v.agent});
 const pvActif=v=>!PV_FINIS.includes(v.statut);
@@ -524,7 +536,7 @@ const LIST={
  recherches:{cols:[['Acquéreur',r=>{const c=byId('contacts',r.contactId);return nameCell(c,`<div class="sub">${esc(c?c.tel||c.email||'':'')}</div>`)}],
    ['Budget',r=>(r.budgetMin?eur(r.budgetMin)+' – ':'')+eur(r.budgetMax),'num'],['Recherche',r=>esc([(r.types||[]).join('/'),r.surfaceMin?'≥ '+r.surfaceMin+' m²':'',r.villes].filter(Boolean).join(' · '))],
    ['Financement',r=>esc(finTxt(r))],['Statut',r=>tag(r.statut||'Actif')],['Biens',r=>{const k=matchesForRech(r).length;return k?`<span class="tag al">${k}</span>`:''},'num'],['Agent',r=>`<span class="ag">${av(r.agent,'sm')} ${esc(r.agent)}</span>`]],
-   filters:['statut','financement','agent'],sort:(a,b)=>(actifR(b)-actifR(a))||String(b.maj).localeCompare(a.maj)},
+   filters:['statut','origine','financement','agent'],sort:(a,b)=>(actifR(b)-actifR(a))||String(b.maj).localeCompare(a.maj)},
  estimations:{cols:[['Vendeur',r=>nameCell(byId('contacts',r.contactId))],['Adresse',r=>`${esc(r.adresse)}<div class="sub">${esc(r.ville)}</div>`],['Rendez-vous',r=>r.dateRdv?dfr(r.dateRdv)+(r.heureRdv?' '+esc(r.heureRdv):''):'','num'],
    ['Fourchette',r=>r.prixMin||r.prixMax?eur(r.prixMin)+' – '+eur(r.prixMax):'','num'],['Conseillé',r=>eur(r.prixConseille),'num'],['Statut',r=>tag(r.statut)],['Agent',r=>`<span class="ag">${av(r.agent,'sm')} ${esc(r.agent)}</span>`]],
    filters:['statut','agent'],sort:(a,b)=>String(b.dateRdv||b.creeLe).localeCompare(a.dateRdv||a.creeLe)},
