@@ -297,7 +297,7 @@ let rmT=null;function rechLive(){clearTimeout(rmT);rmT=setTimeout(()=>{if(!D||D.
   const live=!D.id;card.outerHTML=rechMatchCard(Object.assign({},d,{id:D.id,matchVus:D.r.matchVus}),matchesForRech(d,50),live)},250)}
 ['input','change','click'].forEach(ev=>document.addEventListener(ev,e=>{if(D&&D.c==='recherches'&&e.target.closest&&e.target.closest('#dForm'))setTimeout(rechLive,0)},true));
 /* alertes : nouveaux biens correspondant aux acquéreurs */
-function newMatches(){const R=[];S.recherches.filter(mine).filter(actifR).forEach(r=>{if(!Array.isArray(r.matchVus))return;const v=new Set(r.matchVus);matchesForRech(r).forEach(x=>{if(!v.has(x.b.id))R.push({r,b:x.b,m:x.m})})});return R.sort((a,b)=>b.m.score-a.m.score)}
+function newMatches(){const R=[];S.recherches.filter(mine).filter(actifR).forEach(r=>{if(!Array.isArray(r.matchVus))return;const v=new Set(r.matchVus);matchesForRech(r).forEach(x=>{if(!v.has(x.b.id)&&!x.m.ko.some(k=>k==='Ville'||k==='Type'))R.push({r,b:x.b,m:x.m})})});return R.sort((a,b)=>b.m.score-a.m.score)}
 async function markMatchVus(rid,bid){const r=byId('recherches',rid);if(!r||!canWrite)return;const ids=bid?[bid]:matchesForRech(r).map(x=>x.b.id);await put('recherches',rid,{matchVus:[...new Set([...(r.matchVus||[]),...ids])]},{log:false})}
 const MTN_K='lc_match_notif';let mtBase=false;
 function checkNewMatches(){if(!loaded||!Array.isArray(S.recherches))return;
