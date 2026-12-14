@@ -10,6 +10,7 @@ const TYPES_BIEN=['Maison','Appartement','Villa','Longère','Terrain','Immeuble'
 const STATUTS_BIEN=['À estimer','Estimé','Mandat à signer','En commercialisation','Sous offre','Compromis signé','Acte authentique prévu','Vendu','Retiré de la vente','Mandat expiré'];
 const HORS_PORTEFEUILLE=['Vendu','Retiré de la vente','Mandat expiré'];
 const A_VENDRE=['En commercialisation','Mandat à signer'];
+const VENDABLE=['À estimer','Estimé','Mandat à signer','En commercialisation'];
 const SUIVI_VENDEUR=['En commercialisation','Sous offre','Compromis signé','Acte authentique prévu'];
 const LETTRES=['','A','B','C','D','E','F','G'];
 const PG_TRANCHES=['Moins de 200 000 €','200 000 à 300 000 €','300 000 à 400 000 €','400 000 à 600 000 €','600 000 à 900 000 €','Plus de 900 000 €'];const pgTranche=v=>{v=n(v);if(!v)return'';return v<2e5?PG_TRANCHES[0]:v<3e5?PG_TRANCHES[1]:v<4e5?PG_TRANCHES[2]:v<6e5?PG_TRANCHES[3]:v<9e5?PG_TRANCHES[4]:PG_TRANCHES[5]};
@@ -65,6 +66,7 @@ const ICON={
  partenaires:'<path d="M3 12.5 7.5 8l3 2.5L14 7l7 5.5"/><path d="M7.5 13.5 10 16l2-1.5 2.5 2 2.5-2"/><path d="M3 12.5V18M21 12.5V18"/>',
  contacts:'<circle cx="9" cy="8" r="3.2"/><path d="M3.5 19c.6-3.2 2.8-5 5.5-5s4.9 1.8 5.5 5"/><path d="M16 5.2a3 3 0 0 1 0 5.6M18 14.4c1.4.8 2.2 2.4 2.5 4.6"/>',
  biens:'<path d="M3.5 11 12 4l8.5 7"/><path d="M5.5 9.5V20h13V9.5"/><path d="M10 20v-5h4v5"/>',
+ croisements:'<circle cx="8" cy="12" r="5"/><circle cx="16" cy="12" r="5"/>',
  pige:'<path d="M4 5h16v14H4z"/><path d="M8 9h8M8 13h5"/><circle cx="17" cy="15" r="2"/>',
  vendeurs:'<path d="M4 11l8-6 8 6"/><path d="M6 10v9h12v-9"/><path d="M10 19v-4h4v4"/>',
  acquereurs:'<circle cx="10.5" cy="10.5" r="5.5"/><path d="m15 15 5 5"/><path d="M8 10.5h5M10.5 8v5"/>',
@@ -295,13 +297,13 @@ function matchInfo(a,b){
   return{score,ok,ko,uk,budgetKo:ko.includes('Budget')}}
 const finTxt=r=>Array.isArray(r.financement)?r.financement.join(', '):(r.financement||'');
 const actifR=a=>!a.statut||a.statut==='Actif';
-function matchesForBien(b,min=60){if(!A_VENDRE.includes(b.statut))return[];return S.recherches.filter(actifR).map(a=>({a,m:matchInfo(a,b)})).filter(x=>x.m.score>=min&&!x.m.budgetKo).sort((x,y)=>y.m.score-x.m.score)}
-function matchesForRech(a,min=60){if(!actifR(a))return[];return S.biens.filter(b=>A_VENDRE.includes(b.statut)).map(b=>({b,m:matchInfo(a,b)})).filter(x=>x.m.score>=min&&!x.m.budgetKo).sort((x,y)=>y.m.score-x.m.score)}
+function matchesForBien(b,min=60){if(!VENDABLE.includes(b.statut))return[];return S.recherches.filter(actifR).map(a=>({a,m:matchInfo(a,b)})).filter(x=>x.m.score>=min&&!x.m.budgetKo).sort((x,y)=>y.m.score-x.m.score)}
+function matchesForRech(a,min=60){if(!actifR(a))return[];return S.biens.filter(b=>VENDABLE.includes(b.statut)).map(b=>({b,m:matchInfo(a,b)})).filter(x=>x.m.score>=min&&!x.m.budgetKo).sort((x,y)=>y.m.score-x.m.score)}
 function rechMatchCard(r,ms,live){const vus=Array.isArray(r.matchVus)?new Set(r.matchVus):null;
   const isNew=x=>!live&&r.id&&vus&&x.m.score>=60&&!vus.has(x.b.id);const nNew=ms.filter(isNew).length;
   const empty=live&&!r._touched?'Renseignez les critères (budget, villes, type, surface…) : les biens en vente qui correspondent s\'affichent ici au fur et à mesure.':'Aucun bien en commercialisation ne correspond pour l\'instant. Vous serez prévenue dès qu\'un bien correspondra.';
   const item=x=>{const b=x.b,ph=b.photos&&b.photos[0]?`<img class="thumb" src="${photoUrl(b.photos[0])}" alt="">`:'<span class="thumb"></span>';
-    return`<div class="it" ${live?'':`data-open="biens" data-id="${esc(b.id)}"`}>${ph}<div class="g"><span class="b">${esc([b.type,b.surface?b.surface+' m²':'',b.ville].filter(Boolean).join(' · '))}</span> <span class="sub">${eur(b.prix)}${b.g3mandat||b.ref?' · réf. '+esc(b.g3mandat||b.ref):''}</span>${isNew(x)?' <span class="tag al">Nouveau</span>':''}<div>${matchHTML(x.m)}</div></div></div>`};
+    return`<div class="it" ${live?'':`data-open="biens" data-id="${esc(b.id)}"`}>${ph}<div class="g"><span class="b">${esc([b.type,b.surface?b.surface+' m²':'',b.ville].filter(Boolean).join(' · '))}</span> <span class="sub">${eur(b.prix)}${b.g3mandat||b.ref?' · réf. '+esc(b.g3mandat||b.ref):''}${b.agent?' · bien de '+esc(b.agent):''}${!A_VENDRE.includes(b.statut)?' · pas encore en vente ('+esc(b.statut)+')':''}</span>${isNew(x)?' <span class="tag al">Nouveau</span>':''}<div>${matchHTML(x.m)}</div></div></div>`};
   return`<div class="card" id="rmCard" style="margin-bottom:12px"><h3>Biens qui pourraient lui correspondre <span class="sub" style="font:500 13px Montserrat">${ms.length||''}</span>${nNew&&canWrite?` <button class="ghost sm" data-mvu="${esc(r.id)}" style="float:right">Marquer comme vus (${nNew})</button>`:''}</h3>${ms.length?`<div class="list">${ms.map(item).join('')}</div>`:`<div class="sub">${empty}</div>`}${live&&ms.length?'<div class="sub" style="margin-top:8px">Mis à jour en direct selon les critères saisis. Après enregistrement, vous serez prévenue de chaque nouveau bien qui correspond.</div>':''}</div>`}
 let rmT=null;function rechLive(){clearTimeout(rmT);rmT=setTimeout(()=>{if(!D||D.c!=='recherches'||!$('#dForm'))return;const card=$('#rmCard');if(!card)return;
   let d;try{d=Object.assign({},D.r,readForm('recherches'),{_touched:true})}catch(_){return}
@@ -366,16 +368,43 @@ async function pigeImportRows(rows){const EQ={Ja:'Jardin',Te:'Terrasse',Ba:'Balc
   const go=()=>{if(!loaded||!S.pige){setTimeout(go,500);return}if(!canWrite){window.__pigeImpRes={erreur:'lecture seule'};return}
     pigeImportRows(rows).then(r=>{toast(`Annonces de particuliers : ${r.nouvelles} nouvelle(s), ${r.majs} mise(s) à jour${r.horsLigne?`, ${r.horsLigne} retirée(s)`:''}`,6000);render()}).catch(e=>{window.__pigeImpRes={erreur:String(e&&e.message||e)}})};go()})();
 /* alertes : nouveaux biens correspondant aux acquéreurs */
-function newMatches(){const R=[];S.recherches.filter(mine).filter(actifR).forEach(r=>{if(!Array.isArray(r.matchVus))return;const v=new Set(r.matchVus);matchesForRech(r).forEach(x=>{if(!v.has(x.b.id)&&!x.m.ko.some(k=>k==='Ville'||k==='Type'))R.push({r,b:x.b,m:x.m})});pigeForRech(r).forEach(x=>{if(!v.has(x.p.id))R.push({r,b:x.p,m:x.m,pige:1})})});return R.sort((a,b)=>b.m.score-a.m.score)}
-async function markMatchVus(rid,bid){const r=byId('recherches',rid);if(!r||!canWrite)return;const ids=bid?[bid]:matchesForRech(r).map(x=>x.b.id).concat(pigeForRech(r).map(x=>x.p.id));await put('recherches',rid,{matchVus:[...new Set([...(r.matchVus||[]),...ids])]},{log:false})}
+function newMatches(){const R=[];S.recherches.filter(actifR).forEach(r=>{if(!Array.isArray(r.matchVus))return;const v=new Set(r.matchVus);const me=mine(r);
+  matchesForRech(r).forEach(x=>{if(!v.has(x.b.id)&&!x.m.ko.some(k=>k==='Ville'||k==='Type')&&(me||mine(x.b)))R.push({r,b:x.b,m:x.m,pre:!A_VENDRE.includes(x.b.statut)})});
+  if(me)pigeForRech(r).forEach(x=>{if(!v.has(x.p.id))R.push({r,b:x.p,m:x.m,pige:1})});
+  pvForRech(r).forEach(x=>{if(!v.has(x.pv.id)&&(me||mine(x.pv)))R.push({r,b:pvBien(x.pv),m:x.m,pv:x.pv})})});return R.sort((a,b)=>b.m.score-a.m.score)}
+const allMatchIds=r=>matchesForRech(r).map(x=>x.b.id).concat(pigeForRech(r).map(x=>x.p.id),pvForRech(r).map(x=>x.pv.id));
+/* prospects vendeurs : rapprochement avec les acquéreurs (Manon et Nathalie) */
+const pvBien=v=>({id:v.id,prix:v.prixSouhaite,ville:v.ville,cp:v.cp,type:v.type,surface:v.surface,pieces:v.pieces,terrain:v.terrain,equipements:[],agent:v.agent});
+const pvActif=v=>!PV_FINIS.includes(v.statut);
+const okMatch=m=>m.score>=60&&!m.budgetKo&&!m.ko.some(k=>k==='Ville'||k==='Type');
+function pvForRech(r){if(!actifR(r))return[];return S.pvendeurs.filter(pvActif).map(pv=>({pv,m:matchInfo(r,pvBien(pv))})).filter(x=>okMatch(x.m)).sort((a,b)=>b.m.score-a.m.score)}
+function acqForPv(pv){if(!pvActif(pv))return[];return S.recherches.filter(actifR).map(a=>({a,m:matchInfo(a,pvBien(pv))})).filter(x=>okMatch(x.m)).sort((x,y)=>y.m.score-x.m.score)}
+/* tous les croisements acquéreurs ↔ vendeurs, entre Manon et Nathalie */
+function croisements(){const R=[];S.recherches.filter(actifR).forEach(r=>{
+  matchesForRech(r).forEach(x=>{if(!x.m.ko.some(k=>k==='Ville'||k==='Type'))R.push({r,k:A_VENDRE.includes(x.b.statut)?'Bien en vente':'Vendeur, bien pas encore en vente',col:'biens',o:x.b,ag:x.b.agent,m:x.m,nom:(x.b.vendeurs||[]).map(id=>lbl('contacts',id)).join(', ')})});
+  pvForRech(r).forEach(x=>R.push({r,k:'Prospect vendeur',col:'pvendeurs',o:pvBien(x.pv),ag:x.pv.agent,m:x.m,nom:lbl('contacts',x.pv.contactId)}))});
+  return R.sort((a,b)=>b.m.score-a.m.score)}
+function vCroisements(){const f=ui.crF||'Tous';let R=croisements();
+  if(f==='Entre Manon et Nathalie')R=R.filter(x=>x.r.agent&&x.ag&&x.r.agent!==x.ag);else if(AG.includes(f))R=R.filter(x=>x.r.agent===f||x.ag===f);
+  const seg=`<div class="seg" style="margin-bottom:14px">${['Tous','Entre Manon et Nathalie',...AG].map(k=>`<button data-crf="${esc(k)}" aria-pressed="${f===k}">${esc(k)}</button>`).join('')}</div>`;
+  const A=S.recherches.filter(actifR).length,V=S.biens.filter(b=>VENDABLE.includes(b.statut)).length,P=S.pvendeurs.filter(pvActif).length;
+  const kp=`<div class="kpis"><div class="kpi"><b>${R.length}</b><span>Croisements</span></div><div class="kpi"><b>${new Set(R.map(x=>x.r.id)).size}</b><span>Acquéreurs concernés</span></div><div class="kpi"><b>${R.filter(x=>x.r.agent!==x.ag).length}</b><span>Entre Manon et Nathalie</span></div><div class="kpi"><b>${A} · ${V} · ${P}</b><span>Acquéreurs actifs · biens vendeurs · prospects vendeurs</span></div></div>`;
+  const row=x=>{const o=x.o;return`<tr><td><a href="#" data-open="recherches" data-id="${esc(x.r.id)}" class="b">${esc(lbl('contacts',x.r.contactId)||'Acquéreur')}</a><div class="sub">${esc(x.r.agent||'')} · ${eur(x.r.budgetMax)||'budget ?'}</div></td>
+    <td><a href="#" data-open="${x.col}" data-id="${esc(o.id)}" class="b">${esc([o.type,o.surface?o.surface+' m²':'',o.ville].filter(Boolean).join(' · ')||'Bien')}</a><div class="sub">${esc(x.k)}${x.nom?' · '+esc(x.nom):''}</div></td>
+    <td class="num">${eur(o.prix)}</td><td>${esc(x.ag||'')}${x.r.agent&&x.ag&&x.r.agent!==x.ag?' <span class="tag al">croisé</span>':''}</td><td>${matchHTML(x.m)}</td></tr>`};
+  return pageHead('Croisements','Acquéreurs, vendeurs et prospects vendeurs de Manon et Nathalie rapprochés automatiquement (type, ville, budget, surface, pièces…).','')+seg+kp
+   +(R.length?`<div class="scroll"><table><thead><tr><th>Acquéreur</th><th>Vendeur / bien</th><th class="num">Prix</th><th>Agent du vendeur</th><th>Correspondance</th></tr></thead><tbody>${R.map(row).join('')}</tbody></table></div>`
+   :`<div class="card"><p class="sub" style="margin:0">${A?'Aucun croisement pour l\'instant : aucun vendeur ne correspond aux critères de vos acquéreurs actifs.':'Aucun prospect acquéreur actif : enregistrez les critères de vos acquéreurs (page Prospects acquéreurs) pour voir apparaître les croisements.'} Vous serez prévenues dès qu'un croisement apparaît.</p></div>`)}
+document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('[data-crf]');if(!b)return;e.preventDefault();ui.crF=b.dataset.crf;render()},true);
+async function markMatchVus(rid,bid){const r=byId('recherches',rid);if(!r||!canWrite)return;const ids=bid?[bid]:allMatchIds(r);await put('recherches',rid,{matchVus:[...new Set([...(r.matchVus||[]),...ids])]},{log:false})}
 const MTN_K='lc_match_notif';let mtBase=false;
 function checkNewMatches(){if(!loaded||!Array.isArray(S.recherches))return;
-  if(canWrite&&!mtBase){mtBase=true;S.recherches.forEach(r=>{if(!Array.isArray(r.matchVus))put('recherches',r.id,{matchVus:matchesForRech(r).map(x=>x.b.id).concat(pigeForRech(r).map(x=>x.p.id))},{log:false}).catch(()=>{})})}
+  if(canWrite&&!mtBase){mtBase=true;S.recherches.forEach(r=>{if(!Array.isArray(r.matchVus))put('recherches',r.id,{matchVus:allMatchIds(r)},{log:false}).catch(()=>{})})}
   const P=newMatches(),keys=P.map(x=>x.r.id+'|'+x.b.id);let vus=null;try{vus=JSON.parse(localStorage.getItem(MTN_K)||'null')}catch(_){}
   if(!Array.isArray(vus)){try{localStorage.setItem(MTN_K,JSON.stringify(keys))}catch(_){}return}
   const set=new Set(vus);const nv=P.filter((x,i)=>!set.has(keys[i]));if(!nv.length)return;
   try{localStorage.setItem(MTN_K,JSON.stringify([...new Set(vus.concat(keys))].slice(-3000)))}catch(_){}
-  const one=x=>`${lbl('contacts',x.r.contactId)||'Acquéreur'} ↔ ${x.pige?'particulier · ':''}${[x.b.type,x.b.surface?x.b.surface+' m²':'',x.b.ville].filter(Boolean).join(' · ')} · ${eur(x.b.prix)} (${x.m.score} %)`;
+  const one=x=>`${lbl('contacts',x.r.contactId)||'Acquéreur'} (${x.r.agent||''}) ↔ ${x.pige?'particulier · ':x.pv?'prospect vendeur de '+(x.pv.agent||'')+' · ':x.b.agent&&x.b.agent!==x.r.agent?'bien de '+x.b.agent+' · ':''}${[x.b.type,x.b.surface?x.b.surface+' m²':'',x.b.ville].filter(Boolean).join(' · ')} · ${eur(x.b.prix)} (${x.m.score} %)`;
   const title=nv.length>1?nv.length+' nouveaux biens pour vos acquéreurs':'Un bien correspond à '+(lbl('contacts',nv[0].r.contactId)||'un acquéreur');
   const body=nv.slice(0,6).map(one).join('\n')+(nv.length>6?'\n…':'');
   toast(title,9000);matchNotifShow(title,body)}
@@ -388,7 +417,7 @@ async function matchNotifShow(title,body){
 function newMatchesCard(){const P=newMatches();const perm=(desk&&desk.notification)?(notifOK?'granted':'default'):(('Notification' in window)?Notification.permission:'unsupported');
   const nb=perm==='default'?`<button class="ghost sm" data-mnotif="1">Activer les notifications</button>`:'';
   if(!P.length)return`<div class="banner i" style="margin-bottom:14px"><span class="g">Rapprochement automatique : dès qu'un bien en vente correspond à un acquéreur actif (nouveau bien, baisse de prix, critères modifiés), il apparaît ici et vous êtes prévenue.</span>${nb}</div>`;
-  return`<div class="card" style="margin-bottom:18px"><h3>Nouveaux biens pour vos acquéreurs <span class="sub" style="font:500 13px Montserrat">${P.length}</span> ${nb}</h3><div class="list">${P.map(x=>{const b=x.b;return`<div class="it"><span class="dot r"></span><div class="g" data-open="recherches" data-id="${esc(x.r.id)}" style="cursor:pointer"><span class="b">${esc(lbl('contacts',x.r.contactId)||'Acquéreur')}</span> <span class="sub">→ ${x.pige?'<span class="tag">Particulier</span> ':''}${esc([b.type,b.surface?b.surface+' m²':'',b.ville].filter(Boolean).join(' · '))} · ${eur(b.prix)}${b.g3mandat?' (réf. '+esc(b.g3mandat)+')':''}</span><div>${matchHTML(x.m)}</div></div>${canWrite?`<button class="ghost sm" data-mvu="${esc(x.r.id)}" data-mvb="${esc(b.id)}">Vu</button>`:''}</div>`}).join('')}</div></div>`}
+  return`<div class="card" style="margin-bottom:18px"><h3>Nouveaux biens pour vos acquéreurs <span class="sub" style="font:500 13px Montserrat">${P.length}</span> ${nb}</h3><div class="list">${P.map(x=>{const b=x.b;return`<div class="it"><span class="dot r"></span><div class="g" data-open="recherches" data-id="${esc(x.r.id)}" style="cursor:pointer"><span class="b">${esc(lbl('contacts',x.r.contactId)||'Acquéreur')}</span> <span class="sub">→ ${x.pige?'<span class="tag">Particulier</span> ':x.pv?'<span class="tag">Prospect vendeur de '+esc(x.pv.agent||'')+'</span> ':x.pre?'<span class="tag">Pas encore en vente</span> ':''}${!x.pige&&!x.pv&&x.b.agent&&x.b.agent!==x.r.agent?'<span class="tag al">Bien de '+esc(x.b.agent)+'</span> ':''}${esc([b.type,b.surface?b.surface+' m²':'',b.ville].filter(Boolean).join(' · '))} · ${eur(b.prix)}${b.g3mandat?' (réf. '+esc(b.g3mandat)+')':''}</span><div>${matchHTML(x.m)}</div></div>${canWrite?`<button class="ghost sm" data-mvu="${esc(x.r.id)}" data-mvb="${esc(b.id)}">Vu</button>`:''}</div>`}).join('')}</div></div>`}
 document.addEventListener('click',async e=>{const b=e.target.closest&&e.target.closest('[data-mvu],[data-mnotif]');if(!b)return;e.preventDefault();e.stopPropagation();
   if(b.dataset.mnotif){try{if(desk&&desk.permissions){const r=await desk.permissions.request(['notifications']);notifOK=r.notifications==='granted'}else if('Notification' in window)await Notification.requestPermission()}catch(_){}
     toast(((desk&&desk.notification)?notifOK:('Notification' in window&&Notification.permission==='granted'))?'Vous serez prévenue à chaque nouveau bien correspondant':'Notifications refusées');render();return}
@@ -454,7 +483,7 @@ async function afterSave(c,id,d,old){
 /* =========================================================
    3. Interface : menu, listes, fiches, formulaires
    ========================================================= */
-const PAGES=[['tableau','Tableau de bord'],['agenda','Agenda'],['contacts','Contacts'],['biens','Biens immobiliers'],['annonces','Annonces'],['plans','Plans'],['acquereurs','Prospects acquéreurs'],['vendeurs','Prospects vendeurs'],['estimations','Estimations'],['mandats','Mandats'],['notaires','Notaires'],['visites','Visites'],['taches','Tâches et relances'],['documents','Documents'],['prospection','Prospection'],['pige','Annonces particuliers'],['argumentaires','Argumentaires'],['reseaux','Réseaux sociaux'],['avis','Avis clients'],null,['statistiques','Statistiques'],['finances','Finances'],['parametres','Paramètres']];
+const PAGES=[['tableau','Tableau de bord'],['agenda','Agenda'],['contacts','Contacts'],['biens','Biens immobiliers'],['annonces','Annonces'],['plans','Plans'],['acquereurs','Prospects acquéreurs'],['vendeurs','Prospects vendeurs'],['croisements','Croisements'],['estimations','Estimations'],['mandats','Mandats'],['notaires','Notaires'],['visites','Visites'],['taches','Tâches et relances'],['documents','Documents'],['prospection','Prospection'],['pige','Annonces particuliers'],['argumentaires','Argumentaires'],['reseaux','Réseaux sociaux'],['avis','Avis clients'],null,['statistiques','Statistiques'],['finances','Finances'],['parametres','Paramètres']];
 const PAGE_COL={contacts:'contacts',biens:'biens',acquereurs:'recherches',vendeurs:'pvendeurs',estimations:'estimations',mandats:'mandats',visites:'visites',ventes:'transactions',agenda:'rdv',taches:'taches',documents:'documents',prospection:'actions',pige:'pige',avis:'avis'};
 const page=()=>{const h=(location.hash||'').slice(1);return PAGES.some(p=>p&&p[0]===h)?h:'tableau'};
 function urgentCount(){const t=today();return S.taches.filter(mine).filter(x=>x.statut!=='Terminé'&&x.echeance&&x.echeance<=t).length+S.contacts.filter(mine).filter(c=>c.relance&&c.relance<=t).length+S.visites.filter(mine).filter(v=>v.relance&&v.relance<=t).length+S.pvendeurs.filter(mine).filter(v=>v.relance&&v.relance<=t&&!PV_FINIS.includes(v.statut)).length+(S.pige||[]).filter(mine).filter(v=>v.relance&&v.relance<=t&&v.statut==='Message envoyé').length+S.actions.filter(mine).filter(a=>a.relance&&a.relance<=t&&a.resultat==='À relancer').length+S.biens.filter(mine).filter(b=>SUIVI_VENDEUR.includes(b.statut)&&nextPoint(b)&&nextPoint(b)<=t).length}
@@ -745,8 +774,10 @@ function extraHTML(c,r){
     h+=docsSection({bienId:id});}
   if(c==='recherches'){
     h+=rechMatchCard(r,matchesForRech(r,50),false);
+    {const vm=pvForRech(r);if(vm.length)h+=`<div class="card" style="margin-bottom:12px"><h3>Prospects vendeurs qui pourraient lui correspondre <span class="sub" style="font:500 13px Montserrat">${vm.length}</span></h3><div class="list">${vm.map(x=>`<div class="it" data-open="pvendeurs" data-id="${esc(x.pv.id)}"><span class="dot ${x.m.score>=80?'r':''}"></span><div class="g"><span class="b">${esc([x.pv.type,x.pv.surface?x.pv.surface+' m²':'',x.pv.ville].filter(Boolean).join(' · ')||'Projet de vente')}</span> <span class="sub">${esc(lbl('contacts',x.pv.contactId))} · prospect de ${esc(x.pv.agent||'')}${x.pv.prixSouhaite?' · '+eur(x.pv.prixSouhaite):''}</span><div>${matchHTML(x.m)}</div></div></div>`).join('')}</div></div>`}
     {const pm=pigeForRech(r);if(pm.length)h+=`<div class="card" style="margin-bottom:12px"><h3>Annonces de particuliers qui pourraient lui correspondre <span class="sub" style="font:500 13px Montserrat">${pm.length}</span></h3><div class="list">${pm.slice(0,30).map(x=>`<div class="it" data-open="pige" data-id="${esc(x.p.id)}">${x.p.photo?`<img class="thumb" src="${esc(x.p.photo)}" alt="">`:'<span class="thumb"></span>'}<div class="g"><span class="b">${esc([x.p.type,x.p.surface?x.p.surface+' m²':'',x.p.ville].filter(Boolean).join(' · '))}</span> <span class="sub">${eur(x.p.prix)} · ${esc(x.p.support||'')}</span> ${tag(x.p.statut||'À traiter')}<div>${matchHTML(x.m)}</div></div></div>`).join('')}</div></div>`}
     if(r.contactId)h+=relList('Visites de cet acquéreur','visites',S.visites.filter(x=>x.acquereurId===r.contactId),{acquereurId:r.contactId},visFmt);}
+  if(c==='pvendeurs'&&r.id){const ms=acqForPv(r);h+=`<div class="card" style="margin-bottom:12px"><h3>Acquéreurs pour ce projet de vente <span class="sub" style="font:500 13px Montserrat">${ms.length||''}</span></h3>${ms.length?`<div class="list">${ms.map(x=>`<div class="it" data-open="recherches" data-id="${esc(x.a.id)}"><span class="dot ${x.m.score>=80?'r':''}"></span><div class="g"><span class="b">${esc(lbl('contacts',x.a.contactId)||'Acquéreur')}</span> <span class="sub">acquéreur de ${esc(x.a.agent||'')} · budget ${eur(x.a.budgetMax)||'?'}</span><div>${matchHTML(x.m)}</div></div></div>`).join('')}</div>`:'<div class="sub">Aucun acquéreur actif (de Manon ou de Nathalie) ne correspond pour l\'instant. Renseignez le type, la ville, la surface et le prix souhaité pour le rapprochement.</div>'}</div>`}
   if(c==='pige'){const J=[...(r.journal||[])].sort((a,b)=>String(b.d).localeCompare(a.d));
     h+=`<div class="card" style="margin-bottom:12px"><h3>Où j'en suis sur ce dossier</h3>${canWrite?`<div class="form" style="margin-bottom:10px"><label>Date<input type="date" id="pgjD" value="${today()}"></label><label>Nouvelle étape<select id="pgjS"><option value="">(inchangée : ${esc(r.statut||'À traiter')})</option>${PG_STATUTS.map(x=>`<option>${esc(x)}</option>`).join('')}</select></label><label class="w">Ce qui s'est passé<textarea id="pgjT" style="min-height:60px" placeholder="Ex. : message envoyé sur Leboncoin, le vendeur rappelle lundi…"></textarea></label><label class="w" style="flex-direction:row"><button class="ghost sm" data-act="pgjour">Ajouter au suivi</button></label></div>`:''}<div class="list hist">${J.length?J.map(x=>`<div class="it"><span class="dot n"></span><div class="g"><span class="sub">${dfr(x.d)}${x.par?' · '+esc(x.par):''}</span>${x.statut?' '+tag(x.statut):''}<div style="white-space:pre-wrap">${esc(x.txt||'')}</div></div></div>`).join(''):'<div class="sub">Rien de noté pour l\'instant.</div>'}</div></div>`;
     const ms=pigeAcq(r);h+=`<div class="card" style="margin-bottom:12px"><h3>Acquéreurs pour qui ce bien pourrait convenir <span class="sub" style="font:500 13px Montserrat">${ms.length||''}</span></h3>${ms.length?`<div class="list">${ms.map(x=>`<div class="it" data-open="recherches" data-id="${esc(x.a.id)}"><span class="dot ${x.m.score>=80?'r':''}"></span><div class="g"><span class="b">${esc(lbl('contacts',x.a.contactId)||'Acquéreur')}</span> <span class="sub">${esc(x.a.agent||'')}</span><div>${matchHTML(x.m)}</div></div></div>`).join('')}</div>`:'<div class="sub">Aucun acquéreur actif ne correspond pour l\'instant.</div>'}</div>`}
@@ -789,7 +820,7 @@ async function saveRec(btn){
   const old=id?byId(c,id):null;
   if(!id&&c==='biens')d.ref=nextRef();
   if(c==='pige'&&old&&d.statut&&d.statut!==old.statut)d.journal=[...(old.journal||[]),{d:today(),statut:d.statut,txt:'',par:meAgent()||''}];
-  if(c==='recherches'){const r9=Object.assign({},old||{},d);const cur=matchesForRech(r9).map(x=>x.b.id).concat(pigeForRech(r9).map(x=>x.p.id));d.matchVus=[...new Set([...((old&&old.matchVus)||[]),...cur])]}
+  if(c==='recherches'){const r9=Object.assign({},old||{},d);const cur=allMatchIds(r9);d.matchVus=[...new Set([...((old&&old.matchVus)||[]),...cur])]}
   if(btn)btn.disabled=true;
   let warn='';
   const evDate=c==='estimations'?d.dateRdv:d.date;
@@ -1192,7 +1223,7 @@ function render(){
   const warn=!db?'<div class="banner"><span class="g">Base de données indisponible dans cette vue : ouvrez le CRM depuis claude.ai en étant connectée. Les saisies ne seraient pas enregistrées.</span></div>':(!canWrite?'<div class="banner i"><span class="g">Accès en lecture seule.</span></div>':'');
   const html={tableau:vTableau,contacts:()=>vList('contacts','Contacts','Vendeurs, acquéreurs, prospects, anciens clients et partenaires.',{imp:1,top:dupBanner('contacts')}),
    biens:()=>vList('biens','Biens immobiliers','Portefeuille complet, du bien à estimer au bien vendu.',{imp:1,top:g3Banner(),btn:canWrite&&S.biens.some(b=>!b.cadastre&&b.adresse)?`<button class="ghost" data-cad="all">Rechercher les cadastres manquants</button>`:''}),
-   vendeurs:vVendeurs,pige:vPige,
+   vendeurs:vVendeurs,pige:vPige,croisements:vCroisements,
    acquereurs:()=>vList('recherches','Prospects acquéreurs','Recherches en cours et rapprochement automatique avec les biens.',{top:newMatchesCard()}),
    estimations:()=>vList('estimations','Estimations','De la demande à l\'avis de valeur et au mandat.'),mandats:vMandats,
    visites:vVisites,ventes:vVentes,agenda:vAgenda,taches:vTaches,documents:vDocuments,prospection:vProspectionReg,partenaires:vPartenaires,argumentaires:vArgumentaires,
