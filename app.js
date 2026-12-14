@@ -286,6 +286,44 @@ const finTxt=r=>Array.isArray(r.financement)?r.financement.join(', '):(r.finance
 const actifR=a=>!a.statut||a.statut==='Actif';
 function matchesForBien(b,min=60){if(!A_VENDRE.includes(b.statut))return[];return S.recherches.filter(actifR).map(a=>({a,m:matchInfo(a,b)})).filter(x=>x.m.score>=min&&!x.m.budgetKo).sort((x,y)=>y.m.score-x.m.score)}
 function matchesForRech(a,min=60){if(!actifR(a))return[];return S.biens.filter(b=>A_VENDRE.includes(b.statut)).map(b=>({b,m:matchInfo(a,b)})).filter(x=>x.m.score>=min&&!x.m.budgetKo).sort((x,y)=>y.m.score-x.m.score)}
+function rechMatchCard(r,ms,live){const vus=Array.isArray(r.matchVus)?new Set(r.matchVus):null;
+  const isNew=x=>!live&&r.id&&vus&&x.m.score>=60&&!vus.has(x.b.id);const nNew=ms.filter(isNew).length;
+  const empty=live&&!r._touched?'Renseignez les critères (budget, villes, type, surface…) : les biens en vente qui correspondent s\'affichent ici au fur et à mesure.':'Aucun bien en commercialisation ne correspond pour l\'instant. Vous serez prévenue dès qu\'un bien correspondra.';
+  const item=x=>{const b=x.b,ph=b.photos&&b.photos[0]?`<img class="thumb" src="${photoUrl(b.photos[0])}" alt="">`:'<span class="thumb"></span>';
+    return`<div class="it" ${live?'':`data-open="biens" data-id="${esc(b.id)}"`}>${ph}<div class="g"><span class="b">${esc([b.type,b.surface?b.surface+' m²':'',b.ville].filter(Boolean).join(' · '))}</span> <span class="sub">${eur(b.prix)}${b.g3mandat||b.ref?' · réf. '+esc(b.g3mandat||b.ref):''}</span>${isNew(x)?' <span class="tag al">Nouveau</span>':''}<div>${matchHTML(x.m)}</div></div></div>`};
+  return`<div class="card" id="rmCard" style="margin-bottom:12px"><h3>Biens qui pourraient lui correspondre <span class="sub" style="font:500 13px Montserrat">${ms.length||''}</span>${nNew&&canWrite?` <button class="ghost sm" data-mvu="${esc(r.id)}" style="float:right">Marquer comme vus (${nNew})</button>`:''}</h3>${ms.length?`<div class="list">${ms.map(item).join('')}</div>`:`<div class="sub">${empty}</div>`}${live&&ms.length?'<div class="sub" style="margin-top:8px">Mis à jour en direct selon les critères saisis. Après enregistrement, vous serez prévenue de chaque nouveau bien qui correspond.</div>':''}</div>`}
+let rmT=null;function rechLive(){clearTimeout(rmT);rmT=setTimeout(()=>{if(!D||D.c!=='recherches'||!$('#dForm'))return;const card=$('#rmCard');if(!card)return;
+  let d;try{d=Object.assign({},D.r,readForm('recherches'),{_touched:true})}catch(_){return}
+  const live=!D.id;card.outerHTML=rechMatchCard(Object.assign({},d,{id:D.id,matchVus:D.r.matchVus}),matchesForRech(d,50),live)},250)}
+['input','change','click'].forEach(ev=>document.addEventListener(ev,e=>{if(D&&D.c==='recherches'&&e.target.closest&&e.target.closest('#dForm'))setTimeout(rechLive,0)},true));
+/* alertes : nouveaux biens correspondant aux acquéreurs */
+function newMatches(){const R=[];S.recherches.filter(mine).filter(actifR).forEach(r=>{if(!Array.isArray(r.matchVus))return;const v=new Set(r.matchVus);matchesForRech(r).forEach(x=>{if(!v.has(x.b.id))R.push({r,b:x.b,m:x.m})})});return R.sort((a,b)=>b.m.score-a.m.score)}
+async function markMatchVus(rid,bid){const r=byId('recherches',rid);if(!r||!canWrite)return;const ids=bid?[bid]:matchesForRech(r).map(x=>x.b.id);await put('recherches',rid,{matchVus:[...new Set([...(r.matchVus||[]),...ids])]},{log:false})}
+const MTN_K='lc_match_notif';let mtBase=false;
+function checkNewMatches(){if(!loaded||!Array.isArray(S.recherches))return;
+  if(canWrite&&!mtBase){mtBase=true;S.recherches.forEach(r=>{if(!Array.isArray(r.matchVus))put('recherches',r.id,{matchVus:matchesForRech(r).map(x=>x.b.id)},{log:false}).catch(()=>{})})}
+  const P=newMatches(),keys=P.map(x=>x.r.id+'|'+x.b.id);let vus=null;try{vus=JSON.parse(localStorage.getItem(MTN_K)||'null')}catch(_){}
+  if(!Array.isArray(vus)){try{localStorage.setItem(MTN_K,JSON.stringify(keys))}catch(_){}return}
+  const set=new Set(vus);const nv=P.filter((x,i)=>!set.has(keys[i]));if(!nv.length)return;
+  try{localStorage.setItem(MTN_K,JSON.stringify([...new Set(vus.concat(keys))].slice(-3000)))}catch(_){}
+  const one=x=>`${lbl('contacts',x.r.contactId)||'Acquéreur'} ↔ ${[x.b.type,x.b.surface?x.b.surface+' m²':'',x.b.ville].filter(Boolean).join(' · ')} · ${eur(x.b.prix)} (${x.m.score} %)`;
+  const title=nv.length>1?nv.length+' nouveaux biens pour vos acquéreurs':'Un bien correspond à '+(lbl('contacts',nv[0].r.contactId)||'un acquéreur');
+  const body=nv.slice(0,6).map(one).join('\n')+(nv.length>6?'\n…':'');
+  toast(title,9000);matchNotifShow(title,body)}
+async function matchNotifShow(title,body){
+  if(desk&&desk.notification){if(notifOK)desk.notification.show({title,body}).catch(()=>{});return}
+  if(!('Notification' in window)||Notification.permission!=='granted')return;
+  const opt={body,icon:'icon.png',badge:'icon.png',tag:'lc-match',renotify:true,data:{url:location.href.split('#')[0]+'#acquereurs'}};
+  try{const reg=navigator.serviceWorker&&await navigator.serviceWorker.getRegistration();if(reg){await reg.showNotification(title,opt);return}}catch(_){}
+  try{const n0=new Notification(title,opt);n0.onclick=()=>{window.focus();location.hash='#acquereurs';n0.close()}}catch(_){}}
+function newMatchesCard(){const P=newMatches();const perm=(desk&&desk.notification)?(notifOK?'granted':'default'):(('Notification' in window)?Notification.permission:'unsupported');
+  const nb=perm==='default'?`<button class="ghost sm" data-mnotif="1">Activer les notifications</button>`:'';
+  if(!P.length)return`<div class="banner i" style="margin-bottom:14px"><span class="g">Rapprochement automatique : dès qu'un bien en vente correspond à un acquéreur actif (nouveau bien, baisse de prix, critères modifiés), il apparaît ici et vous êtes prévenue.</span>${nb}</div>`;
+  return`<div class="card" style="margin-bottom:18px"><h3>Nouveaux biens pour vos acquéreurs <span class="sub" style="font:500 13px Montserrat">${P.length}</span> ${nb}</h3><div class="list">${P.map(x=>{const b=x.b;return`<div class="it"><span class="dot r"></span><div class="g" data-open="recherches" data-id="${esc(x.r.id)}" style="cursor:pointer"><span class="b">${esc(lbl('contacts',x.r.contactId)||'Acquéreur')}</span> <span class="sub">→ ${esc([b.type,b.surface?b.surface+' m²':'',b.ville].filter(Boolean).join(' · '))} · ${eur(b.prix)}${b.g3mandat?' (réf. '+esc(b.g3mandat)+')':''}</span><div>${matchHTML(x.m)}</div></div>${canWrite?`<button class="ghost sm" data-mvu="${esc(x.r.id)}" data-mvb="${esc(b.id)}">Vu</button>`:''}</div>`}).join('')}</div></div>`}
+document.addEventListener('click',async e=>{const b=e.target.closest&&e.target.closest('[data-mvu],[data-mnotif]');if(!b)return;e.preventDefault();e.stopPropagation();
+  if(b.dataset.mnotif){try{if(desk&&desk.permissions){const r=await desk.permissions.request(['notifications']);notifOK=r.notifications==='granted'}else if('Notification' in window)await Notification.requestPermission()}catch(_){}
+    toast(((desk&&desk.notification)?notifOK:('Notification' in window&&Notification.permission==='granted'))?'Vous serez prévenue à chaque nouveau bien correspondant':'Notifications refusées');render();return}
+  await markMatchVus(b.dataset.mvu,b.dataset.mvb||'');if(D&&D.c==='recherches'&&D.id===b.dataset.mvu){const r=byId('recherches',D.id);D.r=r;const ex=$('#rmCard');if(ex)ex.outerHTML=rechMatchCard(r,matchesForRech(r,50),false)}},true);
 function matchHTML(m){return`<span class="match"><b>${m.score} %</b> · ${m.ok.map(x=>`<span class="ok">✓ ${esc(x)}</span>`).join(' ')} ${m.ko.map(x=>`<span class="ko">✗ ${esc(x)}</span>`).join(' ')} ${m.uk.map(x=>`<span class="uk">? ${esc(x)}</span>`).join(' ')}</span>`}
 
 /* ---------- états calculés ---------- */
@@ -353,8 +391,10 @@ const page=()=>{const h=(location.hash||'').slice(1);return PAGES.some(p=>p&&p[0
 function urgentCount(){const t=today();return S.taches.filter(mine).filter(x=>x.statut!=='Terminé'&&x.echeance&&x.echeance<=t).length+S.contacts.filter(mine).filter(c=>c.relance&&c.relance<=t).length+S.visites.filter(mine).filter(v=>v.relance&&v.relance<=t).length+S.pvendeurs.filter(mine).filter(v=>v.relance&&v.relance<=t&&!PV_FINIS.includes(v.statut)).length+S.actions.filter(mine).filter(a=>a.relance&&a.relance<=t&&a.resultat==='À relancer').length+S.biens.filter(mine).filter(b=>SUIVI_VENDEUR.includes(b.statut)&&nextPoint(b)&&nextPoint(b)<=t).length}
 function renderNav(){
   try{checkNewAvis()}catch(_){}
+  try{checkNewMatches()}catch(_){}
+  let nm=0;try{nm=newMatches().length}catch(_){}
   const p=page(),u=urgentCount(),ar=S.avis?S.avis.filter(mine).filter(a=>(a.statut||'À répondre')==='À répondre').length:0;
-  $('#nav').innerHTML=PAGES.map(x=>x?`<a href="#${x[0]}" aria-current="${p===x[0]?'page':'false'}">${ico(x[0])}<span>${x[1]}</span>${x[0]==='taches'&&u?`<span class="cnt">${u}</span>`:''}${x[0]==='avis'&&ar?`<span class="cnt" title="Avis à répondre">${ar}</span>`:''}</a>`:'<div class="navsep"></div>').join('')+'<div class="navsep"></div><a href="https://lacabane-immo.com/" target="_blank" rel="noopener" title="Ouvrir lacabane-immo.com dans un nouvel onglet"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M3.5 12h17M12 3.5c2.5 2.6 3.6 5.4 3.6 8.5s-1.1 5.9-3.6 8.5c-2.5-2.6-3.6-5.4-3.6-8.5s1.1-5.9 3.6-8.5z"/></svg><span>Mon site ↗</span></a><a href="https://admin.3gimmobilier.fr/admin" target="_blank" rel="noopener" title="Ouvrir mon espace 3G Immobilier dans un nouvel onglet"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 4.5h5.5V10M19.5 4.5 11 13"/><path d="M17 14v5.5H4.5V7H10"/></svg><span>Espace 3G ↗</span></a>';
+  $('#nav').innerHTML=PAGES.map(x=>x?`<a href="#${x[0]}" aria-current="${p===x[0]?'page':'false'}">${ico(x[0])}<span>${x[1]}</span>${x[0]==='taches'&&u?`<span class="cnt">${u}</span>`:''}${x[0]==='acquereurs'&&nm?`<span class="cnt" title="Nouveaux biens correspondants">${nm}</span>`:''}${x[0]==='avis'&&ar?`<span class="cnt" title="Avis à répondre">${ar}</span>`:''}</a>`:'<div class="navsep"></div>').join('')+'<div class="navsep"></div><a href="https://lacabane-immo.com/" target="_blank" rel="noopener" title="Ouvrir lacabane-immo.com dans un nouvel onglet"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M3.5 12h17M12 3.5c2.5 2.6 3.6 5.4 3.6 8.5s-1.1 5.9-3.6 8.5c-2.5-2.6-3.6-5.4-3.6-8.5s1.1-5.9 3.6-8.5z"/></svg><span>Mon site ↗</span></a><a href="https://admin.3gimmobilier.fr/admin" target="_blank" rel="noopener" title="Ouvrir mon espace 3G Immobilier dans un nouvel onglet"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 4.5h5.5V10M19.5 4.5 11 13"/><path d="M17 14v5.5H4.5V7H10"/></svg><span>Espace 3G ↗</span></a>';
   document.querySelectorAll('#agentSeg button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.a===ui.agent));
   $('#me').innerHTML=meAgent()?av(meAgent())+'<span>'+esc(meAgent())+'</span>':'';
 }
@@ -528,7 +568,7 @@ function openRec(c,id,preset){
   D={c,id:id||null,r};
   const dr=$('#drawer');
   dr.innerHTML=`<div class="dh"><div class="t"><div class="sub" style="margin:0 0 4px">${esc(E[c].title)}</div><h2 id="dTitle">${esc(id?LBL[c](r):'Nouveau : '+E[c].one)}</h2><div class="sub" id="dSub">${id?subLine(c,r):''}</div></div><button class="ghost" data-close="1" aria-label="Fermer">${ico('x')}</button></div>
-   <div class="db" id="dBody">${id?`<div id="dSyn">${synHTML(c,r)}</div>`:''}${formHTML(c,r,!id)}<div id="dExtra">${id?extraHTML(c,r):''}</div></div>
+   <div class="db" id="dBody">${id?`<div id="dSyn">${synHTML(c,r)}</div>`:''}${formHTML(c,r,!id)}<div id="dExtra">${id?extraHTML(c,r):(c==='recherches'?rechMatchCard(r,[],true):'')}</div></div>
    <div class="df">${id?`<button class="ghost fa-t" type="button" data-fat="1">Actions ▾</button>`:''}<div class="fa-l">${id?footActions(c,r):''}${id&&canWrite?`<button class="ghost" data-del="1" style="color:var(--red)">Supprimer</button>`:''}</div><span class="sp"></span><button class="ghost" data-close="1">Fermer</button>${canWrite?`<button class="pri" data-save="1">Enregistrer</button>`:''}</div>`;
   dr.classList.add('on');$('#ov').classList.add('on');document.body.style.overflow='hidden';
   if(c==='rdv'){rdvAutre();rdvVis();rdvBiens();if(!id)rdvMajTitre()}
@@ -624,8 +664,7 @@ function extraHTML(c,r){
     h+=relList('Tâches','taches',S.taches.filter(x=>x.bienId===id),{bienId:id},tFmt);
     h+=docsSection({bienId:id});}
   if(c==='recherches'){
-    const ms=matchesForRech(r,50);
-    h+=`<div class="card" style="margin-bottom:12px"><h3>Biens correspondants <span class="sub" style="font:500 13px Montserrat">${ms.length||''}</span></h3>${ms.length?`<div class="list">${ms.map(x=>`<div class="it" data-open="biens" data-id="${esc(x.b.id)}"><span class="dot ${x.m.score>=80?'r':''}"></span><div class="g"><span class="b">${esc(x.b.adresse||x.b.ref)}</span> <span class="sub">${esc(x.b.ville||'')} · ${esc(x.b.type||'')} · ${eur(x.b.prix)}</span><div>${matchHTML(x.m)}</div></div></div>`).join('')}</div>`:'<div class="sub">Aucun bien en commercialisation ne correspond pour l\'instant.</div>'}</div>`;
+    h+=rechMatchCard(r,matchesForRech(r,50),false);
     if(r.contactId)h+=relList('Visites de cet acquéreur','visites',S.visites.filter(x=>x.acquereurId===r.contactId),{acquereurId:r.contactId},visFmt);}
   if(c==='visites'){h+=relList('Rappels de cette visite','taches',S.taches.filter(x=>['vprev-','vveil-','vpiece-','vret-','vrel-','avis-v-'].some(p=>x.id===p+id)),null,tFmt);if(r.acquereurId)h+=docsSection({contactId:r.acquereurId});}
   if(c==='estimations'&&r.bienId)h+=travauxCard(byId('biens',r.bienId)||{});
@@ -665,6 +704,7 @@ async function saveRec(btn){
   if(c==='transactions'){const old0=id?byId(c,id):null;const keep=old0&&old0.agent===d.agent&&old0.part3gPct!=null&&old0.part3gPct!=='';d.part3gPct=keep?n(old0.part3gPct):n(rg(d.agent||defAgent()).part3g);d.part3g=part3gOf(d);d.commission=netOf(d)}
   const old=id?byId(c,id):null;
   if(!id&&c==='biens')d.ref=nextRef();
+  if(c==='recherches'){const cur=matchesForRech(Object.assign({},old||{},d)).map(x=>x.b.id);d.matchVus=[...new Set([...((old&&old.matchVus)||[]),...cur])]}
   if(btn)btn.disabled=true;
   let warn='';
   const evDate=c==='estimations'?d.dateRdv:d.date;
@@ -1067,7 +1107,7 @@ function render(){
   const html={tableau:vTableau,contacts:()=>vList('contacts','Contacts','Vendeurs, acquéreurs, prospects, anciens clients et partenaires.',{imp:1,top:dupBanner('contacts')}),
    biens:()=>vList('biens','Biens immobiliers','Portefeuille complet, du bien à estimer au bien vendu.',{imp:1,top:g3Banner(),btn:canWrite&&S.biens.some(b=>!b.cadastre&&b.adresse)?`<button class="ghost" data-cad="all">Rechercher les cadastres manquants</button>`:''}),
    vendeurs:vVendeurs,
-   acquereurs:()=>vList('recherches','Prospects acquéreurs','Recherches en cours et rapprochement automatique avec les biens.'),
+   acquereurs:()=>vList('recherches','Prospects acquéreurs','Recherches en cours et rapprochement automatique avec les biens.',{top:newMatchesCard()}),
    estimations:()=>vList('estimations','Estimations','De la demande à l\'avis de valeur et au mandat.'),mandats:vMandats,
    visites:vVisites,ventes:vVentes,agenda:vAgenda,taches:vTaches,documents:vDocuments,prospection:vProspectionReg,partenaires:vPartenaires,argumentaires:vArgumentaires,
    statistiques:vStatistiques,finances:vFinances,parametres:vParametres,reseaux:vReseaux,avis:vAvis,plans:vPlans,annonces:vAnnonces,notaires:vNotaires}[p]();
