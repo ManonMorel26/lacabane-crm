@@ -424,6 +424,34 @@ table.stack td:nth-child(2){min-width:210px}
 .jg2 input[type=range]::-webkit-slider-runnable-track{background:none}.jg2 input[type=range]::-moz-range-track{background:none}
 .mls{display:flex;flex-wrap:wrap;gap:6px;align-items:center;border:1px solid var(--line,#e2e6ee);border-radius:12px;padding:6px 8px;background:#fff}.mls .mlq{flex:1;min-width:200px;border:0;outline:0;min-height:30px;padding:4px}
 .cbi.cbnew{border-top:1px solid var(--line,#e2e6ee)}.cbi.cbnew b{color:var(--acc,#1d4ed8)}
+
+/* fiche de présentation (prospect vendeur) */
+.pvfph{grid-column:1/-1}.pvfph b{display:block;font-size:13px;margin-bottom:6px}.pvfthumbs{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.pvft{position:relative}.pvft img{width:110px;height:80px;object-fit:cover;border-radius:8px;display:block}.pvft button{position:absolute;top:3px;right:3px;width:22px;height:22px;min-height:0;padding:0;border-radius:50%;background:rgba(0,0,0,.55);color:#fff;border:0;justify-content:center}
+#pvfPrint{display:none;position:fixed;inset:0;z-index:40;background:#e9edf3;overflow:auto}#pvfPrint.on{display:block}
+.pfbar{position:sticky;top:0;z-index:2;display:flex;gap:10px;align-items:center;flex-wrap:wrap;padding:12px 20px;background:#fff;border-bottom:1px solid var(--line)}
+.pfdoc{padding:20px 0 60px}
+.pfpage{width:210mm;min-height:297mm;margin:0 auto 18px;background:#fff;padding:12mm 13mm;box-sizing:border-box;font-family:Montserrat,Arial,sans-serif;color:#1d2a44;font-size:9.6pt;line-height:1.5;box-shadow:0 2px 12px rgba(0,0,0,.12)}
+.pfpage h1{font:700 21pt Montserrat;color:#14284b;margin:2px 0 4px}.pfpage h2{font:700 13pt Montserrat;color:#14284b;margin:16px 0 8px;display:flex;align-items:center;gap:10px}.pfpage h2:after{content:"";flex:1;height:1px;background:#dbe1ea}
+.pfh{display:flex;justify-content:space-between;align-items:flex-start;border-bottom:2.5px solid #14284b;padding-bottom:8px;margin-bottom:14px}.pfh img{height:44px}.pfh div{text-align:right}.pfh b{display:block;font-size:9.5pt;color:#14284b}.pfh span{font-size:8pt;color:#5f6f8c}
+.pfk{font:700 7.5pt Montserrat;letter-spacing:.22em;color:#5b7fc0;margin-bottom:2px}.pfl{color:#33405a;font-size:9.5pt}
+.pft{display:flex;justify-content:space-between;gap:12px;align-items:flex-start}.pfp{text-align:right;font-size:7.5pt;color:#5f6f8c;line-height:1.55}.pfpx{font:700 19pt Montserrat;color:#14284b;line-height:1.2}
+.pfhero img{width:100%;height:82mm;object-fit:cover;border-radius:12px 30px 12px 12px;margin-top:10px;display:block}
+.pfd p{margin:0 0 7px;text-align:justify}.pfd b{color:#14284b}
+.pfa{display:flex;flex-wrap:wrap;gap:6px}.pfa span{background:#eef2f8;border-radius:6px;padding:4px 9px;font-size:8pt;color:#1d2a44}
+.pfg{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}.pfg img{width:100%;height:52mm;object-fit:cover;border-radius:8px;display:block}
+.pfx{position:relative}.pfx img{width:100%;height:75mm;object-fit:cover;border-radius:12px;display:block}.pfx span{position:absolute;left:10px;bottom:10px;background:rgba(10,20,40,.75);color:#fff;font-size:8pt;padding:4px 9px;border-radius:6px}
+.pfplan img{width:100%;max-height:120mm;object-fit:contain;display:block}.pfn{font-size:7.5pt;color:#7b879c;margin-top:4px}
+.pfc{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}.pfc div{background:#f2f5fa;border-radius:8px;padding:8px 10px}.pfc span{display:block;font-size:7.5pt;color:#5f6f8c}.pfc b{font-size:9pt;color:#14284b}
+.pfi{display:grid;grid-template-columns:1fr 1fr;gap:22px}.pfr{display:flex;justify-content:space-between;gap:8px;border-bottom:1px solid #e6eaf1;padding:5px 0;font-size:8.6pt}.pfr span{color:#5f6f8c}.pfr b{color:#14284b;text-align:right}
+.pfbt{font:700 8.5pt Montserrat;color:#14284b;margin-bottom:6px}.pfb{height:17px;border-radius:0 9px 9px 0;margin-bottom:4px;display:flex;align-items:center;gap:8px;padding:0 6px;font-size:7pt;box-sizing:border-box}.pfb b{font-size:8pt}
+.pfb.on{height:24px;outline:2px solid #14284b;border-radius:3px 10px 10px 3px}.pfb.on b{font-size:11pt}
+.pfm{font-size:8.3pt;color:#33405a;margin:12px 0}
+.pfag{display:flex;align-items:center;gap:14px;background:#1b2b54;color:#fff;border-radius:12px 26px 12px 12px;padding:12px 16px;margin-top:10px}.pfag img{width:54px;height:54px;border-radius:50%;object-fit:cover;border:2px solid #fff}.pfag div{display:flex;flex-direction:column;font-size:8.5pt}.pfag b{font-size:11pt}.pfagr{margin-left:auto;text-align:right}
+.pflg{font-size:6.8pt;color:#7b879c;margin-top:8px}
+@media print{html:has(body.pvfprinting),body.pvfprinting{background:#fff!important}body.pvfprinting>*:not(#pvfPrint){display:none!important}body.pvfprinting #pvfPrint{position:static;display:block;background:#fff;overflow:visible}body.pvfprinting .pfbar{display:none}body.pvfprinting .pfdoc{padding:0}
+ body.pvfprinting .pfpage{margin:0;box-shadow:none;page-break-after:always;break-after:page;min-height:0}body.pvfprinting .pfpage:last-child{page-break-after:auto}@page{size:A4;margin:0}
+ body.pvfprinting *{-webkit-print-color-adjust:exact;print-color-adjust:exact}}
 </style>
 <script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;{const h=c.closest('table').rows[0].cells[i];c.dataset.l=h?(h.dataset.label||h.textContent):''}}}).observe(document,{childList:true,subtree:true})</script>
 <style>
@@ -470,9 +498,9 @@ table.stack td:nth-child(2){min-width:210px}
 <div class="toast" id="toast" role="status"></div>
 <input type="file" id="fileIn" hidden>
 <div id="login" hidden></div>
-<script>window.CRM_VERSION='202612281805'</script>
+<script>window.CRM_VERSION='202612281812'</script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
-<script src="config.js?v=202612281805"></script>
-<script src="shim.js?v=202612281805"></script>
+<script src="config.js?v=202612281812"></script>
+<script src="shim.js?v=202612281812"></script>
 </body>
 </html>
