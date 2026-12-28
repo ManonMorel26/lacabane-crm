@@ -805,7 +805,7 @@ function extraHTML(c,r){
   if(c==='estimations'&&r.bienId)h+=travauxCard(byId('biens',r.bienId)||{});
   if(c==='estimations'&&r.id){const b=byId('biens',r.bienId)||{};h+=dvfCard({ville:r.ville||b.ville,adresse:r.adresse||b.adresse,type:r.type||b.type,surface:r.surface||b.surface},'est')}
   if(c==='estimations'||c==='mandats')h+=docsSection(c==='estimations'?{contactId:r.contactId||'',bienId:r.bienId||''}:{bienId:r.bienId||''});
-  if(c==='transactions'){h+=relList('Visites du bien par cet acquéreur','visites',S.visites.filter(x=>x.bienId===r.bienId&&(!r.acquereurId||x.acquereurId===r.acquereurId)),{bienId:r.bienId,acquereurId:r.acquereurId},visFmt);h+=docsSection({transactionId:id});}
+  if(c==='transactions'){h+=pieceCard(r);h+=relList('Visites du bien par cet acquéreur','visites',S.visites.filter(x=>x.bienId===r.bienId&&(!r.acquereurId||x.acquereurId===r.acquereurId)),{bienId:r.bienId,acquereurId:r.acquereurId},visFmt);h+=docsSection({transactionId:id});}
   if(c==='avis'&&id)h=avisCard(r)+h;
   if(c==='documents'&&photoUrl(r.assetId)){const im=/^image\//.test(r.mime||'');h+=`<div class="card"><h3>Fichier</h3>${im?`<img src="${photoUrl(r.assetId)}" alt="" style="max-width:100%;border-radius:10px">`:''}<p><a class="btn" href="${photoUrl(r.assetId)}" target="_blank" rel="noopener">Ouvrir ${esc(r.fichier||'le fichier')}</a></p></div>`}
   if(r.maj)h+=`<p class="sub">Créé le ${dfr(r.creeLe)}${r.creePar?' par '+esc(r.creePar):''} · modifié le ${dfr(String(r.maj).slice(0,10))}${r.majPar?' par '+esc(r.majPar):''}</p>`;
@@ -3466,3 +3466,122 @@ const notNom=c=>{const n0=String(c.nom||'').replace(/^notaire\s+/i,'');return/^m
 document.addEventListener('change',e=>{const t=e.target;if(!D||D.c!=='transactions'||!t.name)return;if(t.name==='compDist'||t.name==='acteDist')trDeps();
   const M={notaireVendeur:['notVendTel','notVendMail','notVendAdr'],notaireAcquereur:['notAcqTel','notAcqMail','notAcqAdr']}[t.name];if(!M)return;const c=notaireDe(t.value);if(!c)return;const f=$('#dForm');
   const v=[c.tel||'',c.email||'',[c.adresse,[c.cp,c.ville].filter(Boolean).join(' ')].filter(Boolean).join(', ').replace(/\s+/g,' ')];M.forEach((k,i)=>{if(f.elements[k]&&!f.elements[k].value.trim()&&v[i]){f.elements[k].value=v[i];f.elements[k].classList.add('flash');setTimeout(()=>f.elements[k].classList.remove('flash'),900)}})});
+
+/* ---------- documents de la vente : offre, promesse / compromis, acte (dépôt + lecture du PDF) ---------- */
+const PIECES=[['offre','Offre d\'achat','Offres d\'achat'],['promesse','Promesse / compromis','Compromis'],['acte','Acte authentique','Documents notariés']];
+const PIECE_RX={offre:/offre/i,promesse:/promesse|compromis|avant[- ]contrat/i,acte:/acte|authentique/i};
+function docsPiece(tr,k){if(!tr||!tr.id)return[];const P=PIECES.find(x=>x[0]===k);
+  return S.documents.filter(d=>d.assetId&&d.transactionId===tr.id&&(d.piece===k||(!d.piece&&d.categorie===P[2])||(!d.piece&&!d.categorie&&PIECE_RX[k].test(d.nom||'')))).sort((a,b)=>String(a.creeLe||'').localeCompare(String(b.creeLe||'')))}
+function pieceCard(r){const m=r.bienId&&S.mandats.find(x=>x.bienId===r.bienId);const md=m?docsMandat(m):[];
+  const row=(lab,docs,k)=>`<div class="pcr"><span class="pcl">${esc(lab)}</span><span class="eyes">${docs.map(d=>eyeBtn(d,docs.length>1?dfr(d.creeLe):'')).join('')}</span>${docs.length?'':'<span class="sub">Pas encore déposé</span>'}<span class="g"></span>${k&&canWrite&&assets&&r.id?`<button class="ghost sm" data-tpiece="${k}">${ico('up')} ${docs.length?'Ajouter une version':'Déposer le PDF'}</button>`:''}</div>`;
+  return`<div class="card rel pcard" style="margin-bottom:12px"><h3>Documents de la vente</h3>
+   ${row('Mandat de vente',md,'')}${PIECES.map(([k,l])=>row(l,docsPiece(r,k),k)).join('')}
+   <div class="sub" style="margin-top:8px">${r.id?'En déposant le PDF, la fiche se remplit à partir du document : vous vérifiez avant d\'enregistrer. Rien n\'est remplacé sans votre accord.':'Enregistrez d\'abord la vente pour pouvoir déposer ses documents.'}</div></div>`}
+
+/* lecture */
+const deacc=s=>String(s||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'');
+const MOIS_FR=['janvier','fevrier','mars','avril','mai','juin','juillet','aout','septembre','octobre','novembre','decembre'];
+const NW={un:1,une:1,premier:1,deux:2,trois:3,quatre:4,cinq:5,six:6,sept:7,huit:8,neuf:9,dix:10,onze:11,douze:12,treize:13,quatorze:14,quinze:15,seize:16,vingt:20,trente:30,quarante:40};
+function wnum(s){const t=String(s).toLowerCase().split(/[\s\-]+/).filter(x=>x&&x!=='et');if(!t.length)return NaN;let n=0;for(const w of t){if(!(w in NW))return NaN;n+=NW[w]}return n}
+const NWRX='(?:et|un|une|premier|deux|trois|quatre|cinq|six|sept|huit|neuf|dix|onze|douze|treize|quatorze|quinze|seize|vingt|trente)';
+const MRX='(janvier|fevrier|mars|avril|mai|juin|juillet|aout|septembre|octobre|novembre|decembre)';
+const YRX=`(deux mille(?:[\\s\\-]+${NWRX})*)`;
+function allDates(lo){const out=[],ok=(y,m,d)=>y>2014&&y<2041&&m>0&&m<13&&d>0&&d<32,add=(i,y,m,d)=>{if(ok(y,m,d))out.push({i,iso:`${y}-${pad(m)}-${pad(d)}`})};
+  for(const x of lo.matchAll(/\b(\d{1,2})\s*[\/.\-]\s*(\d{1,2})\s*[\/.\-]\s*(\d{4})\b/g))add(x.index,+x[3],+x[2],+x[1]);
+  for(const x of lo.matchAll(new RegExp(`\\b(\\d{1,2}|1er)\\s+${MRX}\\s+(\\d{4})\\b`,'g')))add(x.index,+x[3],MOIS_FR.indexOf(x[2])+1,parseInt(x[1]));
+  for(const x of lo.matchAll(new RegExp(`\\b((?:${NWRX}[\\s\\-]+){0,3}${NWRX})\\s+${MRX}\\s+${YRX}`,'g')))add(x.index,2000+(wnum(x[3].slice(10))||0),MOIS_FR.indexOf(x[2])+1,wnum(x[1]));
+  for(const x of lo.matchAll(new RegExp(`l['’ ]\\s*an\\s+${YRX}\\s*,?\\s*(?:et\\s+)?le\\s+((?:${NWRX}[\\s\\-]+){0,3}${NWRX})\\s+${MRX}`,'g')))add(x.index,2000+(wnum(x[1].slice(10))||0),MOIS_FR.indexOf(x[3])+1,wnum(x[2]));
+  return out.sort((a,b)=>a.i-b.i)}
+function dateAfter(lo,D,rx,win=250){const g=new RegExp(rx.source,'g');for(const m of lo.matchAll(g)){const a=m.index,b=a+m[0].length+win;const d=D.find(x=>x.i>=a&&x.i<=b);if(d)return d.iso}return''}
+const RX_EUR=/(\d{1,3}(?:[\s.\u00a0\u202f]\d{3})+|\d{4,7})(?:,\d{1,2})?\s*(?:€|euros?\b|eur\b)/;
+function priceAfter(lo,rx,win=180,min=10000){const g=new RegExp(rx.source,'g');for(const m of lo.matchAll(g)){const s=lo.slice(m.index,m.index+m[0].length+win);const p=s.match(RX_EUR);if(p){const v=+p[1].replace(/\D/g,'');if(v>=min)return v}}return''}
+function personsIn(flat){const RX_P=/(Monsieur|Madame|Mademoiselle|M\.|Mme\.?|Mlle\.?)\s+((?:[A-ZÀ-Ÿ][A-ZÀ-Ÿa-zà-ÿ'’\-]+\s+){0,4}[A-ZÀ-Ÿ][A-ZÀ-Ÿa-zà-ÿ'’\-]+)/g;const out=[],seen=new Set(),hits=[...flat.matchAll(RX_P)];
+  hits.forEach((h,k)=>{let words=h[2].split(/\s+/);const cut=words.findIndex(w=>/^(n[ée]e?|demeurant|domicili|[ée]pou|veu|c[ée]libat|agissant|repr[ée]sent|de|du|et|ou|ci|son|sa|ses|aux?|qui|les?|la|vendeurs?|acqu[ée]reurs?|promettants?|b[ée]n[ée]ficiaires?|prix|retrait[ée]e?|profession)$/i.test(w));if(cut>=0)words=words.slice(0,cut);if(!words.length)return;
+    const up=words.filter(w=>w.length>1&&w===w.toUpperCase()),lo=words.filter(w=>!(w.length>1&&w===w.toUpperCase()));if(!up.length&&words.length<2)return;
+    const nom0=up.length?up.join(' '):words[words.length-1],prenom=up.length?lo.join(' '):words.slice(0,-1).join(' ');
+    if(/^(morel|chaudet|chaudet morel|toussaint)$/i.test(norm(nom0)))return;if(/immo|soci[ée]t[ée]|\bsas\b|sarl|notaire|vendeur|acqu[ée]reur|promettant|b[ée]n[ée]ficiaire/i.test(nom0+' '+prenom))return;
+    const key=norm(nom0+' '+prenom);if(seen.has(key))return;seen.add(key);
+    const p={civilite:/^(Monsieur|M\.)/i.test(h[1])?'Monsieur':'Madame',nom:nom0.toUpperCase()===nom0?nom0.charAt(0)+nom0.slice(1).toLowerCase().replace(/([\s\-'’])(\p{L})/gu,(m2,x,y)=>x+y.toUpperCase()):nom0,prenom:capW(prenom)};
+    const end=k+1<hits.length?hits[k+1].index:flat.length,seg=flat.slice(h.index,Math.min(end,h.index+700));
+    const da=seg.match(/(?:demeurant|domicili[ée]e?s?|r[ée]sidant)\s*(?:à|au|aux|:)?\s*([\s\S]{0,200})/i);const aa=da?da[1].match(RX_ADR):null;if(aa){p.adresse=cleanAdr(aa[1]);p.cp=aa[2];p.ville=capW(aa[3].trim())}
+    const tl=seg.match(RX_TEL);if(tl)p.tel=tl[0].replace(/[^\d+]/g,'').replace(/^\+33/,'0').replace(/(\d{2})(?=\d)/g,'$1 ').trim();
+    const ml=seg.match(RX_MAIL);if(ml&&!/lacabane|3gimmo|notaires\.fr/i.test(ml[0]))p.email=ml[0].toLowerCase();
+    out.push({p,i:h.index})});return out}
+function rolesOf(lo,P,dflt){const R=[...lo.matchAll(/ci[- ]apres\s+(?:denomm|design|appel|nomm|qualifi)\w*\s*(?:ensemble\s*)?[«"“'\s]*(?:le|la|les|l['’])\s*['’]?\s*(vendeur|acquereur|promettant|beneficiaire|cedant|cessionnaire|acheteur|proprietaire|offrant)s?/g)];
+  return P.map(x=>{const r=R.find(y=>y.index>x.i&&y.index-x.i<2500);let role=r?(/vendeur|promettant|cedant|proprietaire/.test(r[1])?'v':'a'):'';
+    if(!role){const back=lo.slice(Math.max(0,x.i-250),x.i);const v=Math.max(back.lastIndexOf('vendeur'),back.lastIndexOf('appartenant'),back.lastIndexOf('proprietaire'),back.lastIndexOf('promettant')),a=Math.max(back.lastIndexOf('acquereur'),back.lastIndexOf('soussign'),back.lastIndexOf('acheteur'));role=v>a?'v':a>v?'a':dflt}
+    return Object.assign({role},x)}).filter(x=>x.role)}
+function notairesIn(flat,lo){const out=[];for(const m of flat.matchAll(/(?:Ma[îi]tre|\bMe\.?)\s+((?:[A-ZÀ-Ÿ][A-Za-zÀ-ÿ'’\-]+\s+){0,3}[A-ZÀ-Ÿ][A-Za-zÀ-ÿ'’\-]+)/g)){
+    const around=lo.slice(Math.max(0,m.index-80),m.index+m[0].length+160);if(!/notaire/.test(around))continue;
+    let w=m[1].split(/\s+/);const cut=w.findIndex(x=>/^(notaire|associ|membre|titulaire|soussign|r[ée]dacteur|de|du|et|à|avec|office)/i.test(x));if(cut>=0)w=w.slice(0,cut);if(!w.length)continue;
+    const nom='Maître '+w.map(x=>x===x.toUpperCase()&&x.length>1?x:capW(x)).join(' ');if(out.some(o=>norm(o.nom)===norm(nom)))continue;
+    const ctx=lo.slice(Math.max(0,m.index-220),m.index+m[0].length+220);const v=/vendeur|promettant|cedant/.test(ctx),a=/acquereur|beneficiaire|cessionnaire|acheteur/.test(ctx);
+    out.push({nom,role:v&&!a?'v':a&&!v?'a':''})}
+  out.forEach(o=>{if(!o.role)o.role=out.some(x=>x.role==='v')?'a':'v'});return out}
+function parsePiece(kind,raw){const flat=String(raw||'').replace(/\r/g,'').replace(/\s*\n\s*/g,' ').normalize('NFC'),lo=deacc(flat).toLowerCase(),D=allDates(lo),o={};
+  const signe=()=>{let d='';for(const m of lo.matchAll(/fait\s+(?:a|en)\s+[^,]{1,60}?,?\s+le\b|sign[ee]s?\s+electroniquement\s+le|date\s+de\s+(?:la\s+)?signature\s*:?/g)){const x=D.find(y=>y.i>=m.index&&y.i<=m.index+m[0].length+40);if(x)d=x.iso}
+    if(d)return d;const L=D.filter(x=>!/jusqu|avant le|au plus tard|valable|expir|limite/.test(lo.slice(Math.max(0,x.i-45),x.i)));return L.length?L[L.length-1].iso:''};
+  if(kind==='offre'){o.dateOffre=signe();
+    o.prixOffre=priceAfter(lo,/propos(?:e|ons)\s+(?:d['’ ]\s*acquerir|d['’ ]\s*acheter|la\s+somme|le\s+prix|un\s+prix)|offre\s+d['’ ]\s*achat\s+(?:au\s+prix|pour\s+un\s+montant|d['’ ]\s*un\s+montant|a\s+hauteur)|montant\s+de\s+(?:l['’ ]\s*|mon\s+|notre\s+)offre|pour\s+(?:la|un)\s+(?:somme|montant|prix)\s+(?:global\s+)?de|au\s+prix\s+(?:net\s+vendeur\s+)?de/)}
+  if(kind==='promesse'){const d=signe();if(/promesse\s+unilat/.test(lo))o.datePromesse=d;else if(/compromis|synallagm/.test(lo))o.dateCompromis=d;else o.datePromesse=d;
+    o.prixAccepte=priceAfter(lo,/moyennant\s+(?:le\s+)?prix|prix\s+de\s+vente|prix\s+principal|pour\s+le\s+prix|au\s+prix\s+de/);
+    o.dateSignature=dateAfter(lo,D,/reiteration|reiteree?s?\s+par\s+acte|acte\s+authentique\s+(?:devra|sera|interviendra)|signature\s+de\s+l['’ ]\s*acte\s+authentique/,300);
+    o.datePret=dateAfter(lo,D,/obtention\s+d[eu']\s*(?:l['’ ]\s*)?(?:(?:une?|des|d['’])\s*)?(?:offres?\s+de\s+)?pret|condition\s+suspensive\s+d['’ ]\s*obtention/,500);
+    o.honoraires=priceAfter(lo,/(?:honoraires|commission|remuneration)\s+(?:de\s+|du\s+)?(?:l['’ ]\s*)?(?:agence|agent|intermediaire|mandataire|negociat|3g)/,160,500)}
+  if(kind==='acte'){const a=D.find(x=>/l['’ ]\s*an\s+deux mille/.test(lo.slice(x.i,x.i+20)));o.dateSignature=a?a.iso:signe();
+    o.prixAccepte=priceAfter(lo,/moyennant\s+(?:le\s+)?prix|prix\s+de\s+vente|prix\s+principal|pour\s+le\s+prix|au\s+prix\s+de/)}
+  if(kind!=='acte'){const sans=/sans\s+(?:recours\s+a\s+(?:un|aucun)\s+)?pret|ne\s+pas\s+(?:avoir\s+)?recour\w*\s+a\s+(?:un|aucun)\s+pret|paiement\s+comptant|au\s+moyen\s+de\s+(?:ses|leurs)\s+(?:fonds|deniers)\s+propres/.test(lo);
+    const pm=priceAfter(lo,/(?:pret|emprunt)s?\s+(?:immobilier\s+)?(?:d['’ ]\s*un\s+)?(?:montant\s+)?(?:maximum\s+|principal\s+)?(?:de|d['’ ]\s*un\s+montant)/,120,1000);
+    const t=[];if(pm)t.push('Prêt de '+fmtNum(pm)+' €');else if(sans)t.push('Sans prêt (fonds propres)');if(o.datePret)t.push('obtention au plus tard le '+dfr(o.datePret));if(t.length)o.conditions=t.join(', ')}
+  const P=rolesOf(lo,personsIn(flat),kind==='offre'?'a':'');o.acquereurs=P.filter(x=>x.role==='a').map(x=>x.p);o.vendeurs=P.filter(x=>x.role==='v').map(x=>x.p);
+  for(const L of [o.acquereurs,o.vendeurs]){const w=L.find(p=>p.adresse);if(w)L.forEach(p=>{if(!p.adresse){p.adresse=w.adresse;p.cp=w.cp;p.ville=w.ville}})}
+  const N=notairesIn(flat,lo);const nv=N.find(x=>x.role==='v'),na=N.find(x=>x.role==='a');if(nv)o.notaireVendeur=nv.nom;if(na&&(!nv||na.nom!==nv.nom))o.notaireAcquereur=na.nom;
+  for(const k of Object.keys(o))if(o[k]===''||o[k]==null||(Array.isArray(o[k])&&!o[k].length))delete o[k];return o}
+const fmtNum=v=>String(Math.round(+v)).replace(/\B(?=(\d{3})+(?!\d))/g,'\u202f');
+
+/* dépôt + vérification */
+let PIM=null;
+async function importPiece(kind){if(!canWrite||!assets||!D||D.c!=='transactions'||!D.id)return;const tr=byId('transactions',D.id);if(!tr)return;
+  const files=await pickFiles('application/pdf,image/*',false);const f=files[0];if(!f)return;const P=PIECES.find(x=>x[0]===kind);
+  let docId='';try{toast('Envoi de '+f.name+'…');const r=await assets.upload(f,{type:f.type||'application/pdf'});
+    docId=await put('documents',null,{nom:P[1]+' – '+(lbl('biens',tr.bienId)||f.name.replace(/\.[^.]+$/,'')),categorie:P[2],piece:kind,agent:tr.agent||defAgent(),assetId:r.id,fichier:f.name,mime:r.contentType,taille:r.sizeBytes,transactionId:tr.id,bienId:tr.bienId||''},{log:false})}
+  catch(e){toast(upErr(e));return}
+  let o={},txt='';if(/pdf/i.test(f.type)||/\.pdf$/i.test(f.name)){toast('Lecture du document…');try{txt=await pdfText(f);o=parsePiece(kind,txt)}catch(_){}}
+  if(txt.replace(/\s/g,'').length<80){toast('Document ajouté. Il semble scanné : le texte ne peut pas être lu, complétez la fiche à la main.');openWhenReady('transactions',tr.id);return}
+  const rows=pieceRows(tr,o,kind);if(!rows.length){toast('Document ajouté. Rien de nouveau à reprendre dans la fiche.');openWhenReady('transactions',tr.id);return}
+  PIM={tr,rows,kind,file:f.name};pimShow()}
+function pieceRows(tr,o,kind){const rows=[],fv=(k,v)=>k.startsWith('date')||k==='datePret'?dfr(v):/^prix|honoraires/.test(k)?fmtNum(v)+' €':String(v);
+  const lab={dateOffre:'Date de l\'offre',prixOffre:'Prix de l\'offre',datePromesse:'Date de la promesse',dateCompromis:'Date du compromis',prixAccepte:'Prix de vente accepté',honoraires:'Honoraires de la vente',dateSignature:kind==='acte'?'Date de l\'acte authentique':'Date de l\'acte authentique (prévue)',datePret:'Date limite d\'obtention du prêt',conditions:'Conditions',notaireVendeur:'Notaire du vendeur',notaireAcquereur:'Notaire de l\'acquéreur'};
+  for(const k of Object.keys(lab)){if(o[k]==null)continue;const old=tr[k];if(old!=null&&old!==''&&String(old)===String(o[k]))continue;
+    if(k==='notaireVendeur'||k==='notaireAcquereur'){if(old&&norm(old).includes(norm(o[k]).replace(/^maitre /,'')))continue}
+    rows.push({t:'f',k,label:lab[k],val:o[k],disp:fv(k,o[k]),old:old?fv(k,old):'',on:!old})}
+  if(kind==='acte'&&o.dateSignature&&!tr.dateActe)rows.push({t:'f',k:'dateActe',label:'Vente signée le',val:o.dateSignature,disp:dfr(o.dateSignature),old:'',on:true,hide:1});
+  const roleRow=(list,fk,lb)=>{list.slice(0,4).forEach((p,i)=>{const ex=findContact(p),cur=tr[fk],same=ex&&cur===ex.id;if(same)return;
+    rows.push({t:'c',k:fk,p,ex,label:lb+(list.length>1?' '+(i+1):''),disp:[p.civilite,p.prenom,p.nom].filter(Boolean).join(' '),note:ex?'déjà dans vos contacts':'nouveau contact',old:i===0&&cur?lbl('contacts',cur):'',on:i===0?!cur:!!ex&&false,main:i===0})})};
+  roleRow(o.acquereurs||[],'acquereurId','Acquéreur');roleRow(o.vendeurs||[],'vendeurId','Vendeur');
+  const target=ETAPES.indexOf({offre:'Offre reçue',promesse:'Compromis signé',acte:'Vente réalisée'}[kind]);if(target>ETAPES.indexOf(tr.etape))rows.push({t:'f',k:'etape',label:'Étape',val:ETAPES[target],disp:ETAPES[target],old:tr.etape||'',on:true});
+  return rows}
+function pimShow(){const{rows,kind,file}=PIM;const P=PIECES.find(x=>x[0]===kind);
+  $('#mbox').innerHTML=`<h2>${esc(P[1])} : ce que j'ai lu</h2><p class="sub">Document « ${esc(file)} » ajouté à la vente. Cochez ce que vous voulez reporter dans la fiche. Ce qui est déjà renseigné et diffère du document n'est pas coché : rien n'est remplacé sans votre accord.</p>
+   <div class="pim">${rows.map((r,i)=>r.hide?'':`<label class="pimr${r.old&&!r.on?' diff':''}"><input type="checkbox" data-pim="${i}" ${r.on?'checked':''}><span class="pl">${esc(r.label)}</span><span class="pv">${esc(r.disp)}${r.t==='c'?` <span class="tag ${r.ex?'ok':''}">${esc(r.note)}</span>`:''}${r.old?`<span class="po">Dans la fiche : ${esc(r.old)}</span>`:''}</span></label>`).join('')}</div>
+   <p class="sub" style="margin-top:8px">Pour les personnes, seuls le nom, l'adresse, le téléphone et l'e-mail sont repris (pas de date de naissance ni de situation familiale).</p>
+   <div class="acts" style="justify-content:flex-end;margin-top:14px"><button class="ghost" data-pimok="0">Ne rien reporter</button><button class="pri" data-pimok="1">Reporter dans la fiche</button></div>`;
+  $('#modal').classList.add('on');$('#modal').onclick=null}
+document.addEventListener('click',async e=>{const t=e.target.closest('[data-tpiece]');if(t){e.preventDefault();e.stopPropagation();importPiece(t.dataset.tpiece);return}
+  const b=e.target.closest('[data-pimok]');if(!b||!PIM)return;e.stopPropagation();
+  if(b.dataset.pimok==='0'){$('#modal').classList.remove('on');const id=PIM.tr.id;PIM=null;openWhenReady('transactions',id);return}
+  b.disabled=true;$('#mbox').querySelectorAll('[data-pim]').forEach(c=>{PIM.rows[+c.dataset.pim].on=c.checked});
+  try{await pimSave()}catch(_){toast('Enregistrement impossible');b.disabled=false}},true);
+async function pimSave(){const{tr,rows}=PIM;const up={},ag=tr.agent||defAgent();let nC=0;
+  for(const r of rows){if(!r.on)continue;
+    if(r.t==='f'){up[r.k]=/^prix|honoraires/.test(r.k)?+r.val:r.val;
+      if(r.k==='notaireVendeur'||r.k==='notaireAcquereur'){const c=notaireDe(r.val);const M=r.k==='notaireVendeur'?['notVendTel','notVendMail','notVendAdr']:['notAcqTel','notAcqMail','notAcqAdr'];
+        if(c){const v=[c.tel||'',c.email||'',[c.adresse,[c.cp,c.ville].filter(Boolean).join(' ')].filter(Boolean).join(', ')];M.forEach((k,i)=>{if(v[i]&&!tr[k])up[k]=v[i]})}}
+      continue}
+    const p=r.p,d={civilite:p.civilite||'',nom:p.nom,prenom:p.prenom||'',tel:p.tel||'',email:p.email||'',adresse:p.adresse||'',cp:p.cp||'',ville:p.ville||''};let cid;
+    const cat=r.k==='acquereurId'?'Acquéreur':'Vendeur';
+    if(r.ex){cid=r.ex.id;const u={};for(const k of Object.keys(d))if(d[k]&&!r.ex[k])u[k]=d[k];if(Object.keys(u).length)await put('contacts',cid,u,{log:false})}
+    else{cid=await put('contacts',null,Object.assign(d,{categorie:cat,agent:ag,origine:'',creeLe:today(),notes:'Ajouté depuis '+({offre:'l\'offre d\'achat',promesse:'la promesse / le compromis',acte:'l\'acte authentique'}[PIM.kind])}),{log:false});nC++}
+    if(r.main||!tr[r.k]&&!up[r.k])up[r.k]=cid}
+  if(Object.keys(up).length)await put('transactions',tr.id,up);
+  $('#modal').classList.remove('on');PIM=null;toast('Fiche complétée'+(nC?` · ${nC} contact${nC>1?'s':''} ajouté${nC>1?'s':''}`:''));openWhenReady('transactions',tr.id)}
