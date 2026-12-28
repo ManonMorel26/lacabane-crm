@@ -7,6 +7,8 @@ const DIST_QUI=['Le vendeur','Les vendeurs','L\'acquéreur','Les acquéreurs'];
 const AG=['Manon','Nathalie'];
 const CAT_CONTACT=['Vendeur','Acquéreur','Vendeur et acquéreur','Prospect vendeur','Prospect acquéreur','Estimation','Ancien client','3G IMMO','Notaires','Courtiers','Diagnostiqueurs','Syndics','Artisans','Confrères','Archivé'];
 const ORIGINES=['Site web','Recommandation','Pige DPE','Apport (réseau perso)','Panneau','Portail immobilier','Appel entrant','Prospection téléphonique','Boîtage','Réseau / Dynabuy','Notaire','Réseaux sociaux','Autre'];
+const TYPES_ACQ=['Maison','Appartement','Terrain'];
+const SECTEURS_SUG=['La Baule-Escoublac','La Baule – Centre','La Baule – Les Pins','La Baule – Escoublac','Pornichet','Pornichet – Sainte-Marguerite','Pornichet – Bonne-Source','Le Pouliguen','Batz-sur-Mer','Le Croisic','Guérande','Guérande – Intra-muros','Guérande – Saillé','La Turballe','Piriac-sur-Mer','Mesquer','Mesquer – Quimiac','Saint-Molf','Saint-Lyphard','Saint-André-des-Eaux','Saint-Nazaire','Saint-Nazaire – Centre','Saint-Nazaire – Saint-Marc-sur-Mer','Herbignac','Assérac','La Chapelle-des-Marais','Trignac','Montoir-de-Bretagne','Saint-Brevin-les-Pins'];
 const TYPES_BIEN=['Maison','Appartement','Villa','Longère','Terrain','Immeuble','Local commercial','Autre'];
 const STATUTS_BIEN=['À estimer','Estimé','Mandat à signer','En commercialisation','Sous offre','Compromis signé','Acte authentique prévu','Vendu','Retiré de la vente','Mandat expiré'];
 const HORS_PORTEFEUILLE=['Vendu','Retiré de la vente','Mandat expiré'];
@@ -114,9 +116,9 @@ const E={
    SEP('Commercialisation et suivi vendeur'),F('dateEnLigne','Annonce en ligne depuis le','date'),F('freqPoint','Point vendeur tous les','select',['15 jours','7 jours','21 jours','30 jours']),F('dernierPoint','Dernier point vendeur','date'),F('journal','Journal des échanges avec le vendeur','textarea')]},
  recherches:{one:'prospect acquéreur',un:'un prospect acquéreur',title:'Prospects acquéreurs',icon:'acquereurs',
   fields:[SEP('Acquéreur'),F('contactId','Contact acquéreur','ref','contacts',{req:1}),F('statut','Statut','select',['Actif','En pause','A acheté','Abandonné']),F('agent','Agent responsable','select',AG),F('origine','D\'où vient ce contact ?','select',['',...ORIGINES]),F('origineDetail','Précision sur l\'origine'),
-   SEP('Budget et secteur'),F('budgetMin','Budget minimum (€)','number'),F('budgetMax','Budget maximum (€)','number'),F('villes','Villes souhaitées (séparées par des virgules)','text',null,{w:1}),F('secteurs','Secteurs géographiques','text',null,{w:1}),
-   SEP('Le bien recherché'),F('types','Type(s) de bien','tags',TYPES_BIEN,{w:1}),F('surfaceMin','Surface minimale (m²)','number'),F('piecesMin','Pièces minimum','number'),F('chambresMin','Chambres minimum','number'),
-   F('terrain','Terrain souhaité','select',['Indifférent','Oui']),F('terrainMin','Terrain minimum (m²)','number'),F('exterieur','Extérieur souhaité','select',['Indifférent','Jardin','Terrasse ou balcon','Jardin ou terrasse']),
+   SEP('Budget et secteur'),F('budget','Budget','jauge2',null,{w:1,min:0,max:1500000,step:10000,k1:'budgetMin',k2:'budgetMax',u:'€'}),F('villes','Secteurs recherchés','multi',null,{w:1}),F('secteurs','Précisions sur le secteur (proche mer, quartier…)','text',null,{w:1}),
+   SEP('Le bien recherché'),F('types','Type(s) de bien','tags',TYPES_ACQ,{w:1}),F('surfaceMin','Surface minimale','jauge',null,{w:1,min:0,max:300,step:5,u:'m²'}),F('piecesMin','Pièces minimum','number'),F('chambresMin','Chambres minimum','number'),
+   F('terrain','Terrain souhaité','select',['Indifférent','Oui']),F('terrainMin','Terrain minimum','jauge',null,{w:1,min:0,max:3000,step:50,u:'m²'}),F('exterieur','Extérieur souhaité','select',['Indifférent','Jardin','Terrasse ou balcon','Jardin ou terrasse']),
    F('garage','Garage','select',['Indifférent','Oui']),F('stationnement','Stationnement','select',['Indifférent','Oui']),
    F('indispensables','Critères indispensables','textarea'),F('secondaires','Critères secondaires','textarea'),
    SEP('Projet'),F('delai','Délai d\'acquisition','select',['','Immédiat','Moins de 3 mois','3 à 6 mois','6 à 12 mois','Plus d\'un an']),
@@ -292,9 +294,9 @@ function matchInfo(a,b){
   const ok=[],ko=[],uk=[];const eq=b.equipements||[];
   const crit=(name,cond,known=true)=>{if(!known)uk.push(name);else(cond?ok:ko).push(name)};
   if(n(a.budgetMax)||n(a.budgetMin)){const p=n(b.prix);crit('Budget',(!n(a.budgetMax)||p<=n(a.budgetMax)*1.05)&&(!n(a.budgetMin)||p>=n(a.budgetMin)*0.85),!!p)}
-  const villes=String(a.villes||'').split(/[,;\/]/).map(norm).filter(Boolean);
+  const villes=String(a.villes||'').split(/[,;\/]/).map(x=>norm(x.split(/\s[–-]\s/)[0])).filter(Boolean);
   if(villes.length){const v=norm(b.ville),cp=String(b.cp||'');crit('Ville',villes.some(s=>(v&&(v.includes(s)||s.includes(v)))||(cp&&s===cp)),!!(v||cp))}
-  if((a.types||[]).length)crit('Type',a.types.includes(b.type),!!b.type);
+  if((a.types||[]).length)crit('Type',a.types.includes(b.type)||(a.types.includes('Maison')&&['Villa','Longère'].includes(b.type)),!!b.type);
   if(n(a.surfaceMin))crit('Surface',n(b.surface)>=n(a.surfaceMin),!!n(b.surface));
   if(n(a.piecesMin))crit('Pièces',n(b.pieces)>=n(a.piecesMin),!!n(b.pieces));
   if(n(a.chambresMin))crit('Chambres',n(b.chambres)>=n(a.chambresMin),!!n(b.chambres));
@@ -650,7 +652,11 @@ function fieldHTML(c,f,r){
   if(f.t==='ref'&&f.o==='contacts'&&canWrite)return`<label class="${w}">${lab}<div class="cbo"><input type="text" class="cbq" id="${id}" placeholder="Tapez le début du nom…" autocomplete="off" value="${esc(v&&byId('contacts',v)?cName(byId('contacts',v)):'')}"><select name="${f.k}" hidden tabindex="-1">${refOptions(f.o,v)}</select><div class="cbl" hidden></div></div></label>`;
   if(f.t==='ref')return`<label class="${w}">${lab}<select name="${f.k}" id="${id}" ${dis}>${refOptions(f.o,v)}</select></label>`;
   if(f.t==='refs'){const arr=Array.isArray(v)?v:[];return`<label class="w">${lab}<div class="refs" data-refs="${f.k}" data-col="${f.o}"><input type="hidden" name="${f.k}" value="${esc(JSON.stringify(arr))}">${arr.map(x=>`<span class="rc">${esc(lbl(f.o,x))}<button type="button" data-unref="${esc(x)}" aria-label="Retirer">×</button></span>`).join('')}${canWrite?`<select data-addref="${f.k}" aria-label="Ajouter">${refOptions(f.o,'').replace('<option value="">—</option>','<option value="">+ Ajouter…</option>')}</select>`:''}</div></label>`}
-  if(f.t==='tags'){const arr=Array.isArray(v)?v:(v?[v]:[]);return`<label class="w${f.dep?' dep dep-'+f.dep:''}">${lab}<div class="tags" data-tags="${f.k}"><input type="hidden" name="${f.k}" value="${esc(JSON.stringify(arr))}">${f.o.map(o=>`<button type="button" data-tag="${esc(o)}" aria-pressed="${arr.includes(o)}" ${dis}>${esc(o)}</button>`).join('')}</div></label>`}
+  if(f.t==='tags'){const arr=Array.isArray(v)?v:(v?[v]:[]);return`<label class="w${f.dep?' dep dep-'+f.dep:''}">${lab}<div class="tags" data-tags="${f.k}"><input type="hidden" name="${f.k}" value="${esc(JSON.stringify(arr))}">${[...f.o,...arr.filter(x=>!f.o.includes(x))].map(o=>`<button type="button" data-tag="${esc(o)}" aria-pressed="${arr.includes(o)}" ${dis}>${esc(o)}</button>`).join('')}</div></label>`}
+  if(f.t==='jauge'){const x=n(v),mx=Math.max(f.max,Math.ceil(x/f.step)*f.step);return`<label class="w jg">${lab}<div class="jgw"><input type="range" name="${f.k}" min="${f.min}" max="${mx}" step="${f.step}" value="${x||0}" data-jg="${f.u}" ${dis}><output>${jgTxt(x,f.u)}</output></div></label>`}
+  if(f.t==='jauge2'){const a=n(r[f.k1]),b=n(r[f.k2]),mx=Math.max(f.max,Math.ceil(Math.max(a,b)/f.step)*f.step);return`<label class="w jg">${lab}<div class="jg2" data-jg2="${mx}"><div class="jgt"><i></i></div><input type="range" name="${f.k1}" min="${f.min}" max="${mx}" step="${f.step}" value="${a||0}" aria-label="Budget minimum" ${dis}><input type="range" name="${f.k2}" min="${f.min}" max="${mx}" step="${f.step}" value="${b||mx}" aria-label="Budget maximum" ${dis}></div><output>${jg2Txt(a,b||mx,mx)}</output></label>`}
+  if(f.t==='multi'){const arr=String(v||'').split(/\s*[,;]\s*/).filter(Boolean);const sug=[...new Set([...SECTEURS_SUG,...S.recherches.flatMap(x=>String(x.villes||'').split(/\s*[,;]\s*/)).filter(Boolean)])];
+    return`<label class="w">${lab}<div class="mls" data-mls="${f.k}"><input type="hidden" name="${f.k}" value="${esc(arr.join(', '))}">${arr.map(x=>`<span class="rc">${esc(x)}<button type="button" data-mlrm="${esc(x)}" aria-label="Retirer">×</button></span>`).join('')}${canWrite?`<input class="mlq" list="dl_${f.k}" placeholder="${arr.length?'Ajouter un autre secteur…':'Tapez une commune ou un quartier…'}" autocomplete="off"><datalist id="dl_${f.k}">${sug.filter(x=>!arr.includes(x)).map(x=>`<option value="${esc(x)}">`).join('')}</datalist>`:''}</div></label>`}
   if(f.t==='textarea')return`<label class="w">${lab}<textarea name="${f.k}" id="${id}" ${dis}>${esc(v)}</textarea></label>`;
   return`<label class="${w}">${lab}<input name="${f.k}" id="${id}" type="${f.t==='number'?'number':f.t}" ${f.t==='number'?'step="any" inputmode="decimal"':''} value="${esc(v)}" ${f.ro?'readonly':''} ${dis}></label>`}
 function formHTML(c,r,isNew){
@@ -660,7 +666,10 @@ function formHTML(c,r,isNew){
   return`<form id="dForm" onsubmit="return false">${groups.map((g,i)=>g.l?`<details class="sec" ${isNew||i<2?'open':''}><summary>${esc(g.l)}</summary><div class="in"><div class="form">${g.fs.map(f=>fieldHTML(c,f,r)).join('')}</div></div></details>`:`<div class="card" style="margin-bottom:12px"><div class="form">${g.fs.map(f=>fieldHTML(c,f,r)).join('')}</div></div>`).join('')}</form>`}
 function readForm(c){
   const fm=$('#dForm'),o={};
-  for(const f of E[c].fields){if(f.t==='sep'||f.ro)continue;const e=fm.elements[f.k];if(!e)continue;
+  for(const f of E[c].fields){if(f.t==='sep'||f.ro)continue;
+    if(f.t==='jauge2'){const a=fm.elements[f.k1],b=fm.elements[f.k2];if(a&&b){const lo=+a.value,hi=+b.value;o[f.k1]=lo>0?lo:'';o[f.k2]=hi>=+b.max?'':hi}continue}
+    const e=fm.elements[f.k];if(!e)continue;
+    if(f.t==='jauge'){o[f.k]=+e.value>0?+e.value:'';continue}
     if(f.t==='bool')o[f.k]=e.checked;else if(f.t==='number')o[f.k]=e.value===''?'':+e.value;else if(f.t==='refs'||f.t==='tags'){try{o[f.k]=JSON.parse(e.value)}catch(_){o[f.k]=[]}}else o[f.k]=e.value.trim()}
   return o}
 
@@ -1483,7 +1492,7 @@ function loadLib(src){if(libs[src])return libs[src];libs[src]=new Promise((ok,ko
 const XLSX_URL='https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js',JSPDF_URL='https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js',AUTOT_URL='https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.8.2/jspdf.plugin.autotable.min.js';
 async function saveFile(filename,data){if(!downloads){toast('Téléchargement indisponible dans cette vue');return}try{await downloads.save({filename,data});}catch(e){if(e&&e.code==='declined')return;toast(e&&e.code==='host_unavailable'?'Ouvrez le CRM sur un ordinateur pour enregistrer ce fichier.':'Téléchargement impossible')}}
 const plain=v=>Array.isArray(v)?v.join(', '):typeof v==='boolean'?(v?'oui':''):v??'';
-function exportRows(c,rows){const fs=E[c].fields.filter(f=>f.t!=='sep');return[fs.map(f=>f.l),...rows.map(r=>fs.map(f=>f.t==='ref'?lbl(f.o,r[f.k]):f.t==='refs'?(r[f.k]||[]).map(x=>lbl(f.o,x)).join(', '):f.t==='date'?dfr(r[f.k]):plain(r[f.k])))]}
+function exportRows(c,rows){const fs=E[c].fields.filter(f=>f.t!=='sep').flatMap(f=>f.t==='jauge2'?[F(f.k1,'Budget minimum (€)','number'),F(f.k2,'Budget maximum (€)','number')]:[f]);return[fs.map(f=>f.l),...rows.map(r=>fs.map(f=>f.t==='ref'?lbl(f.o,r[f.k]):f.t==='refs'?(r[f.k]||[]).map(x=>lbl(f.o,x)).join(', '):f.t==='date'?dfr(r[f.k]):plain(r[f.k])))]}
 async function exportXLS(c){try{await loadLib(XLSX_URL)}catch(_){return toast('Module Excel indisponible')}const wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,XLSX.utils.aoa_to_sheet(exportRows(c,rowsOf(c))),E[c].title.slice(0,31));await saveFile(`la-cabane-${c}-${today()}.xlsx`,new Blob([XLSX.write(wb,{type:'array',bookType:'xlsx'})]))}
 async function exportAll(){try{await loadLib(XLSX_URL)}catch(_){return toast('Module Excel indisponible')}const wb=XLSX.utils.book_new();for(const c of Object.keys(E))XLSX.utils.book_append_sheet(wb,XLSX.utils.aoa_to_sheet(exportRows(c,S[c])),E[c].title.slice(0,31));await saveFile(`la-cabane-crm-${today()}.xlsx`,new Blob([XLSX.write(wb,{type:'array',bookType:'xlsx'})]))}
 const strip=h=>{const d=document.createElement('div');d.innerHTML=h;return(d.textContent||'').replace(/\s+/g,' ').trim()};
@@ -3756,3 +3765,21 @@ document.addEventListener('click',async e=>{const t=e.target.closest('[data-anfd
   if(ds.anfcopy){try{await navigator.clipboard.writeText(ANF[ds.anfcopy]||'');toast('Copié')}catch(_){toast('Copie refusée : sélectionnez le texte et copiez-le')}return}
   if(ds.anfregen){if(ANF.dirty&&!await ask('<h2>Rédiger à nouveau ?</h2><p>Vos modifications du texte seront remplacées.</p>','Rédiger à nouveau',false,'Annuler'))return;Object.assign(ANF,anfGen(ANF.d,byId('biens',ANF.bienId)),{dirty:true});render();return}
   if(ds.anfsave){const b=byId('biens',ANF.bienId);if(!b)return;const a=Object.assign({},b.annonce||{},{titre:ANF.titre,texte:ANF.texte,format:'fiche',maj:today()});try{await put('biens',b.id,{annonce:a});ANF.dirty=false;toast('Annonce enregistrée sur la fiche du bien');render()}catch(_){}}});
+
+/* ---------- jauges et secteurs multiples (prospects acquéreurs) ---------- */
+function jgTxt(x,u){x=n(x);return x?(u==='€'?eur(x):nf.format(x)+' '+u)+' minimum':'Indifférent'}
+function jg2Txt(a,b,mx){const f=v=>nf.format(v)+' €';return!a&&b>=mx?'Indifférent':!a?'Jusqu\'à '+f(b):b>=mx?'À partir de '+f(a):f(a)+' – '+f(b)}
+function jg2Paint(box){const[a,b]=box.querySelectorAll('input[type=range]'),mx=+a.max,i=box.querySelector('.jgt i');if(i){i.style.left=(+a.value/mx*100)+'%';i.style.right=(100-+b.value/mx*100)+'%'}const o=box.parentElement.querySelector('output');if(o)o.textContent=jg2Txt(+a.value,+b.value,mx)}
+document.addEventListener('input',e=>{const t=e.target;if(t.dataset&&t.dataset.jg){const o=t.parentElement.querySelector('output');if(o)o.textContent=jgTxt(+t.value,t.dataset.jg);return}
+  const box=t.closest&&t.closest('[data-jg2]');if(box){const[a,b]=box.querySelectorAll('input[type=range]');if(+a.value>+b.value){if(t===a)a.value=b.value;else b.value=a.value}jg2Paint(box)}});
+new MutationObserver(()=>document.querySelectorAll('[data-jg2]:not([data-p])').forEach(b=>{b.dataset.p=1;jg2Paint(b)})).observe(document.body,{childList:true,subtree:true});
+function mlsSet(box,arr){const h=box.querySelector('input[type=hidden]');h.value=arr.join(', ');const k=box.dataset.mls;
+  box.querySelectorAll('.rc').forEach(x=>x.remove());const q=box.querySelector('.mlq');for(const x of arr){const sp=document.createElement('span');sp.className='rc';sp.innerHTML=`${esc(x)}<button type="button" data-mlrm="${esc(x)}" aria-label="Retirer">×</button>`;box.insertBefore(sp,q||null)}
+  if(q){q.value='';q.placeholder='Ajouter un autre secteur…';const dl=box.querySelector('datalist');if(dl)dl.querySelectorAll('option').forEach(o=>o.disabled=arr.includes(o.value))}
+  h.dispatchEvent(new Event('change',{bubbles:true}))}
+const mlsArr=box=>String(box.querySelector('input[type=hidden]').value||'').split(/\s*[,;]\s*/).filter(Boolean);
+function mlsAdd(q){const box=q.closest('[data-mls]');const v=q.value.trim().replace(/\s*,\s*$/,'');if(!v)return;const arr=mlsArr(box);v.split(/\s*[,;]\s*/).filter(Boolean).forEach(x=>{if(!arr.some(y=>norm(y)===norm(x)))arr.push(x)});mlsSet(box,arr)}
+document.addEventListener('keydown',e=>{const q=e.target;if(!q.classList||!q.classList.contains('mlq'))return;if(e.key==='Enter'||e.key===','){e.preventDefault();mlsAdd(q)}else if(e.key==='Backspace'&&!q.value){const box=q.closest('[data-mls]');const arr=mlsArr(box);arr.pop();mlsSet(box,arr)}});
+document.addEventListener('input',e=>{const q=e.target;if(!q.classList||!q.classList.contains('mlq'))return;const box=q.closest('[data-mls]');const opts=[...box.querySelectorAll('datalist option')].map(o=>o.value);if(opts.includes(q.value)||(e.inputType==='insertReplacementText'))mlsAdd(q)});
+document.addEventListener('focusout',e=>{const q=e.target;if(q.classList&&q.classList.contains('mlq')&&q.value.trim())mlsAdd(q)});
+document.addEventListener('click',e=>{const b=e.target.closest('[data-mlrm]');if(!b)return;e.preventDefault();e.stopPropagation();const box=b.closest('[data-mls]');mlsSet(box,mlsArr(box).filter(x=>x!==b.dataset.mlrm))},true);
