@@ -1057,7 +1057,7 @@ function anReaccroche(){const b=byId('biens',AN.bienId);if(!b)return;const acc=a
 function anRelegal(){const b=byId('biens',AN.bienId);if(!b)return;
   for(const[k,lbc]of[['texte',false],['lbcTexte',true]]){const t=AN[k]||'';const i=t.lastIndexOf('\nPrix : ');if(i<0)continue;AN[k]=t.slice(0,i+1)+anLegal(b,lbc);const ta=document.querySelector(`[data-an="${k}"]`);if(ta)ta.value=AN[k]}
   const pw=$('#anWarnP'),lw=$('#anWarnL');for(const[box,k,lbc]of[[pw,'texte',false],[lw,'lbcTexte',true]])if(box){const W=anCheck(AN[k],lbc);box.innerHTML=W.length?`<p class="late" style="margin:6px 0 0">À vérifier : ${esc(W.join(' ; '))}.</p>`:'<p class="sub" style="margin:6px 0 0;color:#2e7d32">Mentions obligatoires présentes.</p>'}}
-function vAnnonces(){
+function vAnnoncesAncien(){
   const biens=S.biens.filter(mine).filter(x=>!['Vendu','Retiré de la vente','Mandat expiré'].includes(x.statut)).sort((x,y)=>String(x.ville||'').localeCompare(String(y.ville||'')));
   if(AN.bienId&&!byId('biens',AN.bienId))AN.bienId='';
   const b=byId('biens',AN.bienId);const sites=(b&&b.annonce&&b.annonce.sites)||{};
@@ -3635,3 +3635,124 @@ async function pimSave(){const{tr,rows}=PIM;const up={},ag=tr.agent||defAgent();
   if(Object.keys(up).length)await put('transactions',tr.id,up);
   const b=byId('biens',tr.bienId);if(b&&vb.length){const nv=[...new Set([...(b.vendeurs||[]),...vb])];if(nv.length!==(b.vendeurs||[]).length)await put('biens',b.id,{vendeurs:nv},{log:false})}
   $('#modal').classList.remove('on');PIM=null;toast('Fiche complétée'+(nC?` · ${nC} contact${nC>1?'s':''} ajouté${nC>1?'s':''}`:''));openWhenReady('transactions',tr.id)}
+
+/* ---------- annonces : rédaction à partir de la fiche descriptive du bien (format fixe) ---------- */
+const ANF={bienId:'',d:null,src:'',titre:'',texte:'',dirty:false};
+const anfV=(d,k)=>String((d||{})[k]??'').replace(/\s+/g,' ').trim(),anfY=(d,k)=>!!(d||{})[k];
+const anfM2=x=>{const s=String(x||'').trim();if(!s)return'';if(/m²|m2/i.test(s))return s.replace(/m2/i,'m²');const v=fiN(s);return v?String(v).replace('.',',')+' m²':s};
+const anfDist=x=>{const s=String(x||'').trim();if(!s)return'';if(/^\d+([.,]\d+)?$/.test(s))return s+' m';return s};
+const anfFem=w=>/^(cuisine|chambre|salle|entr[ée]e|buanderie|v[ée]randa|mezzanine|arri[èe]re|pi[èe]ce|cave|lingerie|suite|biblioth|cellier|chaufferie|d[ée]pendance|grange|terrasse|loggia|piscine|cour|dalle|remise|alc[ôo]ve|souillarde|laverie|annexe)/i.test(w);
+const anfVoy=w=>/^[aeéèêiîouyh]/i.test(w);
+function anfPiece(d,pre){const nom=anfV(d,pre+'_nom');if(!nom)return'';const nm=/^.[A-Z]/.test(nom)?nom:nom.charAt(0).toLowerCase()+nom.slice(1);const s=anfM2(anfV(d,pre+'_surf'));const obs=anfV(d,pre+'_obs');
+  return`${/^\d/.test(nm)?'':anfFem(nm)?'une ':'un '}${nm}${s?' de '+s:''}${obs&&obs.length<=60?' '+(/^[,(]/.test(obs)?obs:'('+obs.charAt(0).toLowerCase()+obs.slice(1)+')'):''}`}
+const ANF_COM=/^(plage|plages|gare|march[ée]|centre|centre-ville|port|commerces?|[ée]coles?|coll[èe]ge|lyc[ée]e|mer|golf|bourg|boulangerie|supermarch[ée]|h[ôo]pital|casino|lac|remparts|marais|for[êe]t|bois|parc|place|mairie|[ée]glise|pharmacie|piste|sentier|promenade|c[ôo]te|baie|avenue|rue|boulevard|route|chemin|all[ée]e|quai|rond-point|voie|front|rivi[èe]re|centre-bourg|zone|m[ée]diath[èe]que|cin[ée]ma|thalasso|thalassoth[ée]rapie|hippodrome|a[ée]rodrome|digue|esplanade|cr[èe]che|n\s?\d|d\s?\d|rn|rd)$/i;
+function anfDe(nm){nm=String(nm).trim();const w=nm.split(/[\s']/)[0];if(/^(la|le|les|l|du|des|de|d)$/i.test(w))return('de '+nm).replace(/^de le /i,'du ').replace(/^de les /i,'des ').replace(/^de de /i,'de ').replace(/^de du /i,'du ').replace(/^de des /i,'des ').replace(/^de d'/i,"d'");
+  if(!ANF_COM.test(w.replace(/-.*/,'')))return(anfVoy(nm)?"d'":'de ')+nm;const l=nm.charAt(0).toLowerCase()+nm.slice(1);
+  if(/^(n|d|rn|rd)\s?\d/i.test(w))return'de la '+nm;if(/s$/i.test(w))return'des '+l;if(anfVoy(l))return"de l'"+l;return(anfFem(l)||/^(plage|gare|mer|place|mairie|[ée]glise|pharmacie|piste|for[êe]t|promenade|c[ôo]te|baie|rue|route|zone|rivi[èe]re|digue|esplanade|cr[èe]che|thalasso|boulangerie|voie|front)/i.test(l)?'de la ':'du ')+l}
+const anfList=a=>a.length<2?(a[0]||''):a.slice(0,-1).join(', ')+' et '+a[a.length-1];
+const ANF_NIV=[['piece_rdc',8,'Au rez-de-chaussée'],['piece_etage1',7,'Au premier étage'],['piece_etage2',5,'Au deuxième étage'],['piece_sous_sol',4,'Au sous-sol'],['piece_dependance',4,'En dépendance'],['piece_autre',4,'']];
+function anfType(d,b){const apt=Object.keys(d||{}).some(k=>/^ap_bien_/.test(k)&&d[k]===true&&k!=='ap_bien_autre_precision');
+  if(apt){const t=anfY(d,'ap_bien_studio')?'studio':anfY(d,'ap_bien_loft')?'loft':anfY(d,'ap_bien_duplex')?'appartement en duplex':'appartement';return{t,fem:false,apt:true}}
+  if(anfY(d,'bien_propriete'))return{t:'propriété',fem:true,apt:false};if(anfY(d,'bien_maison'))return{t:'maison',fem:true,apt:false};
+  const au=anfV(d,'bien_autre');if(au)return{t:au.toLowerCase(),fem:anfFem(au),apt:false};
+  const bt=String((b||{}).type||'bien').toLowerCase();return{t:bt,fem:/^(maison|propri|villa)/.test(bt),apt:bt==='appartement'}}
+function anfGen(d,b){b=b||{};d=d||{};const T=anfType(d,b),e=T.fem?'e':'',il=T.fem?'elle':'il';
+  const adr=fiSplitAdr([anfV(d,'entete_adresse'),anfV(d,'entete_adresse_2'),anfV(d,'entete_adresse_3')].filter(Boolean).join(', '));
+  const villeRaw=adr.ville||b.ville||'';const vb=Object.assign({},b,{ville:villeRaw});const ville=anVille(vb)||capW(villeRaw);const com=anCom(vb);
+  const pieces=fiN(d.carac_nombre_de_pieces)||n(b.pieces),ch=fiN(d.carac_nombre_de_chambres)||n(b.chambres);
+  const surf=fiN(d.surface_habitable)||fiN(d.surface_carrez)||n(b.surface),terr=fiN(d.surface_terrain)||n(b.terrain);
+  const style=['traditionnelle','contemporaine','architecte','charme_ancien','neo_bretonne'].find(k=>anfY(d,'construction_'+k));
+  const styleTxt={traditionnelle:'traditionnelle',contemporaine:'contemporaine',architecte:'d\'architecte',charme_ancien:'de charme',neo_bretonne:'néo-bretonne'}[style]||'';
+  const pp=anfY(d,'construction_plain_pied')||anfY(d,'carac_plain_pied');
+  // titre
+  const atouts=[];if(anfY(d,'vue_vue_mer'))atouts.push('vue mer');if(anfY(d,'exterieurs_oui_9'))atouts.push('piscine');if(!T.apt&&(fiN(d.exterieurs_surface_3)||terr))atouts.push('jardin');if(anfY(d,'exterieurs_oui_2'))atouts.push('terrasse');if(T.apt&&anfY(d,'exterieurs_oui_5'))atouts.push('balcon');if(anfY(d,'stationnement_oui'))atouts.push('garage');
+  const typT=T.apt?(pieces?'Appartement T'+pieces:'Appartement'):(T.t.charAt(0).toUpperCase()+T.t.slice(1))+(pieces?' '+pieces+' pièces':'');
+  const titre=`${typT}${surf?' de '+String(surf).replace('.',',')+' m²':''}${atouts.length?' avec '+anfList(atouts.slice(0,2)):''} – ${ville||'[ville]'}`;
+  // 1. situation
+  const rep=[];const ax=anfV(d,'env_axe');for(let i=1;i<=4;i++){const nm=anfV(d,`repere_${i}_nom`);if(!nm)continue;const ds=anfDist(anfV(d,`repere_${i}_distance`));rep.push((ds?'à '+ds+' ':'proche ')+anfDe(nm))}
+  if(ax){const ds=anfDist(anfV(d,'env_axe_distance'));rep.push((ds?'à '+ds+' ':'proche ')+(/^(rue|avenue|boulevard|bd|route|chemin|allée|allee|quai|rond|voie|n\s?\d|d\s?\d|rn|rd|a\s?\d)/i.test(ax)?anfDe(ax):'de l\'axe '+ax))}
+  const P=[];
+  const det=T.fem?'cette':anfVoy(T.t)?'cet':'ce';
+  let q=`${T.t}${styleTxt?' '+styleTxt:''}${pp&&!T.apt?' de plain-pied':''}`;if(T.apt&&pieces&&T.t==='appartement')q+=' T'+pieces;
+  if(surf)q+=` de ${String(surf).replace('.',',')} m²${T.apt&&fiN(d.surface_carrez)?' (loi Carrez)':' habitables'}`;if(!T.apt&&terr)q+=` sur un terrain de ${nf.format(terr)} m²`;
+  const etg=anfV(d,'etage_appartement');if(T.apt){const et=anfY(d,'config_rdc')?'en rez-de-chaussée':etg?`au ${/^1(er)?$/.test(etg)?'1er':etg.replace(/e?$/,'e').replace(/ee$/,'e')} étage${anfY(d,'config_dernier_etage')?' (dernier étage)':''}`:anfY(d,'config_dernier_etage')?'au dernier étage':'';if(et)q+=' situé '+et+(anfY(d,'ap_communes_ascenseur')?' avec ascenseur':'')}
+  P.push(`Situé${e} à ${ville||'[ville]'}${com?', '+com.split(',').slice(1).join(',').trim():''}${rep.length?', '+anfList(rep):''}, venez découvrir ${det} ${q}.`.replace(/, ,/g,',').replace(/\s+/g,' '));
+  // 2. construction / état
+  const an=anfV(d,'annee_construction')||b.annee,etat=anfY(d,'bien_neuf')?'neuf':anfY(d,'bien_tres_bon_etat')?'en très bon état':anfY(d,'bien_bon_etat')?'en bon état':anfY(d,'bien_a_renover')?'à rénover':'';
+  const mat=['parpaing','brique','pierre','beton_banche','monomur','ossature_bois'].find(k=>anfY(d,'construction_'+k));const matTxt={parpaing:'en parpaing',brique:'en brique',pierre:'en pierre',beton_banche:'en béton banché',monomur:'en monomur',ossature_bois:'à ossature bois'}[mat]||'';
+  const couv=anfY(d,'construction_ardoise')?'sous ardoise':anfY(d,'construction_tuile')?'sous tuile':anfY(d,'construction_zinc')?'avec couverture en zinc':anfY(d,'construction_toit_terrasse')?'en toit-terrasse':'';
+  if(an||etat||matTxt){P.push(`${an?`Construit${e} en ${an}`:`Construit${e}`}${matTxt?' '+matTxt:''}${couv&&!T.apt?' '+couv:''}, ${il} ${etat?(etat==='neuf'?'est neu'+(T.fem?'ve':'f'):etat==='à rénover'?'est à rénover':'est '+etat):'offre de beaux volumes'}.`)}
+  // 3. composition par niveau
+  let lvl=0;for(const[pre,max,lab]of ANF_NIV){const L=[];for(let i=1;i<=max;i++){const x=anfPiece(d,`${pre}_${i}`);if(x)L.push(x)}if(!L.length)continue;lvl++;
+    const l0=pre==='piece_autre'?(anfV(d,'piece_autre_niveau')?'Au '+anfV(d,'piece_autre_niveau').toLowerCase():'Également'):lab;
+    const only=lvl===1&&!ANF_NIV.slice(ANF_NIV.findIndex(x=>x[0]===pre)+1).some(([p2,m2])=>Array.from({length:m2},(_,i)=>anfV(d,`${p2}_${i+1}_nom`)).some(Boolean));
+    P.push(only&&(T.apt||pre==='piece_rdc')?`${T.apt?'L\'appartement':(T.fem?'Elle':'Il')} se compose ${anfVoy(L[0].replace(/^une? /,''))?'d\'':'de '}${anfList(L)}.`.replace('de un ','d\'un ').replace('de une ','d\'une '):`${l0}, nous retrouvons ${anfList(L)}.`)}
+  if(!lvl&&(pieces||ch))P.push(`${T.fem?'Elle':'Il'} offre ${pieces?pieces+' pièces':''}${pieces&&ch?' dont ':''}${ch?ch+' chambre'+(ch>1?'s':''):''}${fiN(d.carac_nb_de_salles_de_bain)?', '+fiN(d.carac_nb_de_salles_de_bain)+' salle'+(fiN(d.carac_nb_de_salles_de_bain)>1?'s':'')+' de bains':''}${fiN(d.carac_nb_de_salles_d_eau)?', '+fiN(d.carac_nb_de_salles_d_eau)+' salle'+(fiN(d.carac_nb_de_salles_d_eau)>1?'s':'')+' d\'eau':''}.`);
+  const pr=[];if(anfY(d,'prestation_cave'))pr.push('une cave');if(anfY(d,'prestation_grenier'))pr.push('un grenier');if(anfY(d,'prestation_combles'))pr.push('des combles aménageables');if(pr.length)P.push(`Vous disposerez également d${pr[0].startsWith('des')?'e ':'\''}${anfList(pr)}.`.replace("d'des","de des").replace('de des','de'));
+  // 4. extérieurs
+  const X=[];const js=anfM2(anfV(d,'exterieurs_surface_3'));const jx=anfV(d,'exterieurs_exposition_3');
+  if(!T.apt&&(js||anfY(d,'terrain_terrain')||anfY(d,'terrain_grand_terrain')||terr)){const car=[anfY(d,'surfaces_clos')?'clos':anfY(d,'surfaces_clos_en_partie')?'en partie clos':'',anfY(d,'surfaces_paysage')?'paysagé':'',anfY(d,'surfaces_arbore')?'arboré':''].filter(Boolean);X.push(`un jardin${js?' de '+js:''}${car.length?' '+anfList(car):''}${jx?' exposé '+jx.toLowerCase():''}`)}
+  if(anfY(d,'exterieurs_oui_2')){const ts=anfM2(anfV(d,'exterieurs_surface')),tx=anfV(d,'exterieurs_exposition');X.push(`${fiN(d.exterieurs_nombre_2)>1?fiN(d.exterieurs_nombre_2)+' terrasses':'une terrasse'}${anfY(d,'exterieurs_couverte')?' couverte':''}${ts?' de '+ts:''}${tx?' exposée '+tx.toLowerCase():''}`)}
+  if(anfY(d,'exterieurs_oui_5')){const bs=anfM2(anfV(d,'exterieurs_surface_2')),bx=anfV(d,'exterieurs_exposition_2');X.push(`${fiN(d.exterieurs_nombre_3)>1?fiN(d.exterieurs_nombre_3)+' balcons':'un balcon'}${bs?' de '+bs:''}${bx?' exposé '+bx.toLowerCase():''}`)}
+  if(anfY(d,'exterieurs_oui_9')){const pc=[anfY(d,'exterieurs_chauffee')?'chauffée':'',anfY(d,'exterieurs_au_sel')?'au sel':''].filter(Boolean);const dim=anfV(d,'exterieurs_dimensions');X.push(`une piscine${pc.length?' '+pc.join(' '):''}${dim?' ('+dim+')':''}`)}
+  if(anfY(d,'exterieurs_oui_4'))X.push(anfY(d,'exterieurs_bioclimatique')?'une pergola bioclimatique':'une pergola');
+  if(anfY(d,'jardin_abri'))X.push('un abri de jardin');if(anfY(d,'exterieurs_oui_6'))X.push('un puits');
+  const ng=fiN(d.stationnement_nombre_de_garages);if(anfY(d,'stationnement_oui')){const gt=anfY(d,'stationnement_attenant')?' attenant':anfY(d,'stationnement_independant')?' indépendant':anfY(d,'stationnement_en_sous_sol')?' en sous-sol':anfY(d,'stationnement_box_ferme')?' (box fermé)':'';X.push(ng>1?ng+' garages'+gt.replace('attenant','attenants').replace('indépendant','indépendants'):'un garage'+gt+(anfY(d,'stationnement_motorisee')?' avec porte motorisée':''))}
+  const pc2=fiN(d.stationnement_nb_de_parkings_couverts),pe=fiN(d.stationnement_nb_de_parkings_exterieurs);if(pc2)X.push(pc2>1?pc2+' places de parking couvertes':'une place de parking couverte');if(pe)X.push(pe>1?pe+' places de stationnement extérieures':'une place de stationnement extérieure');
+  if(X.length)P.push(`${T.apt?'Le bien dispose également':'À l\'extérieur, le bien dispose'} ${anfList(X.map(x=>/^une? /.test(x)?'d\''+x:'de '+x))}.`);
+  if(T.apt){const cm=[anfY(d,'ap_communes_ascenseur')&&!/ascenseur/.test(P.join(' '))?'un ascenseur':'',anfY(d,'ap_communes_local_velos')?'un local vélos':'',anfY(d,'ap_communes_piscine_commune')?'une piscine commune':'',anfY(d,'ap_communes_jardin_commun')||anfY(d,'ap_communes_espaces_verts')?'des espaces verts':'',anfY(d,'ap_communes_gardien_concierge')?'un gardien':''].filter(Boolean);if(cm.length)P.push(`La résidence offre ${anfList(cm)}.`)}
+  // 5. confort / équipements
+  const chf={carac_pompe_a_chaleur:'pompe à chaleur',carac_geothermie:'géothermie',carac_gaz_de_ville:'gaz de ville',carac_gaz_citerne:'gaz (citerne)',carac_fuel:'fioul',carac_electrique_inertie:'radiateurs électriques à inertie',carac_electrique_convecteurs:'convecteurs électriques',carac_granules:'granulés',carac_bois:'bois',carac_solaire:'solaire',carac_chauffage_au_sol:'plancher chauffant',carac_collectif:'chauffage collectif'};
+  const C=[];const ch1=Object.keys(chf).filter(k=>anfY(d,k)).map(k=>chf[k]);if(ch1.length)C.push(/collectif/.test(ch1[0])?ch1.join(', '):'chauffage par '+anfList(ch1));
+  if(anfY(d,'clim_oui')||anfY(d,'clim_reversible')||anfY(d,'carac_climatisation_reversible'))C.push('climatisation'+(anfY(d,'clim_reversible')||anfY(d,'carac_climatisation_reversible')?' réversible':''));
+  const chem=anfY(d,'cheminee_foyer_ferme')?'cheminée avec insert':anfY(d,'cheminee_foyer_ouvert')?'cheminée':anfY(d,'cheminee_poele_bois')?'poêle à bois':anfY(d,'cheminee_poele_granules')?'poêle à granulés':'';if(chem)C.push(chem);
+  const vit=anfY(d,'vitrage_triple')?'triple vitrage':anfY(d,'vitrage_double')?'double vitrage':'';const hu=anfY(d,'huisseries_pvc')?'PVC':anfY(d,'huisseries_alu')?'aluminium':anfY(d,'huisseries_bois')?'bois':'';if(vit||hu)C.push(`menuiseries${hu?' '+hu:''}${vit?' '+vit:''}`);
+  if(anfY(d,'occultation_electriques'))C.push('volets roulants électriques');else if(anfY(d,'occultation_roulants'))C.push('volets roulants');
+  if(anfY(d,'carac_thermodynamique'))C.push('ballon thermodynamique');if(anfY(d,'equip_alarme'))C.push('alarme');if(anfY(d,'fibre_raccorde'))C.push('fibre raccordée');
+  if(C.length)P.push(`Côté confort : ${anfList(C)}.`);
+  const tr=anfV(d,'travaux_recents_detail');if(anfY(d,'travaux_recents_oui')&&tr)P.push(`Travaux récents : ${tr.charAt(0).toLowerCase()+tr.slice(1)}${anfV(d,'travaux_recents_annee')?' ('+anfV(d,'travaux_recents_annee')+')':''}.`);
+  if(anfY(d,'dispo_occupe_locataire')&&anfV(d,'loyer_mensuel'))P.push(`Le bien est actuellement loué ${anfV(d,'loyer_mensuel')} € par mois${anfY(d,'loyer_charges_comprises')?' charges comprises':anfY(d,'loyer_hors_charges')?' hors charges':''}.`);
+  const tf=fiN(d.taxes_taxe_fonciere)||n(b.taxeFonciere);if(tf)P.push(`Taxe foncière : ${anEur(tf)}.`);
+  P.push('N\'hésitez pas à me contacter pour organiser une visite !');
+  const ag=b.agent||defAgent();const sign=(ag==='Nathalie'?'Nathalie Chaudet-Morel':'Manon Morel')+' - Réseau 3G IMMO';
+  // mentions obligatoires
+  const prix=fiN(d.prix_fai)||n(b.prix),hono=fiN(d.honoraires)||(b.prix?honoBien(b):0),net=fiN(d.prix_estime_net_vendeur)||(prix&&hono?prix-hono:0);
+  const dpe=(['a','b','c','d','e','f','g'].find(l=>anfY(d,'diag_dpe_'+l))||'').toUpperCase()||b.dpe||'';const M=[];
+  if(prix)M.push(hono?`Prix : ${anEur(prix)} honoraires inclus, dont ${String(Math.round(hono/(net||prix-hono)*10000)/100).replace('.',',')} % TTC à la charge de l'acquéreur (${anEur(net||prix-hono)} hors honoraires).`:`Prix : ${anEur(prix)}, honoraires à la charge du vendeur.`);else M.push('Prix : [à compléter].');
+  M.push(`Classe énergie : ${dpe||'[à compléter]'} – Classe climat : ${b.ges||'[à compléter]'}.`);
+  if(n(b.coutEnergieMin)&&n(b.coutEnergieMax))M.push(`Dépenses annuelles d'énergie estimées pour un usage standard : entre ${anEur(b.coutEnergieMin)} et ${anEur(b.coutEnergieMax)} par an.`);
+  if(anfY(d,'copro_oui')||T.apt){const lots=anfV(d,'ap_copro_nb_total_de_lots'),chg=fiN(d.ap_copro_charges_annuelles)||n(b.charges);M.push(`Copropriété de ${lots||'[nombre]'} lots, charges annuelles : ${chg?anEur(chg):'[montant]'}${anfY(d,'ap_copro_oui_2')?'. Procédure en cours contre le syndicat des copropriétaires':''}.`)}
+  const ref=String(b.g3mandat||(b.ref||'').replace(/^3G-/,'')||'');if(ref)M.push('Réf. '+ref+'.');
+  return{titre,texte:P.join(' ')+'\n\n'+sign+'\n\n'+M.join('\n')}}
+function anfFindBien(d){const a=fiSplitAdr([anfV(d,'entete_adresse'),anfV(d,'entete_adresse_2'),anfV(d,'entete_adresse_3')].filter(Boolean).join(', '));const k=normTxt(a.adresse);if(!k)return null;
+  const num=(k.match(/^\d+/)||[''])[0],rue=k.replace(/^\d+\s*(bis|ter)?\s*/,'');return S.biens.find(b=>{const x=normTxt(b.adresse);return x&&rue.length>4&&x.includes(rue.slice(0,Math.min(rue.length,18)))&&(!num||x.startsWith(num))})||null}
+async function anfDeposer(){const f=(await pickFiles('application/pdf',false))[0];if(!f)return;toast('Lecture de la fiche…');let d={};
+  try{await loadLib(PDFLIB_URL);const doc=await PDFLib.PDFDocument.load(await f.arrayBuffer(),{ignoreEncryption:true});
+    for(const fl of doc.getForm().getFields()){const k=fl.getName();try{if(typeof fl.isChecked==='function'){let on=false;try{on=fl.isChecked()}catch(_){}if(!on){const v=fl.acroField.dict.get(PDFLib.PDFName.of('V'));on=!!v&&!/^\/?Off$/.test(String(v))}if(on)d[k]=true}else if(typeof fl.getText==='function'){const t=fl.getText();if(t)d[k]=t}}catch(_){}}}catch(_){}
+  if(Object.keys(d).length<3)return toast('Je ne trouve pas de champs remplis dans ce PDF. Déposez la fiche descriptive remplie (PDF du CRM ou rempli sur ordinateur), pas un scan.');
+  const b=(ANF.bienId&&byId('biens',ANF.bienId))||anfFindBien(d);ANF.d=d;ANF.src=f.name;ANF.bienId=b?b.id:'';Object.assign(ANF,anfGen(d,b),{dirty:true});render();toast('Annonce rédigée')}
+function anfLoad(id){const b=byId('biens',id);ANF.bienId=id;ANF.dirty=false;ANF.d=null;ANF.src='';if(!b){ANF.titre=ANF.texte='';return}
+  const m=S.mandats.find(x=>x.bienId===id&&x.fiche&&Object.keys(x.fiche).length);const a=b.annonce||{};
+  if(a.texte&&a.format==='fiche'){ANF.titre=a.titre||'';ANF.texte=a.texte;ANF.src='annonce enregistrée le '+dfr(a.maj);ANF.d=m?m.fiche:null;return}
+  if(m){ANF.d=m.fiche;ANF.src='fiche descriptive enregistrée dans le CRM';Object.assign(ANF,anfGen(m.fiche,b))}else{ANF.titre='';ANF.texte=''}}
+function vAnnonces(){
+  const biens=S.biens.filter(mine).filter(x=>!['Vendu','Retiré de la vente','Mandat expiré'].includes(x.statut)).sort((x,y)=>String(x.ville||'').localeCompare(String(y.ville||'')));
+  const b=ANF.bienId?byId('biens',ANF.bienId):null;
+  const head=pageHead('Annonces','Déposez la fiche descriptive du bien : l\'annonce est rédigée automatiquement, toujours dans le même format.');
+  const dep=`<div class="card anfdep"><div class="anfdz">${canWrite?`<button class="pri" data-anfdep="1">${ico('up')} Déposer la fiche du bien (PDF)</button>`:''}<span class="sub">ou</span><select id="anfBien" aria-label="Bien"><option value="">Choisir un bien déjà enregistré</option>${biens.map(x=>`<option value="${esc(x.id)}" ${x.id===ANF.bienId?'selected':''}>${esc(lbl('biens',x.id))}</option>`).join('')}</select></div>
+   ${ANF.src?`<p class="sub" style="margin:10px 0 0">Rédigée d'après : ${esc(ANF.src)}${b?' · bien : '+esc(lbl('biens',b.id)):ANF.d?' · <span class="late">bien non trouvé dans le CRM : choisissez-le dans la liste pour enregistrer l\'annonce</span>':''}</p>`:''}</div>`;
+  if(!ANF.texte)return head+dep+(ANF.bienId&&!ANF.d?`<div class="card"><p class="sub">Pas de fiche descriptive enregistrée pour ce bien. Déposez sa fiche (PDF) pour rédiger l'annonce.</p></div>`:'');
+  const W=[];if(/\[[^\]]+\]/.test(ANF.texte))W.push('des éléments [entre crochets] sont à compléter');
+  return head+dep+`<div class="card"><div class="form"><label class="w">Titre <span class="sub">${ANF.titre.length} caractères</span><input data-anf="titre" value="${esc(ANF.titre)}"></label>
+    <label class="w">Annonce <span class="sub" id="anfN">${ANF.texte.length} caractères</span><textarea data-anf="texte" style="min-height:440px;line-height:1.55">${esc(ANF.texte)}</textarea></label></div>
+    ${W.length?`<p class="late" style="margin:6px 0 0">À vérifier : ${esc(W.join(' ; '))}.</p>`:''}
+    <div class="acts" style="margin-top:12px"><button class="ghost" data-anfcopy="titre">Copier le titre</button><button class="pri" data-anfcopy="texte">Copier l'annonce</button>${ANF.d?'<button class="ghost" data-anfregen="1">Rédiger à nouveau</button>':''}${b&&canWrite?`<button class="ghost" data-anfsave="1">Enregistrer sur la fiche du bien</button>`:''}<span class="sub" id="anfMsg">${ANF.dirty&&b?'Non enregistrée':''}</span></div></div>`}
+document.addEventListener('input',e=>{const t=e.target;if(!t.dataset||!t.dataset.anf)return;ANF[t.dataset.anf]=t.value;ANF.dirty=true;const m=$('#anfMsg');if(m)m.textContent='Non enregistrée';if(t.dataset.anf==='texte'){const c=$('#anfN');if(c)c.textContent=t.value.length+' caractères'}});
+document.addEventListener('change',e=>{const t=e.target;if(t.id!=='anfBien')return;const v=t.value;
+  if(ANF.d&&ANF.src&&!/enregistr/.test(ANF.src)&&v){const bb=byId('biens',v);ANF.bienId=v;Object.assign(ANF,anfGen(ANF.d,bb),{dirty:true});render();return}
+  if(ANF.dirty&&ANF.bienId){t.value=ANF.bienId;ask('<h2>Changer de bien ?</h2><p>L\'annonce affichée n\'est pas enregistrée et sera perdue.</p>','Changer quand même',true,'Rester').then(ok=>{if(ok){anfLoad(v);render()}});return}anfLoad(v);render()});
+document.addEventListener('click',async e=>{const t=e.target.closest('[data-anfdep],[data-anfcopy],[data-anfsave],[data-anfregen]');if(!t)return;e.preventDefault();const ds=t.dataset;
+  if(ds.anfdep){anfDeposer();return}
+  if(ds.anfcopy){try{await navigator.clipboard.writeText(ANF[ds.anfcopy]||'');toast('Copié')}catch(_){toast('Copie refusée : sélectionnez le texte et copiez-le')}return}
+  if(ds.anfregen){if(ANF.dirty&&!await ask('<h2>Rédiger à nouveau ?</h2><p>Vos modifications du texte seront remplacées.</p>','Rédiger à nouveau',false,'Annuler'))return;Object.assign(ANF,anfGen(ANF.d,byId('biens',ANF.bienId)),{dirty:true});render();return}
+  if(ds.anfsave){const b=byId('biens',ANF.bienId);if(!b)return;const a=Object.assign({},b.annonce||{},{titre:ANF.titre,texte:ANF.texte,format:'fiche',maj:today()});try{await put('biens',b.id,{annonce:a});ANF.dirty=false;toast('Annonce enregistrée sur la fiche du bien');render()}catch(_){}}});
