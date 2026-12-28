@@ -394,6 +394,11 @@ table.stack td:nth-child(2){min-width:210px}
 .hf.act{text-transform:none;letter-spacing:0}
 .nannu{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:12px}.nannu .nb{border:1px solid var(--line);border-radius:12px;padding:12px}
 .ndates div>span.sub{display:block}
+.form label.ck.sw{border:1px solid var(--line);border-radius:12px;padding:12px 16px;font-weight:600;font-size:15px;cursor:pointer;background:var(--card);gap:12px}
+.form label.ck.sw input{appearance:none;-webkit-appearance:none;width:46px!important;height:26px;min-height:26px!important;border-radius:999px;background:light-dark(#D5DCE7,#2A3956);position:relative;cursor:pointer;transition:background .2s;flex:none;margin:0}
+.form label.ck.sw input::after{content:"";position:absolute;top:3px;left:3px;width:20px;height:20px;border-radius:50%;background:#fff;box-shadow:0 1px 3px #0003;transition:left .2s}
+.form label.ck.sw input:checked{background:#1f9d55}.form label.ck.sw input:checked::after{left:23px}
+.form label.ck.sw:has(input:checked){border-color:#1f9d55;background:light-dark(#EAF7EF,#12301F);color:light-dark(#14663A,#8FE0B0)}
 </style>
 <script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;{const h=c.closest('table').rows[0].cells[i];c.dataset.l=h?(h.dataset.label||h.textContent):''}}}).observe(document,{childList:true,subtree:true})</script>
 <style>
@@ -440,9 +445,9 @@ table.stack td:nth-child(2){min-width:210px}
 <div class="toast" id="toast" role="status"></div>
 <input type="file" id="fileIn" hidden>
 <div id="login" hidden></div>
-<script>window.CRM_VERSION='202612281533'</script>
+<script>window.CRM_VERSION='202612281542'</script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
-<script src="config.js?v=202612281533"></script>
-<script src="shim.js?v=202612281533"></script>
+<script src="config.js?v=202612281542"></script>
+<script src="shim.js?v=202612281542"></script>
 </body>
 </html>

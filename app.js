@@ -3,6 +3,7 @@
    La Cabane Immobilière – CRM
    1. Constantes, outils, schémas des rubriques
    ========================================================= */
+const DIST_QUI=['Le vendeur','Les vendeurs','L\'acquéreur','Les acquéreurs'];
 const AG=['Manon','Nathalie'];
 const CAT_CONTACT=['Vendeur','Acquéreur','Vendeur et acquéreur','Prospect vendeur','Prospect acquéreur','Estimation','Ancien client','3G IMMO','Notaires','Courtiers','Diagnostiqueurs','Syndics','Artisans','Confrères','Archivé'];
 const ORIGINES=['Site web','Recommandation','Pige DPE','Apport (réseau perso)','Panneau','Portail immobilier','Appel entrant','Prospection téléphonique','Boîtage','Réseau / Dynabuy','Notaire','Réseaux sociaux','Autre'];
@@ -151,8 +152,13 @@ const E={
  transactions:{one:'transaction',un:'une offre / vente',title:'Offres et ventes',icon:'ventes',
   fields:[SEP('Transaction'),F('bienId','Bien concerné','ref','biens',{req:1}),F('etape','Étape','select',ETAPES_ALL),F('vendeurId','Vendeur','ref','contacts'),F('acquereurId','Acquéreur','ref','contacts'),F('agent','Agent responsable','select',AG),
    SEP('Prix et honoraires'),F('prixAffiche','Prix affiché (€)','number'),F('prixOffre','Prix de l\'offre (€)','number'),F('prixAccepte','Prix de vente accepté (€)','number'),F('honoraires','Honoraires de la vente (€)','number'),F('part3gPct','Part 3G Immo (%)','number',null,{ro:1}),F('part3g','Part reversée au réseau 3G Immo (€)','number',null,{ro:1}),F('commission','Commission nette de l\'agent (€)','number',null,{ro:1}),
-   SEP('Dates'),F('dateOffre','Date de l\'offre','date'),F('dateCompromis','Date de la promesse / du compromis','date'),F('datePret','Date limite d\'obtention du prêt','date'),F('finConditions','Fin des conditions suspensives','date'),F('dateSignature','Signature prévisionnelle de l\'acte','date'),F('dateActe','Acte signé le','date'),
-   SEP('Notaires et conditions'),F('notaireVendeur','Notaire vendeur'),F('notaireAcquereur','Notaire acquéreur'),F('conditions','Conditions suspensives','textarea'),F('commentaires','Commentaires','textarea'),F('partenaires','Partenaires du dossier (notaires, courtier…)','refs','contacts',{w:1}),
+   SEP('Dates'),F('dateOffre','Date de l\'offre','date'),F('datePromesse','Date de la promesse','date'),F('dateCompromis','Date du compromis','date'),
+   SEP('Financement'),F('financementOk','Financement accepté','bool',null,{w:1,sw:1}),
+   SEP('Signature du compromis'),F('compDist','Signature à distance ?','select',['','Non, tout le monde sur place','Oui']),F('compDistQui','Qui sera à distance ?','tags',DIST_QUI,{dep:'compDist'}),
+   SEP('Acte authentique'),F('dateSignature','Date de l\'acte authentique','date'),F('acteDist','Signature à distance ?','select',['','Non, tout le monde sur place','Oui']),F('acteDistQui','Qui sera à distance ?','tags',DIST_QUI,{dep:'acteDist'}),
+   SEP('Notaires'),F('notaireVendeur','Notaire du vendeur','text',null,{w:1}),F('notVendTel','Téléphone'),F('notVendMail','E-mail'),F('notVendAdr','Adresse','text',null,{w:1}),
+   F('notaireAcquereur','Notaire de l\'acquéreur','text',null,{w:1}),F('notAcqTel','Téléphone'),F('notAcqMail','E-mail'),F('notAcqAdr','Adresse','text',null,{w:1}),
+   SEP('Conditions et commentaires'),F('conditions','Conditions suspensives','textarea'),F('commentaires','Commentaires','textarea'),F('partenaires','Partenaires du dossier (notaires, courtier…)','refs','contacts',{w:1}),
    SEP('Commission de recommandation (apporteur)'),F('commRecoA','Apporteur','ref','contacts'),F('commRecoMontant','Montant (€)','number'),F('commRecoStatut','Statut','select',['','À verser','Versée']),F('commRecoDate','Versée le','date')]},
  rdv:{one:'rendez-vous',un:'un rendez-vous',title:'Agenda',icon:'agenda',
   fields:[F('type','Type','select',RDV_TYPES),F('agent','Agent responsable','select',AG),F('typeAutre','Intitulé du rendez-vous (type « Autre »)','text',null,{w:1}),F('date','Date','date',null,{req:1,w:1}),F('heure','Heure de début','time',null,{hh:1}),F('heureFin','Heure de fin','time',null,{hh:1}),
@@ -477,6 +483,7 @@ async function afterSave(c,id,d,old){
   if(c==='biens'&&d.statut==='Vendu'&&!d.dateVente&&!(old&&old.statut==='Vendu'))await put('biens',id,{dateVente:today()},{log:false});
   if(c==='transactions'&&(!old||(old.dateActe||old.dateSignature)!==(d.dateActe||d.dateSignature)||!byId('taches','cad1-'+id)))await giftTasks(id,d);
   if(c==='transactions'&&d.dateActe&&(!old||old.dateActe!==d.dateActe||!byId('taches','avis-t-'+id)))await avisTaskVente(id,d);
+  if(c==='transactions'&&d.financementOk&&!(old&&old.financementOk)&&!d.dateFinancement)await put('transactions',id,{dateFinancement:today()},{log:false});
   if(c==='transactions'&&d.bienId&&d.etape!==(old&&old.etape)){
     const b=byId('biens',d.bienId);const st=ETAPE_TO_BIEN[d.etape];
     if(b&&st&&b.statut!==st){const up={statut:st};if(st==='Vendu'&&!b.dateVente)up.dateVente=d.dateActe||today();await put('biens',b.id,up,{log:false});toast('Statut du bien mis à jour : '+st)}
@@ -634,14 +641,14 @@ function refOptions(c,cur){
   return`<option value="">—</option>`+rows.map(r=>`<option value="${esc(r.id)}" ${r.id===cur?'selected':''}>${esc(LBL[c](r))}</option>`).join('')+(cur&&!byId(c,cur)?`<option value="${esc(cur)}" selected>(supprimé)</option>`:'')}
 function fieldHTML(c,f,r){
   const v=r[f.k]??'',id='f_'+f.k,lab=`<span class="${f.req?'req':''}">${esc(f.l)}</span>`,dis=canWrite?'':'disabled';
-  const w=(f.w||f.t==='textarea'?'w':'')+(f.hh?' hh':'')+(f.vis?' vis':'');
+  const w=(f.w||f.t==='textarea'?'w':'')+(f.hh?' hh':'')+(f.vis?' vis':'')+(f.dep?' dep dep-'+f.dep:'')+(f.sw?' sw':'');
   if(f.t==='bool'){if(f.k==='gcal'&&String(r.id||'').startsWith('rv-'))return'<label class="w sub">Dans l\'agenda via le rendez-vous lié</label>';if(f.k==='gcal'&&(r.gcalId||!mcp))return r.gcalId&&/^https:\/\/www\.google\.com\/calendar\//.test(r.gcalUrl||'')?`<label class="w sub">Dans Google Agenda · <a href="${esc(r.gcalUrl)}" target="_blank" rel="noopener">ouvrir l'événement</a></label>`:'';
     return`<label class="ck ${w}"><input type="checkbox" name="${f.k}" ${v?'checked':''} ${dis}>${esc(f.l)}</label>`}
   if(f.t==='select')return`<label class="${w}">${lab}<select name="${f.k}" id="${id}" ${dis}>${f.o.map(o=>`<option value="${esc(o)}" ${o===v?'selected':''}>${esc(o||'—')}</option>`).join('')}${v&&!f.o.includes(v)?`<option selected>${esc(v)}</option>`:''}</select></label>`;
   if(f.t==='ref'&&f.o==='contacts'&&canWrite)return`<label class="${w}">${lab}<div class="cbo"><input type="text" class="cbq" id="${id}" placeholder="Tapez le début du nom…" autocomplete="off" value="${esc(v&&byId('contacts',v)?cName(byId('contacts',v)):'')}"><select name="${f.k}" hidden tabindex="-1">${refOptions(f.o,v)}</select><div class="cbl" hidden></div></div></label>`;
   if(f.t==='ref')return`<label class="${w}">${lab}<select name="${f.k}" id="${id}" ${dis}>${refOptions(f.o,v)}</select></label>`;
   if(f.t==='refs'){const arr=Array.isArray(v)?v:[];return`<label class="w">${lab}<div class="refs" data-refs="${f.k}" data-col="${f.o}"><input type="hidden" name="${f.k}" value="${esc(JSON.stringify(arr))}">${arr.map(x=>`<span class="rc">${esc(lbl(f.o,x))}<button type="button" data-unref="${esc(x)}" aria-label="Retirer">×</button></span>`).join('')}${canWrite?`<select data-addref="${f.k}" aria-label="Ajouter">${refOptions(f.o,'').replace('<option value="">—</option>','<option value="">+ Ajouter…</option>')}</select>`:''}</div></label>`}
-  if(f.t==='tags'){const arr=Array.isArray(v)?v:(v?[v]:[]);return`<label class="w">${lab}<div class="tags" data-tags="${f.k}"><input type="hidden" name="${f.k}" value="${esc(JSON.stringify(arr))}">${f.o.map(o=>`<button type="button" data-tag="${esc(o)}" aria-pressed="${arr.includes(o)}" ${dis}>${esc(o)}</button>`).join('')}</div></label>`}
+  if(f.t==='tags'){const arr=Array.isArray(v)?v:(v?[v]:[]);return`<label class="w${f.dep?' dep dep-'+f.dep:''}">${lab}<div class="tags" data-tags="${f.k}"><input type="hidden" name="${f.k}" value="${esc(JSON.stringify(arr))}">${f.o.map(o=>`<button type="button" data-tag="${esc(o)}" aria-pressed="${arr.includes(o)}" ${dis}>${esc(o)}</button>`).join('')}</div></label>`}
   if(f.t==='textarea')return`<label class="w">${lab}<textarea name="${f.k}" id="${id}" ${dis}>${esc(v)}</textarea></label>`;
   return`<label class="${w}">${lab}<input name="${f.k}" id="${id}" type="${f.t==='number'?'number':f.t}" ${f.t==='number'?'step="any" inputmode="decimal"':''} value="${esc(v)}" ${f.ro?'readonly':''} ${dis}></label>`}
 function formHTML(c,r,isNew){
@@ -688,6 +695,7 @@ function openRec(c,id,preset){
    <div class="df">${id?`<button class="ghost fa-t" type="button" data-fat="1">Actions ▾</button>`:''}<div class="fa-l">${id?footActions(c,r):''}${id&&canWrite?`<button class="ghost" data-del="1" style="color:var(--red)">Supprimer</button>`:''}</div><span class="sp"></span><button class="ghost" data-close="1">Fermer</button>${canWrite?`<button class="pri" data-save="1">Enregistrer</button>`:''}</div>`;
   dr.classList.add('on');$('#ov').classList.add('on');document.body.style.overflow='hidden';
   if(c==='rdv'){rdvAutre();rdvVis();rdvBiens();if(!id)rdvMajTitre()}
+  if(c==='transactions')trDeps();
   setTimeout(()=>{const f=dr.querySelector('#dForm input:not([readonly]):not([type=checkbox]),#dForm select');if(f&&!id)f.focus()},60)}
 function closeRec(){$('#drawer').classList.remove('on');$('#ov').classList.remove('on');document.body.style.overflow='';D=null}
 function refreshRec(){if(!D||!D.id)return;const r=byId(D.c,D.id);if(!r)return closeRec();D.r=r;const s=$('#dSyn');if(s)s.innerHTML=synHTML(D.c,r);const x=$('#dExtra');if(x)x.innerHTML=extraHTML(D.c,r);const t=$('#dSub');if(t)t.innerHTML=subLine(D.c,r)}
@@ -1935,7 +1943,8 @@ function ventesEnCours(){const T=S.transactions.filter(mine).filter(t=>!VENTE_FI
   const seen=new Set(T.map(t=>t.bienId));
   const B=S.biens.filter(mine).filter(b=>['Sous offre','Compromis signé','Acte authentique prévu'].includes(b.statut)&&!seen.has(b.id));
   return[...T.map(t=>({t,b:byId('biens',t.bienId)})),...B.map(b=>({t:null,b}))].filter(x=>x.b)}
-function notCard(txt,ids){const nm=String(txt||'').trim();const c=(ids||[]).map(id=>byId('contacts',id)).find(Boolean)||(nm?notaireDe(nm):null);
+function notCard(txt,ids,x){const nm=String(txt||'').trim();let c=(ids||[]).map(id=>byId('contacts',id)).find(Boolean)||(nm?notaireDe(nm):null);
+  if(x&&(x.tel||x.email||x.adr)){c=Object.assign({},c||{nom:nm},x.tel?{tel:x.tel}:{},x.email?{email:x.email}:{},x.adr?{adresse:x.adr,cp:'',ville:''}:{})}
   if(!nm&&!c)return'<div class="sub late">Notaire à renseigner</div>';
   return`<div><b>${esc(nm||cName(c))}</b>${c&&nm&&!norm(nm).includes(norm(c.nom))?' <span class="sub">('+esc(cName(c))+')</span>':''}${c?coordLines(c):''}</div>`}
 function coordLines(c){const tel=c.tel?`<a href="tel:${esc(telHref(c.tel))}">${esc(c.tel)}</a>`:'<span class="sub late">tél. manquant</span>';const mail=c.email?`<a href="mailto:${esc(c.email)}">${esc(c.email)}</a>`:'<span class="sub late">e-mail manquant</span>';
@@ -1951,10 +1960,10 @@ function vNotaires(){const L=ventesEnCours().sort((x,y)=>String((x.t&&(x.t.dateS
     const etape=t?tt.etape:b.statut;const dates=[tt.dateOffre?'Offre acceptée le '+dfr(tt.dateOffre):pv.dateOffre?'Offre acceptée le '+dfr(pv.dateOffre):''].filter(Boolean);
     return`<div class="card ncard"><div class="nh">${bTag(b.id,true)}<span style="flex:1"></span>${tag(etape)}</div>
      ${dates.length?`<div class="sub" style="margin:6px 0 0">${esc(dates.join(' · '))}</div>`:''}
-     <div class="ndates">${[['Promesse de vente',tt.dateCompromis||pv.datePromesse,ag.promesse],['Obtention du prêt',tt.datePret||pv.datePret||tt.finConditions,null],['Acte authentique',tt.dateActe||tt.dateSignature||pv.dateActe,ag.acte]].map(([l,d0,A])=>{const d=d0||(A&&A.date);const autres=A?A.toutes.filter(x=>x!==d):[];return`<div><span class="sub">${l}</span>${d?`<b class="${d<today()&&l!=='Promesse de vente'&&!tt.dateActe?'late':''}">${dfr(d)}</b>${!d0&&A?`<span class="sub" style="font-size:11px">d'après l'agenda${A.heure?' · '+esc(A.heure):''}</span>`:''}${autres.length?`<span class="sub late" style="font-size:11px">autre date dans l'agenda : ${autres.map(dfr).join(', ')}</span>`:''}`:'<span class="late" style="font-weight:600">à renseigner</span>'}</div>`}).join('')}</div>
+     <div class="ndates">${[['Promesse / compromis',tt.dateCompromis||tt.datePromesse||pv.datePromesse,ag.promesse],['Financement',null,null],['Acte authentique',tt.dateActe||tt.dateSignature||pv.dateActe,ag.acte]].map(([l,d0,A])=>{if(l==='Financement')return`<div><span class="sub">Financement</span>${tt.financementOk?'<b>Accepté ✓</b>':(tt.datePret||pv.datePret)?`<b>en attente</b><span class="sub" style="font-size:11px">limite le ${dfr(tt.datePret||pv.datePret)}</span>`:'<span class="late" style="font-weight:600">en attente</span>'}</div>`;const d=d0||(A&&A.date);const dist=l==='Acte authentique'?tt.acteDist:l.startsWith('Promesse')?tt.compDist:'';const qui=l==='Acte authentique'?tt.acteDistQui:tt.compDistQui;const autres=A?A.toutes.filter(x=>x!==d):[];return`<div><span class="sub">${l}</span>${d?`<b class="${d<today()&&l!=='Promesse de vente'&&!tt.dateActe?'late':''}">${dfr(d)}</b>${!d0&&A?`<span class="sub" style="font-size:11px">d'après l'agenda${A.heure?' · '+esc(A.heure):''}</span>`:''}${autres.length?`<span class="sub late" style="font-size:11px">autre date dans l'agenda : ${autres.map(dfr).join(', ')}</span>`:''}`:'<span class="late" style="font-weight:600">à renseigner</span>'}${dist==='Oui'?`<span class="sub" style="font-size:11px">à distance : ${esc((qui||[]).join(', ')||'à préciser')}</span>`:dist?'<span class="sub" style="font-size:11px">tous sur place</span>':''}</div>`}).join('')}</div>
      <div class="nprix"><div><span class="sub">Prix FAI</span><b>${fai?eur(fai):'–'}</b></div><div><span class="sub">Honoraires${chargeV?' (vendeur)':''}</span><b>${hono?eur(hono):'–'}</b></div><div><span class="sub">Net vendeur</span><b>${fai?eur(net):'–'}</b></div></div>
-     <div class="ngrid">${partyBlock('Vendeur'+((b.vendeurs||[]).length>1?'s':''),vend)}<div class="nb"><div class="nt">Notaire du vendeur</div>${notCard(tt.notaireVendeur||pv.notVend||ag.notaire,[])}</div>
-      ${partyBlock('Acquéreur'+(acq.filter(Boolean).length>1?'s':''),acq)}<div class="nb"><div class="nt">Notaire de l'acquéreur</div>${notCard(tt.notaireAcquereur||pv.notAcq,[])}</div></div>
+     <div class="ngrid">${partyBlock('Vendeur'+((b.vendeurs||[]).length>1?'s':''),vend)}<div class="nb"><div class="nt">Notaire du vendeur</div>${notCard(tt.notaireVendeur||pv.notVend||ag.notaire,[],{tel:tt.notVendTel,email:tt.notVendMail,adr:tt.notVendAdr})}</div>
+      ${partyBlock('Acquéreur'+(acq.filter(Boolean).length>1?'s':''),acq)}<div class="nb"><div class="nt">Notaire de l'acquéreur</div>${notCard(tt.notaireAcquereur||pv.notAcq,[],{tel:tt.notAcqTel,email:tt.notAcqMail,adr:tt.notAcqAdr})}</div></div>
      <div class="acts" style="margin-top:10px;gap:8px">${t?`<button class="ghost sm" data-open="transactions" data-id="${esc(t.id)}">Compléter la vente</button>`:canWrite?`<button class="ghost sm" data-new="transactions" data-preset="${esc(JSON.stringify({bienId:b.id,etape:b.statut==='Sous offre'?'Offre acceptée':'Compromis signé',vendeurId:(b.vendeurs||[])[0]||'',prixAffiche:n(b.prix)||'',agent:b.agent||''}))}">Compléter la vente</button>`:''}<button class="ghost sm" data-open="biens" data-id="${esc(b.id)}">Fiche du bien</button><button class="ghost sm" data-notcopy="${esc(b.id)}|${esc(t?t.id:'')}">Copier les coordonnées</button></div></div>`}).join('');
   return pageHead('Notaires','Ventes en cours : coordonnées des vendeurs, des acquéreurs et de leurs notaires, prix FAI et net vendeur.')
    +(L.length?`<div class="nlist">${cards}</div>`:'<div class="empty">Aucune vente en cours. Les biens « Sous offre », « Compromis signé » ou « Acte authentique prévu » apparaissent ici.</div>')
@@ -3448,3 +3457,12 @@ function datesAgendaVente(b){const V=[...(b.vendeurs||[])].map(id=>byId('contact
 function annuaireNotaires(){const N=S.contacts.filter(estNotaire).sort(byNom);
   return`<div class="card" style="margin-top:22px"><h3>Annuaire des notaires <span class="sub" style="font:500 13px Montserrat">${N.length||''}</span>${canWrite?`<button class="more" data-new="contacts" data-preset='${esc(JSON.stringify({categorie:'Notaires'}))}'>+ Ajouter un notaire</button>`:''}</h3>
    ${N.length?`<div class="nannu">${N.map(c=>`<div class="nb"><div class="b" data-open="contacts" data-id="${esc(c.id)}" style="cursor:pointer">${esc((c.civilite?c.civilite+' ':'')+cName(c))}</div>${coordLines(c)}</div>`).join('')}</div>`:'<div class="sub">Aucun notaire dans vos contacts : ajoutez-les avec la catégorie « Notaires ».</div>'}</div>`}
+
+/* vente : « à distance » et coordonnées des notaires */
+function trDeps(){const f=$('#dForm');if(!f)return;['compDist','acteDist'].forEach(k=>{const v=f.elements[k]&&f.elements[k].value;f.querySelectorAll('label.dep-'+k).forEach(l=>l.hidden=v!=='Oui')});
+  ['notaireVendeur','notaireAcquereur'].forEach(k=>{const i=f.elements[k];if(!i||i.list)return;let dl=document.getElementById('dlNot');if(!dl){dl=document.createElement('datalist');dl.id='dlNot';document.body.appendChild(dl)}
+    dl.innerHTML=S.contacts.filter(estNotaire).sort(byNom).map(c=>`<option value="${esc(notNom(c))}">`).join('');i.setAttribute('list','dlNot')})}
+const notNom=c=>{const n0=String(c.nom||'').replace(/^notaire\s+/i,'');return/^ma[iî]tre/i.test(n0)?n0:'Maître '+[c.prenom,n0].filter(Boolean).join(' ')};
+document.addEventListener('change',e=>{const t=e.target;if(!D||D.c!=='transactions'||!t.name)return;if(t.name==='compDist'||t.name==='acteDist')trDeps();
+  const M={notaireVendeur:['notVendTel','notVendMail','notVendAdr'],notaireAcquereur:['notAcqTel','notAcqMail','notAcqAdr']}[t.name];if(!M)return;const c=notaireDe(t.value);if(!c)return;const f=$('#dForm');
+  const v=[c.tel||'',c.email||'',[c.adresse,[c.cp,c.ville].filter(Boolean).join(' ')].filter(Boolean).join(', ').replace(/\s+/g,' ')];M.forEach((k,i)=>{if(f.elements[k]&&!f.elements[k].value.trim()&&v[i]){f.elements[k].value=v[i];f.elements[k].classList.add('flash');setTimeout(()=>f.elements[k].classList.remove('flash'),900)}})});
