@@ -29,6 +29,7 @@ const PRIOS=['Haute','Normale','Basse'];
 const DOC_CATS=['Mandats','Diagnostics','Copropriété','Plans','Fiches générées','Titres de propriété','Avis de valeur','Comptes rendus de visite','Offres d\'achat','Compromis','Documents notariés','Documents acquéreurs','Documents vendeurs','Autre'];
 const ACT_TYPES=['Appel entrant','Prospection téléphonique','Demande d\'estimation','Recommandation','Panneau','Portail immobilier','Site web','Pige DPE','Boîtage','Réseau / Dynabuy','Porte-à-porte','Autre'];
 const ACT_RES=['À relancer','Rendez-vous obtenu','Estimation obtenue','Mandat obtenu','Pas intéressé','Sans réponse'];
+const SITU_FAM=['','Célibataire','Marié(e)','Pacsé(e)','Divorcé(e)','Veuf / veuve','En concubinage'];
 const CIVILITES=['','Monsieur','Madame','Monsieur et Madame','Madame et Monsieur','Mesdames','Messieurs'];
 const ECHANGES=['Appel','E-mail','SMS','Rendez-vous','Visite','Courrier','Note'];
 const DEF_REG={sigNom:'',sigTel:'',sigEmail:'contact@lacabane-immo.com',lienGoogle:'',lienImmodvisor:'',depart:'',objMandats:0,objVentes:0,objEstimations:0,regime:'micro',part3g:0,tauxTva:20,cv:5,taux:25.6,seuil:83600,tva:37500,objectif:0,mention:'',acreFin:'',acrePct:25};
@@ -99,6 +100,7 @@ const E={
  contacts:{one:'contact',un:'un contact',title:'Contacts',icon:'contacts',
   fields:[SEP('Identité'),F('civilite','Civilité','select',CIVILITES),F('nom','Nom','text',null,{req:1}),F('prenom','Prénom'),F('suffixe','Suffixe'),F('categorie','Catégorie','select',CAT_CONTACT),F('agent','Agent responsable','select',AG),F('specialite','Spécialité (partenaires)'),F('secteur','Secteur (partenaires)'),
    F('tel','Téléphone','tel'),F('email','E-mail','email'),F('adresse','Adresse postale','text',null,{w:1}),F('cp','Code postal'),F('ville','Ville'),
+   SEP('État civil (vendeurs et acquéreurs, pour le notaire)'),F('dateNaissance','Date de naissance','date'),F('lieuNaissance','Lieu de naissance'),F('situationFamiliale','Situation familiale','select',SITU_FAM),F('regimeMatrimonial','Régime matrimonial / PACS'),F('profession','Profession','text',null,{w:1}),
    SEP('Suivi'),F('origine','Origine du contact','select',['',...ORIGINES]),F('recommandePar','Recommandé par (apporteur ou partenaire)','ref','contacts'),F('partenaires','Partenaires du dossier (notaire, courtier…)','refs','contacts',{w:1}),F('relance','Prochaine relance','date'),F('dernierContact','Dernier contact','date'),F('creeLe','Date de création','date',null,{ro:1}),
    SEP('Avis clients'),F('avisDemande','Demande d\'avis envoyée le','date'),F('avisLaisse','Avis laissé','bool'),F('rgpd','A accepté d\'être recontacté (RGPD)','bool',null,{w:1}),F('notes','Notes et commentaires','textarea')]},
  biens:{one:'bien',un:'un bien',title:'Biens immobiliers',icon:'biens',
@@ -150,10 +152,10 @@ const E={
    F('pieceRecue','Pièce d\'identité reçue','bool'),F('pieceType','Pièce d\'identité','select',['','Carte nationale d\'identité','Passeport','Permis de conduire','Titre de séjour']),F('pieceNumero','N° de la pièce'),F('pieceDate','Délivrée le','date'),F('coVisiteurs','Autre(s) visiteur(s)','text'),
    SEP('Compte rendu'),F('interet','Intérêt de l\'acquéreur (chaud = très intéressé, tiède = intéressé, froid = pas intéressé)','select',INTERETS),F('prixEvoque','Prix évoqué (€)','number'),F('relance','Relance prévue le','date'),F('positifs','Points positifs','textarea'),F('negatifs','Points négatifs','textarea'),F('commentaires','Commentaires','textarea'),F('suite','Suite à donner','text',null,{w:1}),F('dictee','Compte rendu dicté (texte brut)','textarea')]},
  transactions:{one:'transaction',un:'une offre / vente',title:'Offres et ventes',icon:'ventes',
-  fields:[SEP('Transaction'),F('bienId','Bien concerné','ref','biens',{req:1}),F('etape','Étape','select',ETAPES_ALL),F('vendeurId','Vendeur','ref','contacts'),F('acquereurId','Acquéreur','ref','contacts'),F('agent','Agent responsable','select',AG),
+  fields:[SEP('Transaction'),F('bienId','Bien concerné','ref','biens',{req:1}),F('etape','Étape','select',ETAPES_ALL),F('vendeurId','Vendeur','ref','contacts'),F('acquereurId','Acquéreur','ref','contacts'),F('coAcquereurs','Autre(s) acquéreur(s)','refs','contacts',{w:1}),F('agent','Agent responsable','select',AG),
    SEP('Prix et honoraires'),F('prixAffiche','Prix affiché (€)','number'),F('prixOffre','Prix de l\'offre (€)','number'),F('prixAccepte','Prix de vente accepté (€)','number'),F('honoraires','Honoraires de la vente (€)','number'),F('part3gPct','Part 3G Immo (%)','number',null,{ro:1}),F('part3g','Part reversée au réseau 3G Immo (€)','number',null,{ro:1}),F('commission','Commission nette de l\'agent (€)','number',null,{ro:1}),
    SEP('Dates'),F('dateOffre','Date de l\'offre','date'),F('datePromesse','Date de la promesse','date'),F('dateCompromis','Date du compromis','date'),
-   SEP('Financement'),F('financementOk','Financement accepté','bool',null,{w:1,sw:1}),
+   SEP('Financement de l\'acquéreur'),F('apportPerso','Apport personnel (€)','number'),F('montantPret','Emprunt (€)','number'),F('dureePret','Durée du prêt (années)','number'),F('tauxPret','Taux maximum (%)','number'),F('financementOk','Financement accepté','bool',null,{w:1,sw:1}),
    SEP('Signature du compromis'),F('compDist','Signature à distance ?','select',['','Non, tout le monde sur place','Oui']),F('compDistQui','Qui sera à distance ?','tags',DIST_QUI,{dep:'compDist'}),
    SEP('Acte authentique'),F('dateSignature','Date de l\'acte authentique','date'),F('acteDist','Signature à distance ?','select',['','Non, tout le monde sur place','Oui']),F('acteDistQui','Qui sera à distance ?','tags',DIST_QUI,{dep:'acteDist'}),
    SEP('Notaires'),F('notaireVendeur','Notaire du vendeur','text',null,{w:1}),F('notVendTel','Téléphone'),F('notVendMail','E-mail'),F('notVendAdr','Adresse','text',null,{w:1}),
@@ -1976,11 +1978,11 @@ function notairesTexte(b,t){const tt=t||{},pv=b.promesse||{};const fai=n(tt.prix
 /* ---------- mail au notaire : préparation de la promesse / du compromis de vente ---------- */
 let PV=null;
 const pvCiv=c=>c?((c.civilite?c.civilite+' ':'')+[c.prenom,c.nom].filter(Boolean).join(' ')).trim()||cName(c):'';
-function pvParty(c){return c?[pvCiv(c),c.tel,c.email,[c.adresse,c.cp,c.ville].filter(Boolean).join(' ')].filter(Boolean).join(' – '):''}
+function pvParty(c){if(!c)return'';const nee=c.civilite==='Madame'?'née':'né';return[pvCiv(c),c.dateNaissance||c.lieuNaissance?`${nee}${c.dateNaissance?' le '+dfr(c.dateNaissance):''}${c.lieuNaissance?' à '+c.lieuNaissance:''}`:'',[c.situationFamiliale,c.regimeMatrimonial].filter(Boolean).join(', '),c.profession,c.tel,c.email,[c.adresse,c.cp,c.ville].filter(Boolean).join(' ')].filter(Boolean).join(' – ')}
 function pvInit(b){const T=S.transactions.filter(t=>t.bienId===b.id).sort((x,y)=>String(y.dateOffre||y.creeLe||'').localeCompare(String(x.dateOffre||x.creeLe||'')))[0]||{};
   const N=notairesDe(Object.assign({bienId:b.id},T));const sv=b.promesse||{};const prix=n(T.prixAccepte)||n(T.prixOffre)||n(b.prix);const hono=n(T.honoraires)||honoBien(Object.assign({},b,{prix}));
-  return Object.assign({not:N[0]?N[0].id:'',notAutre:'',notAcq:T.notaireAcquereur||'',notVend:T.notaireVendeur||'',acq1:T.acquereurId||'',acq2:'',prix:prix||'',hono:hono||'',honoCharge:'acquéreur',
-    depot:'',financement:'Prêt',pret:'',duree:'',taux:'',apport:'',datePret:T.datePret||T.finConditions||'',dateOffre:T.dateOffre||'',datePromesse:T.dateCompromis||'',dateActe:T.dateSignature||'',mobilier:'',valMobilier:'',autresCond:T.conditions||'',obs:''},sv,{docs:null})}
+  return Object.assign({not:N[0]?N[0].id:'',notAutre:'',notAcq:T.notaireAcquereur||'',notVend:T.notaireVendeur||'',acq1:T.acquereurId||'',acq2:(T.coAcquereurs||[])[0]||'',prix:prix||'',hono:hono||'',honoCharge:'acquéreur',
+    depot:'',financement:T.montantPret===0?'Comptant':'Prêt',pret:T.montantPret||'',duree:T.dureePret||'',taux:T.tauxPret||'',apport:T.apportPerso||'',datePret:T.datePret||T.finConditions||'',dateOffre:T.dateOffre||'',datePromesse:T.dateCompromis||'',dateActe:T.dateSignature||'',mobilier:'',valMobilier:'',autresCond:T.conditions||'',obs:''},sv,{docs:null})}
 function pvMail(b){const p=PV,ag=b.agent||defAgent();const V=(b.vendeurs||[]).map(id=>byId('contacts',id)).filter(Boolean),A=[p.acq1,p.acq2].filter(Boolean).map(id=>byId('contacts',id)).filter(Boolean);
   const nt=byId('contacts',p.not);const adr=[b.adresse,[b.cp,b.ville].filter(Boolean).join(' ')].filter(Boolean).join(', ')||'[adresse du bien]';
   const prix=n(p.prix),hono=n(p.hono),net=p.honoCharge==='acquéreur'?prix-hono:prix;const e=v=>v?eur(v):'[à compléter]';const d=v=>v?dfr(v):'[à compléter]';
@@ -3486,7 +3488,7 @@ function wnum(s){const t=String(s).toLowerCase().split(/[\s\-]+/).filter(x=>x&&x
 const NWRX='(?:et|un|une|premier|deux|trois|quatre|cinq|six|sept|huit|neuf|dix|onze|douze|treize|quatorze|quinze|seize|vingt|trente)';
 const MRX='(janvier|fevrier|mars|avril|mai|juin|juillet|aout|septembre|octobre|novembre|decembre)';
 const YRX=`(deux mille(?:[\\s\\-]+${NWRX})*)`;
-function allDates(lo){const out=[],ok=(y,m,d)=>y>2014&&y<2041&&m>0&&m<13&&d>0&&d<32,add=(i,y,m,d)=>{if(ok(y,m,d))out.push({i,iso:`${y}-${pad(m)}-${pad(d)}`})};
+function allDates(lo,y0=2015,y1=2040){const out=[],ok=(y,m,d)=>y>=y0&&y<=y1&&m>0&&m<13&&d>0&&d<32,add=(i,y,m,d)=>{if(ok(y,m,d))out.push({i,iso:`${y}-${pad(m)}-${pad(d)}`})};
   for(const x of lo.matchAll(/\b(\d{1,2})\s*[\/.\-]\s*(\d{1,2})\s*[\/.\-]\s*(\d{4})\b/g))add(x.index,+x[3],+x[2],+x[1]);
   for(const x of lo.matchAll(new RegExp(`\\b(\\d{1,2}|1er)\\s+${MRX}\\s+(\\d{4})\\b`,'g')))add(x.index,+x[3],MOIS_FR.indexOf(x[2])+1,parseInt(x[1]));
   for(const x of lo.matchAll(new RegExp(`\\b((?:${NWRX}[\\s\\-]+){0,3}${NWRX})\\s+${MRX}\\s+${YRX}`,'g')))add(x.index,2000+(wnum(x[3].slice(10))||0),MOIS_FR.indexOf(x[2])+1,wnum(x[1]));
@@ -3506,7 +3508,17 @@ function personsIn(flat){const RX_P=/(Monsieur|Madame|Mademoiselle|M\.|Mme\.?|Ml
     const da=seg.match(/(?:demeurant|domicili[ée]e?s?|r[ée]sidant)\s*(?:à|au|aux|:)?\s*([\s\S]{0,200})/i);const aa=da?da[1].match(RX_ADR):null;if(aa){p.adresse=cleanAdr(aa[1]);p.cp=aa[2];p.ville=capW(aa[3].trim())}
     const tl=seg.match(RX_TEL);if(tl)p.tel=tl[0].replace(/[^\d+]/g,'').replace(/^\+33/,'0').replace(/(\d{2})(?=\d)/g,'$1 ').trim();
     const ml=seg.match(RX_MAIL);if(ml&&!/lacabane|3gimmo|notaires\.fr/i.test(ml[0]))p.email=ml[0].toLowerCase();
+    const lw=words[words.length-1],ne=seg.indexOf(lw)+lw.length;Object.assign(p,etatCivil(seg,ne));
     out.push({p,i:h.index})});return out}
+function etatCivil(seg,ne){const sl=deacc(seg).toLowerCase(),o={};
+  const b=sl.match(/\bnee?s?\s+(?=le\s|a\s|au\s)/);if(b){const z=sl.slice(b.index,b.index+170),D=allDates(z,1900,2014);if(D.length)o.dateNaissance=D[0].iso;
+    const l=z.match(/\ba(?:u)?\s+([a-z][a-z'’\- ]{1,40}?(?:\s*\([^)]{1,30}\))?)(?=\s*[,;.]|\s+(?:le\s|de nationalit|demeurant|domicili|marie|celib|pacs|divorc|veu|profession|ci-apr|et\s))/);
+    if(l){const a=b.index+l.index+l[0].indexOf(l[1]);o.lieuNaissance=seg.slice(a,a+l[1].length).trim()}}
+  o.situationFamiliale=/\bcelibataire/.test(sl)?'Célibataire':/\bdivorce/.test(sl)?'Divorcé(e)':/\bveu(?:f|ve)\b/.test(sl)?'Veuf / veuve':/\bpacse|pacte civil de solidarite/.test(sl)?'Pacsé(e)':/\bmarie(?:e|\(e\))?s?\b|\bepou(?:x|se)\b/.test(sl)?'Marié(e)':/concubin/.test(sl)?'En concubinage':'';
+  const r=sl.match(/sous\s+le\s+regime\s+([^,;.]{3,90})/);if(r){const a=r.index+r[0].indexOf(r[1]);o.regimeMatrimonial='Régime '+seg.slice(a,a+r[1].length).trim()}else if(/sans\s+contrat\s+(?:de\s+mariage|prealable)/.test(sl))o.regimeMatrimonial='Régime légal (sans contrat de mariage)';
+  const pr=seg.match(/(?:profession(?:nelle)?\s*:?|exer[cç]ant\s+la\s+profession\s+d[e'’])\s*([^,;.\n]{2,60})/i);
+  if(pr)o.profession=pr[1].trim();else{const c=seg.slice(ne).match(/^\s*(?:n[ée]e\s+[A-ZÀ-Ÿ'’\- ]{2,40}?)?\s*,\s*([^,;:()]{2,50}?)\s*(?=,)/);if(c&&!/\d|@/.test(c[1])&&!/^(n[ée]e?s?|demeurant|domicili|mari|[ée]pou|c[ée]libat|pacs|divorc|veu|de nationalit|ci-apr|agissant|repr|et\b|ensemble|son|sa|les?|la)/i.test(c[1]))o.profession=c[1].trim()}
+  for(const k of Object.keys(o))if(!o[k])delete o[k];return o}
 function rolesOf(lo,P,dflt){const R=[...lo.matchAll(/ci[- ]apres\s+(?:denomm|design|appel|nomm|qualifi)\w*\s*(?:ensemble\s*)?[«"“'\s]*(?:le|la|les|l['’])\s*['’]?\s*(vendeur|acquereur|promettant|beneficiaire|cedant|cessionnaire|acheteur|proprietaire|offrant)s?/g)];
   return P.map(x=>{const r=R.find(y=>y.index>x.i&&y.index-x.i<2500);let role=r?(/vendeur|promettant|cedant|proprietaire/.test(r[1])?'v':'a'):'';
     if(!role){const back=lo.slice(Math.max(0,x.i-250),x.i);const v=Math.max(back.lastIndexOf('vendeur'),back.lastIndexOf('appartenant'),back.lastIndexOf('proprietaire'),back.lastIndexOf('promettant')),a=Math.max(back.lastIndexOf('acquereur'),back.lastIndexOf('soussign'),back.lastIndexOf('acheteur'));role=v>a?'v':a>v?'a':dflt}
@@ -3532,9 +3544,13 @@ function parsePiece(kind,raw){const flat=String(raw||'').replace(/\r/g,'').repla
     o.prixAccepte=priceAfter(lo,/moyennant\s+(?:le\s+)?prix|prix\s+de\s+vente|prix\s+principal|pour\s+le\s+prix|au\s+prix\s+de/)}
   if(kind!=='acte'){const sans=/sans\s+(?:recours\s+a\s+(?:un|aucun)\s+)?pret|ne\s+pas\s+(?:avoir\s+)?recour\w*\s+a\s+(?:un|aucun)\s+pret|paiement\s+comptant|au\s+moyen\s+de\s+(?:ses|leurs)\s+(?:fonds|deniers)\s+propres/.test(lo);
     const pm=priceAfter(lo,/(?:pret|emprunt)s?\s+(?:immobilier\s+)?(?:d['’ ]\s*un\s+)?(?:montant\s+)?(?:maximum\s+|principal\s+)?(?:de|d['’ ]\s*un\s+montant)/,120,1000);
-    const t=[];if(pm)t.push('Prêt de '+fmtNum(pm)+' €');else if(sans)t.push('Sans prêt (fonds propres)');if(o.datePret)t.push('obtention au plus tard le '+dfr(o.datePret));if(t.length)o.conditions=t.join(', ')}
+    const ap=priceAfter(lo,/apport\s+personnel|apport\s+de\s+fonds\s+propres|fonds\s+propres|deniers\s+(?:personnels|propres)|epargne\s+personnelle|au\s+moyen\s+de\s+(?:ses|leurs)\s+(?:fonds|deniers)/,100,500);
+    const du=lo.match(/(?:pret|emprunt)[^.]{0,260}?(?:duree|sur)\s+(?:maximale\s+|maximum\s+)?(?:de\s+)?(\d{1,2})\s+ans/),tx=lo.match(/(?:pret|emprunt)[^.]{0,320}?taux[^%]{0,70}?(\d{1,2}(?:[,.]\d{1,3})?)\s*%/);
+    if(pm)o.montantPret=pm;else if(sans)o.montantPret=0;if(ap&&ap!==pm)o.apportPerso=ap;if(du&&pm)o.dureePret=+du[1];if(tx&&pm)o.tauxPret=+tx[1].replace(',','.');
+    const t=[];if(ap&&ap!==pm)t.push('Apport personnel de '+fmtNum(ap)+' €');if(pm)t.push('Prêt de '+fmtNum(pm)+' €'+(o.dureePret?' sur '+o.dureePret+' ans':'')+(o.tauxPret?' au taux maximum de '+String(o.tauxPret).replace('.',',')+' %':''));else if(sans)t.push('Sans prêt (fonds propres)');if(o.datePret)t.push('obtention au plus tard le '+dfr(o.datePret));if(t.length)o.conditions=t.join(', ')}
   const P=rolesOf(lo,personsIn(flat),kind==='offre'?'a':'');o.acquereurs=P.filter(x=>x.role==='a').map(x=>x.p);o.vendeurs=P.filter(x=>x.role==='v').map(x=>x.p);
-  for(const L of [o.acquereurs,o.vendeurs]){const w=L.find(p=>p.adresse);if(w)L.forEach(p=>{if(!p.adresse){p.adresse=w.adresse;p.cp=w.cp;p.ville=w.ville}})}
+  for(const L of [o.acquereurs,o.vendeurs]){const w=L.find(p=>p.adresse);if(w)L.forEach(p=>{if(!p.adresse){p.adresse=w.adresse;p.cp=w.cp;p.ville=w.ville}});
+    const s2=L.find(p=>/Mari|Pacs/.test(p.situationFamiliale||''));if(s2&&L.length===2)L.forEach(p=>{if(!p.situationFamiliale)p.situationFamiliale=s2.situationFamiliale;if(!p.regimeMatrimonial&&s2.regimeMatrimonial)p.regimeMatrimonial=s2.regimeMatrimonial})}
   const N=notairesIn(flat,lo);const nv=N.find(x=>x.role==='v'),na=N.find(x=>x.role==='a');if(nv)o.notaireVendeur=nv.nom;if(na&&(!nv||na.nom!==nv.nom))o.notaireAcquereur=na.nom;
   for(const k of Object.keys(o))if(o[k]===''||o[k]==null||(Array.isArray(o[k])&&!o[k].length))delete o[k];return o}
 const fmtNum=v=>String(Math.round(+v)).replace(/\B(?=(\d{3})+(?!\d))/g,'\u202f');
@@ -3550,21 +3566,32 @@ async function importPiece(kind){if(!canWrite||!assets||!D||D.c!=='transactions'
   if(txt.replace(/\s/g,'').length<80){toast('Document ajouté. Il semble scanné : le texte ne peut pas être lu, complétez la fiche à la main.');openWhenReady('transactions',tr.id);return}
   const rows=pieceRows(tr,o,kind);if(!rows.length){toast('Document ajouté. Rien de nouveau à reprendre dans la fiche.');openWhenReady('transactions',tr.id);return}
   PIM={tr,rows,kind,file:f.name};pimShow()}
-function pieceRows(tr,o,kind){const rows=[],fv=(k,v)=>k.startsWith('date')||k==='datePret'?dfr(v):/^prix|honoraires/.test(k)?fmtNum(v)+' €':String(v);
-  const lab={dateOffre:'Date de l\'offre',prixOffre:'Prix de l\'offre',datePromesse:'Date de la promesse',dateCompromis:'Date du compromis',prixAccepte:'Prix de vente accepté',honoraires:'Honoraires de la vente',dateSignature:kind==='acte'?'Date de l\'acte authentique':'Date de l\'acte authentique (prévue)',datePret:'Date limite d\'obtention du prêt',conditions:'Conditions',notaireVendeur:'Notaire du vendeur',notaireAcquereur:'Notaire de l\'acquéreur'};
+const PERS_K=['civilite','nom','prenom','dateNaissance','lieuNaissance','situationFamiliale','regimeMatrimonial','profession','adresse','cp','ville','tel','email'];
+const PERS_LAB={dateNaissance:'date de naissance',lieuNaissance:'lieu de naissance',situationFamiliale:'situation familiale',regimeMatrimonial:'régime',profession:'profession',adresse:'adresse',tel:'téléphone',email:'e-mail'};
+function persDetail(p){const nee=p.civilite==='Madame'?'Née':'Né';return[p.dateNaissance||p.lieuNaissance?`${nee}${p.dateNaissance?' le '+dfr(p.dateNaissance):''}${p.lieuNaissance?' à '+p.lieuNaissance:''}`:'',
+  [p.situationFamiliale,p.regimeMatrimonial].filter(Boolean).join(', '),p.profession,[p.adresse,[p.cp,p.ville].filter(Boolean).join(' ')].filter(Boolean).join(', '),p.tel,p.email].filter(Boolean)}
+const NUMK=/^(prix|honoraires|apportPerso|montantPret|dureePret|tauxPret)/;
+function pieceRows(tr,o,kind){const rows=[],fv=(k,v)=>k.startsWith('date')?dfr(v):k==='dureePret'?v+' ans':k==='tauxPret'?String(v).replace('.',',')+' %':NUMK.test(k)?fmtNum(v)+' €':String(v);
+  const lab={dateOffre:'Date de l\'offre',prixOffre:'Prix de l\'offre',datePromesse:'Date de la promesse',dateCompromis:'Date du compromis',prixAccepte:'Prix de vente accepté',honoraires:'Honoraires de la vente',dateSignature:kind==='acte'?'Date de l\'acte authentique':'Date de l\'acte authentique (prévue)',
+    apportPerso:'Apport personnel',montantPret:'Emprunt',dureePret:'Durée du prêt',tauxPret:'Taux maximum',datePret:'Date limite d\'obtention du prêt',conditions:'Conditions',notaireVendeur:'Notaire du vendeur',notaireAcquereur:'Notaire de l\'acquéreur'};
   for(const k of Object.keys(lab)){if(o[k]==null)continue;const old=tr[k];if(old!=null&&old!==''&&String(old)===String(o[k]))continue;
     if(k==='notaireVendeur'||k==='notaireAcquereur'){if(old&&norm(old).includes(norm(o[k]).replace(/^maitre /,'')))continue}
-    rows.push({t:'f',k,label:lab[k],val:o[k],disp:fv(k,o[k]),old:old?fv(k,old):'',on:!old})}
+    rows.push({t:'f',k,label:lab[k],val:o[k],disp:fv(k,o[k]),old:old!=null&&old!==''?fv(k,old):'',on:old==null||old===''})}
   if(kind==='acte'&&o.dateSignature&&!tr.dateActe)rows.push({t:'f',k:'dateActe',label:'Vente signée le',val:o.dateSignature,disp:dfr(o.dateSignature),old:'',on:true,hide:1});
-  const roleRow=(list,fk,lb)=>{list.slice(0,4).forEach((p,i)=>{const ex=findContact(p),cur=tr[fk],same=ex&&cur===ex.id;if(same)return;
-    rows.push({t:'c',k:fk,p,ex,label:lb+(list.length>1?' '+(i+1):''),disp:[p.civilite,p.prenom,p.nom].filter(Boolean).join(' '),note:ex?'déjà dans vos contacts':'nouveau contact',old:i===0&&cur?lbl('contacts',cur):'',on:i===0?!cur:!!ex&&false,main:i===0})})};
-  roleRow(o.acquereurs||[],'acquereurId','Acquéreur');roleRow(o.vendeurs||[],'vendeurId','Vendeur');
+  const b=byId('biens',tr.bienId)||{};
+  const roleRow=(list,role)=>{list.slice(0,4).forEach((p,i)=>{const ex=findContact(p);
+    const linked=ex&&(role==='a'?(tr.acquereurId===ex.id||(tr.coAcquereurs||[]).includes(ex.id)):(tr.vendeurId===ex.id||(b.vendeurs||[]).includes(ex.id)));
+    const fill=ex?PERS_K.filter(k=>p[k]&&!ex[k]):[];if(linked&&!fill.length)return;
+    const mainK=role==='a'?'acquereurId':'vendeurId',cur=tr[mainK],conflict=i===0&&cur&&(!ex||cur!==ex.id)&&!linked;
+    const note=!ex?'nouveau contact':fill.length?'fiche complétée : '+fill.filter(k=>PERS_LAB[k]).map(k=>PERS_LAB[k]).join(', '):'déjà dans vos contacts';
+    rows.push({t:'c',role,p,ex,fill,label:(role==='a'?'Acquéreur':'Vendeur')+(list.length>1?' '+(i+1):''),disp:[p.civilite,p.prenom,p.nom].filter(Boolean).join(' '),det:persDetail(p),note,old:conflict?'Dans la fiche : '+lbl('contacts',cur):'',on:!conflict,main:i===0&&!cur})})};
+  roleRow(o.acquereurs||[],'a');roleRow(o.vendeurs||[],'v');
   const target=ETAPES.indexOf({offre:'Offre reçue',promesse:'Compromis signé',acte:'Vente réalisée'}[kind]);if(target>ETAPES.indexOf(tr.etape))rows.push({t:'f',k:'etape',label:'Étape',val:ETAPES[target],disp:ETAPES[target],old:tr.etape||'',on:true});
   return rows}
 function pimShow(){const{rows,kind,file}=PIM;const P=PIECES.find(x=>x[0]===kind);
   $('#mbox').innerHTML=`<h2>${esc(P[1])} : ce que j'ai lu</h2><p class="sub">Document « ${esc(file)} » ajouté à la vente. Cochez ce que vous voulez reporter dans la fiche. Ce qui est déjà renseigné et diffère du document n'est pas coché : rien n'est remplacé sans votre accord.</p>
-   <div class="pim">${rows.map((r,i)=>r.hide?'':`<label class="pimr${r.old&&!r.on?' diff':''}"><input type="checkbox" data-pim="${i}" ${r.on?'checked':''}><span class="pl">${esc(r.label)}</span><span class="pv">${esc(r.disp)}${r.t==='c'?` <span class="tag ${r.ex?'ok':''}">${esc(r.note)}</span>`:''}${r.old?`<span class="po">Dans la fiche : ${esc(r.old)}</span>`:''}</span></label>`).join('')}</div>
-   <p class="sub" style="margin-top:8px">Pour les personnes, seuls le nom, l'adresse, le téléphone et l'e-mail sont repris (pas de date de naissance ni de situation familiale).</p>
+   <div class="pim">${rows.map((r,i)=>r.hide?'':`<label class="pimr${r.old&&!r.on?' diff':''}"><input type="checkbox" data-pim="${i}" ${r.on?'checked':''}><span class="pl">${esc(r.label)}</span><span class="pv">${esc(r.disp)}${r.t==='c'?` <span class="tag ${r.ex?'ok':''}">${esc(r.note)}</span>${r.det.length?`<span class="pd">${r.det.map(esc).join('<br>')}</span>`:''}`:''}${r.old?`<span class="po">${r.t==='c'?'':'Dans la fiche : '}${esc(r.old)}</span>`:''}</span></label>`).join('')}</div>
+   <p class="sub" style="margin-top:8px">Les informations des vendeurs et acquéreurs vont dans leur fiche contact (partie « État civil »). Une information déjà saisie dans une fiche contact n'est jamais remplacée.</p>
    <div class="acts" style="justify-content:flex-end;margin-top:14px"><button class="ghost" data-pimok="0">Ne rien reporter</button><button class="pri" data-pimok="1">Reporter dans la fiche</button></div>`;
   $('#modal').classList.add('on');$('#modal').onclick=null}
 document.addEventListener('click',async e=>{const t=e.target.closest('[data-tpiece]');if(t){e.preventDefault();e.stopPropagation();importPiece(t.dataset.tpiece);return}
@@ -3572,16 +3599,18 @@ document.addEventListener('click',async e=>{const t=e.target.closest('[data-tpie
   if(b.dataset.pimok==='0'){$('#modal').classList.remove('on');const id=PIM.tr.id;PIM=null;openWhenReady('transactions',id);return}
   b.disabled=true;$('#mbox').querySelectorAll('[data-pim]').forEach(c=>{PIM.rows[+c.dataset.pim].on=c.checked});
   try{await pimSave()}catch(_){toast('Enregistrement impossible');b.disabled=false}},true);
-async function pimSave(){const{tr,rows}=PIM;const up={},ag=tr.agent||defAgent();let nC=0;
+async function pimSave(){const{tr,rows}=PIM;const up={},ag=tr.agent||defAgent();let nC=0;const co=[...(tr.coAcquereurs||[])],vb=[];
   for(const r of rows){if(!r.on)continue;
-    if(r.t==='f'){up[r.k]=/^prix|honoraires/.test(r.k)?+r.val:r.val;
+    if(r.t==='f'){up[r.k]=NUMK.test(r.k)?+String(r.val).replace(',','.'):r.val;
       if(r.k==='notaireVendeur'||r.k==='notaireAcquereur'){const c=notaireDe(r.val);const M=r.k==='notaireVendeur'?['notVendTel','notVendMail','notVendAdr']:['notAcqTel','notAcqMail','notAcqAdr'];
         if(c){const v=[c.tel||'',c.email||'',[c.adresse,[c.cp,c.ville].filter(Boolean).join(' ')].filter(Boolean).join(', ')];M.forEach((k,i)=>{if(v[i]&&!tr[k])up[k]=v[i]})}}
       continue}
-    const p=r.p,d={civilite:p.civilite||'',nom:p.nom,prenom:p.prenom||'',tel:p.tel||'',email:p.email||'',adresse:p.adresse||'',cp:p.cp||'',ville:p.ville||''};let cid;
-    const cat=r.k==='acquereurId'?'Acquéreur':'Vendeur';
-    if(r.ex){cid=r.ex.id;const u={};for(const k of Object.keys(d))if(d[k]&&!r.ex[k])u[k]=d[k];if(Object.keys(u).length)await put('contacts',cid,u,{log:false})}
-    else{cid=await put('contacts',null,Object.assign(d,{categorie:cat,agent:ag,origine:'',creeLe:today(),notes:'Ajouté depuis '+({offre:'l\'offre d\'achat',promesse:'la promesse / le compromis',acte:'l\'acte authentique'}[PIM.kind])}),{log:false});nC++}
-    if(r.main||!tr[r.k]&&!up[r.k])up[r.k]=cid}
+    const p=r.p,d={};PERS_K.forEach(k=>{if(p[k])d[k]=p[k]});let cid;
+    if(r.ex){cid=r.ex.id;const u={};for(const k of r.fill)u[k]=p[k];if(r.role==='v'&&['Prospect vendeur','Estimation','Archivé',''].includes(r.ex.categorie||''))u.categorie='Vendeur';if(r.role==='a'&&['Prospect acquéreur',''].includes(r.ex.categorie||''))u.categorie='Acquéreur';if(Object.keys(u).length)await put('contacts',cid,u,{log:false})}
+    else{cid=await put('contacts',null,Object.assign(d,{categorie:r.role==='a'?'Acquéreur':'Vendeur',agent:ag,origine:'',creeLe:today(),notes:'Ajouté depuis '+({offre:'l\'offre d\'achat',promesse:'la promesse / le compromis',acte:'l\'acte authentique'}[PIM.kind])}),{log:false});nC++}
+    if(r.role==='a'){if(r.main&&!up.acquereurId)up.acquereurId=cid;else if(cid!==(up.acquereurId||tr.acquereurId)&&!co.includes(cid))co.push(cid)}
+    else{if(r.main&&!up.vendeurId)up.vendeurId=cid;vb.push(cid)}}
+  if(co.length!==(tr.coAcquereurs||[]).length)up.coAcquereurs=co;
   if(Object.keys(up).length)await put('transactions',tr.id,up);
+  const b=byId('biens',tr.bienId);if(b&&vb.length){const nv=[...new Set([...(b.vendeurs||[]),...vb])];if(nv.length!==(b.vendeurs||[]).length)await put('biens',b.id,{vendeurs:nv},{log:false})}
   $('#modal').classList.remove('on');PIM=null;toast('Fiche complétée'+(nC?` · ${nC} contact${nC>1?'s':''} ajouté${nC>1?'s':''}`:''));openWhenReady('transactions',tr.id)}
