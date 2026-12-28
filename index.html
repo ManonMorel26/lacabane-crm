@@ -313,6 +313,85 @@ input.flash{box-shadow:0 0 0 3px #7B8FC688;transition:box-shadow .3s}
 .vsd{display:flex;flex-direction:column;align-items:center;text-align:center}.vsd b{font:600 13px Montserrat}.vsd span{font:700 15px Montserrat;color:var(--acc)}
 .vchips{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px;align-items:center}.vsa{display:flex;flex-direction:column;gap:6px}
 @media(max-width:700px){.vsum{grid-template-columns:60px 1fr}.vsa{grid-column:1/-1;flex-direction:row}}
+/* ===== Refonte décembre 2026 : plus simple, plus aéré ===== */
+:root{--bg:light-dark(#F6F7FA,#0A1222);--line:light-dark(#E6EAF1,#22304A);--soft:light-dark(#F0F3F8,#16243D);--skySoft:light-dark(#E9EFF8,#1C2C48);
+--sh1:0 1px 2px rgba(0,32,84,.04),0 1px 1px rgba(0,32,84,.03);--sh2:0 10px 30px rgba(0,32,84,.10);--r:16px}
+body{font-size:14.5px;letter-spacing:-.003em;-webkit-font-smoothing:antialiased}
+h1{font-weight:700;letter-spacing:-.025em;font-size:clamp(24px,2.4vw,30px)}h2{font-weight:700}h3{font-weight:650;font-size:15px;letter-spacing:-.01em}
+/* menu */
+.app{grid-template-columns:240px minmax(0,1fr)}
+.side{background:var(--card);border-right:1px solid var(--line)}
+.logo{margin:16px 18px 8px;padding:8px 10px;border-radius:12px}.logo img{max-width:118px}
+.side nav{padding:4px 12px 16px;gap:0}
+.side nav a{min-height:36px;padding:7px 10px;font-size:14px;font-weight:500;border-radius:10px;color:light-dark(#2A3650,#C9D4E6);gap:10px}
+.side nav a svg{width:18px;height:18px;opacity:.65}
+.side nav a:hover{background:var(--soft);color:var(--acc)}
+.side nav a[aria-current=page]{background:var(--skySoft);color:var(--acc);font-weight:650}
+.side nav a[aria-current=page] svg{opacity:1;stroke-width:1.9}
+.side nav a .cnt{font-size:11px;padding:0 7px;line-height:18px}
+.navh{font:650 10.5px Montserrat,sans-serif;letter-spacing:.12em;text-transform:uppercase;color:var(--muted);opacity:.8;padding:16px 10px 5px}
+.side .navsep{margin:10px 10px}
+/* barre du haut */
+.top{background:color-mix(in srgb,var(--card) 86%,transparent);padding:10px clamp(16px,3vw,36px)}
+.gsearch input{background:var(--soft);border-color:transparent;border-radius:12px}.gsearch input:focus{background:var(--card);border-color:var(--sky)}
+.seg{background:var(--soft);border-radius:12px}.seg button{min-height:32px;font-weight:500}
+/* contenu */
+.content{max-width:1280px;padding:clamp(18px,3vw,34px) clamp(16px,3vw,40px)}
+.ph{margin-bottom:22px}.ph .t p{font-size:13.5px;margin-top:4px}
+.card,.tw,details.sec,.kpi,.fact,.week .wd,.mcard{border-color:var(--line);box-shadow:var(--sh1)}
+.card{border-radius:var(--r);padding:20px 22px}
+.card>h3{margin-bottom:14px}
+.grid{gap:16px}
+.kpis{gap:12px;grid-template-columns:repeat(auto-fit,minmax(min(100%,160px),1fr))}
+.kpi{border-radius:var(--r);padding:16px 18px;transition:transform .15s,box-shadow .15s,border-color .15s}
+.kpi[data-go]:hover{transform:translateY(-1px);box-shadow:var(--sh2);border-color:var(--line)}
+.kpi b{font:700 24px Montserrat,sans-serif;letter-spacing:-.02em}.kpi span{font-size:12.5px}
+/* boutons et champs */
+button,.btn{font-size:14px;font-weight:550;border-radius:11px;min-height:40px;padding:8px 15px}
+button.pri{box-shadow:0 1px 2px rgba(0,32,84,.18)}button.pri:hover{filter:brightness(1.12);border-color:var(--acc)}
+button.ghost,.btn{background:var(--card)}button.ghost:hover,.btn:hover{background:var(--soft);border-color:var(--line)}
+button.sm{min-height:32px;font-size:13px;border-radius:9px}
+input,select,textarea{border-radius:11px;min-height:40px;border-color:light-dark(#DCE2EC,#2A3956);transition:border-color .15s,box-shadow .15s}
+input:focus,select:focus,textarea:focus{outline:0;border-color:var(--sky);box-shadow:0 0 0 3px color-mix(in srgb,var(--sky) 30%,transparent)}
+.form{gap:12px 16px}.form label{font-size:12px;font-weight:550}
+/* tableaux */
+.tw{border-radius:var(--r)}
+th{background:transparent;font:650 11px Montserrat,sans-serif;text-transform:uppercase;letter-spacing:.06em;padding:12px 14px}
+td{padding:12px 14px}
+tbody tr:hover{background:light-dark(#F7F9FC,#13203A)}
+.cntbar{font-size:13px;color:var(--muted)}
+.tag{font-weight:550;font-size:12px;padding:2px 10px}
+.chip{font-size:13px}
+.banner{border-radius:14px}
+/* fiche (panneau de droite) */
+.drawer{width:min(860px,100%);box-shadow:-24px 0 60px rgba(0,16,42,.18)}
+.dh{padding:18px 26px}.db{padding:20px 26px 60px}
+details.sec{border-radius:var(--r)}details.sec>summary{font-size:14.5px;padding:15px 20px}details.sec>.in{padding:2px 20px 18px}
+.df{padding:12px 26px;position:relative;box-shadow:0 -6px 20px rgba(0,32,84,.05)}
+/* menu « Actions » du bas de fiche, aussi sur ordinateur */
+.fa-t{display:inline-flex}
+.df .fa-l{display:none;position:absolute;left:22px;bottom:calc(100% + 8px);flex-direction:column;gap:2px;min-width:300px;max-width:calc(100% - 44px);max-height:62vh;overflow:auto;background:var(--card);border:1px solid var(--line);border-radius:14px;box-shadow:var(--sh2);padding:6px;z-index:5}
+.df.fa-on .fa-l{display:flex}
+.df .fa-l>*{width:100%;justify-content:flex-start;border:0;background:none;border-radius:9px;min-height:40px;box-shadow:none;color:var(--ink);font-weight:500}
+.df .fa-l>*:hover{background:var(--soft)}
+.df .fa-l>.pri{color:var(--acc);font-weight:650}
+/* listes du tableau de bord */
+.list .it{padding:11px 0}
+.ev{border-radius:7px}
+.toast{border-radius:12px;box-shadow:var(--sh2);font-size:14px}
+.modal .box{border-radius:20px}
+@media(max-width:980px){.app{grid-template-columns:1fr}}
+@media(max-width:700px){
+ .df .fa-l{position:static;max-width:none;min-width:0;box-shadow:none;border:0;padding:8px 0 0}
+ .df .fa-l>*{justify-content:center;border:1px solid var(--line);background:var(--card)}
+ .card{padding:16px}.content{padding:12px 12px 90px}
+}
+.dgrid{margin-bottom:16px}
+.tw .scroll{overflow-x:auto}
+table.stack td:nth-child(2) .b,table.stack td:nth-child(2) b{white-space:normal}
+table.stack td:nth-child(2){min-width:210px}
+.hf{font:650 11px Montserrat,sans-serif;text-transform:uppercase;letter-spacing:.06em;max-width:150px}
+.hf.act{text-transform:none;letter-spacing:0}
 </style>
 <script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;{const h=c.closest('table').rows[0].cells[i];c.dataset.l=h?(h.dataset.label||h.textContent):''}}}).observe(document,{childList:true,subtree:true})</script>
 <style>
@@ -359,9 +438,9 @@ input.flash{box-shadow:0 0 0 3px #7B8FC688;transition:box-shadow .3s}
 <div class="toast" id="toast" role="status"></div>
 <input type="file" id="fileIn" hidden>
 <div id="login" hidden></div>
-<script>window.CRM_VERSION='202612142300'</script>
+<script>window.CRM_VERSION='202612281515'</script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
-<script src="config.js?v=202612142300"></script>
-<script src="shim.js?v=202612142300"></script>
+<script src="config.js?v=202612281515"></script>
+<script src="shim.js?v=202612281515"></script>
 </body>
 </html>
