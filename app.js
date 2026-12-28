@@ -3475,7 +3475,7 @@ const PIECE_RX={offre:/^(?!.*confirm).*offre/i,confVend:/confirm.*vendeur/i,conf
 function docsPiece(tr,k){if(!tr||!tr.id)return[];const P=PIECES.find(x=>x[0]===k);
   return S.documents.filter(d=>d.assetId&&d.transactionId===tr.id&&(d.piece===k||(!d.piece&&d.categorie===P[2])||(!d.piece&&!d.categorie&&PIECE_RX[k].test(d.nom||'')))).sort((a,b)=>String(a.creeLe||'').localeCompare(String(b.creeLe||'')))}
 function pieceCard(r){const m=r.bienId&&S.mandats.find(x=>x.bienId===r.bienId);const md=m?docsMandat(m):[];
-  const row=(lab,docs,k)=>`<div class="pcr"><span class="pcl">${esc(lab)}</span><span class="eyes">${docs.map(d=>eyeBtn(d,docs.length>1?dfr(d.creeLe):'')).join('')}</span>${docs.length?'':'<span class="sub">Pas encore déposé</span>'}<span class="g"></span>${k&&canWrite&&assets&&r.id?`<button class="ghost sm" data-tpiece="${k}">${ico('up')} ${docs.length?'Ajouter une version':'Déposer le PDF'}</button>`:''}</div>`;
+  const row=(lab,docs,k)=>`<div class="pcr"><span class="pcl">${esc(lab)}</span><span class="eyes">${docs.map(d=>eyeBtn(d,docs.length>1?dfr(d.creeLe):'')).join('')}</span>${docs.length?'':'<span class="sub">Pas encore déposé</span>'}<span class="g"></span>${k&&canWrite&&r.id&&docs.length&&/pdf/i.test(docs[docs.length-1].mime||'pdf')?`<button class="ghost sm" data-tread="${esc(docs[docs.length-1].id)}" title="Relire le document et proposer les informations à reporter">Relire</button>`:''}${k&&canWrite&&assets&&r.id?`<button class="ghost sm" data-tpiece="${k}">${ico('up')} ${docs.length?'Ajouter une version':'Déposer le PDF'}</button>`:''}</div>`;
   return`<div class="card rel pcard" style="margin-bottom:12px"><h3>Documents de la vente</h3>
    ${row('Mandat de vente',md,'')}${PIECES.map(([k,l])=>row(l,docsPiece(r,k),k)).join('')}
    <div class="sub" style="margin-top:8px">${r.id?'En déposant le PDF, la fiche se remplit à partir du document : vous vérifiez avant d\'enregistrer. Rien n\'est remplacé sans votre accord.':'Enregistrez d\'abord la vente pour pouvoir déposer ses documents.'}</div></div>`}
@@ -3490,6 +3490,7 @@ const MRX='(janvier|fevrier|mars|avril|mai|juin|juillet|aout|septembre|octobre|n
 const YRX=`(deux mille(?:[\\s\\-]+${NWRX})*)`;
 function allDates(lo,y0=2015,y1=2040){const out=[],ok=(y,m,d)=>y>=y0&&y<=y1&&m>0&&m<13&&d>0&&d<32,add=(i,y,m,d)=>{if(ok(y,m,d))out.push({i,iso:`${y}-${pad(m)}-${pad(d)}`})};
   for(const x of lo.matchAll(/\b(\d{1,2})\s*[\/.\-]\s*(\d{1,2})\s*[\/.\-]\s*(\d{4})\b/g))add(x.index,+x[3],+x[2],+x[1]);
+  for(const x of lo.matchAll(/\b(\d{4})-(\d{2})-(\d{2})\b/g))add(x.index,+x[1],+x[2],+x[3]);
   for(const x of lo.matchAll(new RegExp(`\\b(\\d{1,2}|1er)\\s+${MRX}\\s+(\\d{4})\\b`,'g')))add(x.index,+x[3],MOIS_FR.indexOf(x[2])+1,parseInt(x[1]));
   for(const x of lo.matchAll(new RegExp(`\\b((?:${NWRX}[\\s\\-]+){0,3}${NWRX})\\s+${MRX}\\s+${YRX}`,'g')))add(x.index,2000+(wnum(x[3].slice(10))||0),MOIS_FR.indexOf(x[2])+1,wnum(x[1]));
   for(const x of lo.matchAll(new RegExp(`l['’ ]\\s*an\\s+${YRX}\\s*,?\\s*(?:et\\s+)?le\\s+((?:${NWRX}[\\s\\-]+){0,3}${NWRX})\\s+${MRX}`,'g')))add(x.index,2000+(wnum(x[1].slice(10))||0),MOIS_FR.indexOf(x[3])+1,wnum(x[2]));
@@ -3506,6 +3507,7 @@ function personsIn(flat){const RX_P=/(Monsieur|Madame|Mademoiselle|M\.|Mme\.?|Ml
     const p={civilite:/^(Monsieur|M\.)/i.test(h[1])?'Monsieur':'Madame',nom:nom0.toUpperCase()===nom0?nom0.charAt(0)+nom0.slice(1).toLowerCase().replace(/([\s\-'’])(\p{L})/gu,(m2,x,y)=>x+y.toUpperCase()):nom0,prenom:capW(prenom)};
     const end=k+1<hits.length?hits[k+1].index:flat.length,seg=flat.slice(h.index,Math.min(end,h.index+700));
     const da=seg.match(/(?:demeurant|domicili[ée]e?s?|r[ée]sidant)\s*(?:à|au|aux|:)?\s*([\s\S]{0,200})/i);const aa=da?da[1].match(RX_ADR):null;if(aa){p.adresse=cleanAdr(aa[1]);p.cp=aa[2];p.ville=capW(aa[3].trim())}
+    else{const a2=seg.match(/(?:demeurant|domicili[ée]e?s?|r[ée]sidant)\s+(?:à|a|au)\s+([A-ZÀ-Ÿ][A-ZÀ-Ÿa-zà-ÿ'’\- ]{1,40}?)\s*\((\d{5})\)\s*,?\s*([^.;]{3,90}?)\s*(?=[.;]|$)/);if(a2){p.adresse=cleanAdr(a2[3]);p.cp=a2[2];p.ville=capW(a2[1].trim())}}
     const tl=seg.match(RX_TEL);if(tl)p.tel=tl[0].replace(/[^\d+]/g,'').replace(/^\+33/,'0').replace(/(\d{2})(?=\d)/g,'$1 ').trim();
     const ml=seg.match(RX_MAIL);if(ml&&!/lacabane|3gimmo|notaires\.fr/i.test(ml[0]))p.email=ml[0].toLowerCase();
     const lw=words[words.length-1],ne=seg.indexOf(lw)+lw.length;Object.assign(p,etatCivil(seg,ne));
@@ -3513,7 +3515,7 @@ function personsIn(flat){const RX_P=/(Monsieur|Madame|Mademoiselle|M\.|Mme\.?|Ml
 function etatCivil(seg,ne){const sl=deacc(seg).toLowerCase(),o={};
   const b=sl.match(/\bnee?s?\s+(?=le\s|a\s|au\s)/);if(b){const z=sl.slice(b.index,b.index+170),D=allDates(z,1900,2014);if(D.length)o.dateNaissance=D[0].iso;
     const l=z.match(/\ba(?:u)?\s+([a-z][a-z'’\- ]{1,40}?(?:\s*\([^)]{1,30}\))?)(?=\s*[,;.]|\s+(?:le\s|de nationalit|demeurant|domicili|marie|celib|pacs|divorc|veu|profession|ci-apr|et\s))/);
-    if(l){const a=b.index+l.index+l[0].indexOf(l[1]);o.lieuNaissance=seg.slice(a,a+l[1].length).trim()}}
+    if(l){const a=b.index+l.index+l[0].indexOf(l[1]);o.lieuNaissance=seg.slice(a,a+l[1].length).trim().replace(/^[^a-zà-ÿ(]+(?=\(|$)/,w=>capW(w.trim())+' ').replace(/\s+\(/,' (').trim()}}
   o.situationFamiliale=/\bcelibataire/.test(sl)?'Célibataire':/\bdivorce/.test(sl)?'Divorcé(e)':/\bveu(?:f|ve)\b/.test(sl)?'Veuf / veuve':/\bpacse|pacte civil de solidarite/.test(sl)?'Pacsé(e)':/\bmarie(?:e|\(e\))?s?\b|\bepou(?:x|se)\b/.test(sl)?'Marié(e)':/concubin/.test(sl)?'En concubinage':'';
   const r=sl.match(/sous\s+le\s+regime\s+([^,;.]{3,90})/);if(r){const a=r.index+r[0].indexOf(r[1]);o.regimeMatrimonial='Régime '+seg.slice(a,a+r[1].length).trim()}else if(/sans\s+contrat\s+(?:de\s+mariage|prealable)/.test(sl))o.regimeMatrimonial='Régime légal (sans contrat de mariage)';
   const pr=seg.match(/(?:profession(?:nelle)?\s*:?|exer[cç]ant\s+la\s+profession\s+d[e'’])\s*([^,;.\n]{2,60})/i);
@@ -3521,7 +3523,7 @@ function etatCivil(seg,ne){const sl=deacc(seg).toLowerCase(),o={};
   for(const k of Object.keys(o))if(!o[k])delete o[k];return o}
 function rolesOf(lo,P,dflt){const R=[...lo.matchAll(/ci[- ]apres\s+(?:denomm|design|appel|nomm|qualifi)\w*\s*(?:ensemble\s*)?[«"“'\s]*(?:le|la|les|l['’])\s*['’]?\s*(vendeur|acquereur|promettant|beneficiaire|cedant|cessionnaire|acheteur|proprietaire|offrant)s?/g)];
   return P.map(x=>{const r=R.find(y=>y.index>x.i&&y.index-x.i<2500);let role=r?(/vendeur|promettant|cedant|proprietaire/.test(r[1])?'v':'a'):'';
-    if(!role){const back=lo.slice(Math.max(0,x.i-250),x.i),L=w=>Math.max(...w.map(k=>back.lastIndexOf(k)));const v=L(['vendeur','appartenant','proprietaire','promettant']),a=L(['acquereur','acheteur','offre de','offre faite par','formulee par','propose par']),so=back.lastIndexOf('soussign');
+    if(!role){const back=lo.slice(Math.max(0,x.i-250),x.i),L=w=>Math.max(...w.map(k=>back.lastIndexOf(k)));const v=L(['vendeur','appartenant','proprietaire','promettant']),a=L(['acquereur','acheteur','beneficiaire','offre de','offre faite par','formulee par','propose par']),so=back.lastIndexOf('soussign');
       role=so>v&&so>a?(dflt||'a'):v>a?'v':a>v?'a':dflt}
     return Object.assign({role},x)}).filter(x=>x.role)}
 function notairesIn(flat,lo){const out=[];for(const m of flat.matchAll(/(?:Ma[îi]tre|\bMe\.?)\s+((?:[A-ZÀ-Ÿ][A-Za-zÀ-ÿ'’\-]+\s+){0,3}[A-ZÀ-Ÿ][A-Za-zÀ-ÿ'’\-]+)/g)){
@@ -3531,6 +3533,11 @@ function notairesIn(flat,lo){const out=[];for(const m of flat.matchAll(/(?:Ma[î
     const ctx=lo.slice(Math.max(0,m.index-220),m.index+m[0].length+220);const v=/vendeur|promettant|cedant/.test(ctx),a=/acquereur|beneficiaire|cessionnaire|acheteur/.test(ctx);
     out.push({nom,role:v&&!a?'v':a&&!v?'a':''})}
   out.forEach(o=>{if(!o.role)o.role=out.some(x=>x.role==='v')?'a':'v'});return out}
+function signersOf(raw){const out=[];const t=String(raw||'');
+  for(const m of t.matchAll(/First name\s+([^\n]+?)\s*\n+\s*Last name\s+([^\n]+?)\s*\n[\s\S]{0,400}?Email address\s+(\S+@\S+)[\s\S]{0,200}?Phone number\s+(\+?[\d ]{9,16}\d)/g)){
+    const nom0=m[2].trim(),tel=m[4].replace(/\s/g,'').replace(/^\+33/,'0').replace(/(\d{2})(?=\d)/g,'$1 ');
+    out.push({p:{nom:nom0.toUpperCase()===nom0?capW(nom0):nom0,prenom:capW(m[1].trim()),email:m[3].toLowerCase(),tel}})}
+  const d=t.match(/Signature process completed at\s+(\d{4})-(\d{2})-(\d{2})/);return{list:out,date:d?`${d[1]}-${d[2]}-${d[3]}`:''}}
 function parsePiece(kind,raw){const flat=String(raw||'').replace(/\r/g,'').replace(/\s*\n\s*/g,' ').normalize('NFC'),lo=deacc(flat).toLowerCase(),D=allDates(lo),o={};
   const signe=()=>{let d='';for(const m of lo.matchAll(/fait\s+(?:a|en)\s+[^,]{1,60}?,?\s+le\b|sign[ee]s?\s+electroniquement\s+le|date\s+de\s+(?:la\s+)?signature\s*:?/g)){const x=D.find(y=>y.i>=m.index&&y.i<=m.index+m[0].length+40);if(x)d=x.iso}
     if(d)return d;const L=D.filter(x=>!/jusqu|avant le|au plus tard|valable|expir|limite/.test(lo.slice(Math.max(0,x.i-45),x.i)));return L.length?L[L.length-1].iso:''};
@@ -3538,22 +3545,27 @@ function parsePiece(kind,raw){const flat=String(raw||'').replace(/\r/g,'').repla
     o.prixOffre=priceAfter(lo,/propos(?:e|ons)\s+(?:d['’ ]\s*acquerir|d['’ ]\s*acheter|la\s+somme|le\s+prix|un\s+prix)|offre\s+d['’ ]\s*achat\s+(?:au\s+prix|pour\s+un\s+montant|d['’ ]\s*un\s+montant|a\s+hauteur)|montant\s+de\s+(?:l['’ ]\s*|mon\s+|notre\s+)offre|pour\s+(?:la|un)\s+(?:somme|montant|prix)\s+(?:global\s+)?de|au\s+prix\s+(?:net\s+vendeur\s+)?de/)}
   if(kind==='confVend'||kind==='confAcq'){const pr=priceAfter(lo,/accept\w*\s+(?:l['’ ]\s*)?offre|offre\s+d['’ ]\s*achat|au\s+prix\s+(?:net\s+vendeur\s+)?de|pour\s+(?:la|un)\s+(?:somme|montant|prix)\s+(?:global\s+)?de|prix\s+de/);
     if(pr){if(kind==='confVend')o.prixAccepte=pr;else o.prixOffre=pr}if(kind==='confAcq')o.dateOffre=signe()}
-  if(kind==='promesse'){const d=signe();if(/promesse\s+unilat/.test(lo))o.datePromesse=d;else if(/compromis|synallagm/.test(lo))o.dateCompromis=d;else o.datePromesse=d;
+  if(kind==='promesse'){const lan=D.find(x=>/l['’ ]\s*an\s+deux mille/.test(lo.slice(x.i,x.i+20)));const d=lan?lan.iso:signe();if(/promesse\s+unilat/.test(lo))o.datePromesse=d;else if(/compromis|synallagm/.test(lo))o.dateCompromis=d;else o.datePromesse=d;
     o.prixAccepte=priceAfter(lo,/moyennant\s+(?:le\s+)?prix|prix\s+de\s+vente|prix\s+principal|pour\s+le\s+prix|au\s+prix\s+de/);
-    o.dateSignature=dateAfter(lo,D,/reiteration|reiteree?s?\s+par\s+acte|acte\s+authentique\s+(?:devra|sera|interviendra)|signature\s+de\s+l['’ ]\s*acte\s+authentique/,300);
-    o.datePret=dateAfter(lo,D,/obtention\s+d[eu']\s*(?:l['’ ]\s*)?(?:(?:une?|des|d['’])\s*)?(?:offres?\s+de\s+)?pret|condition\s+suspensive\s+d['’ ]\s*obtention/,500);
-    o.honoraires=priceAfter(lo,/(?:honoraires|commission|remuneration)\s+(?:de\s+|du\s+)?(?:l['’ ]\s*)?(?:agence|agent|intermediaire|mandataire|negociat|3g)/,160,500)}
+    o.dateSignature=dateAfter(lo,D,/promesse\s+(?:de\s+vente\s+)?est\s+consentie\s+pour\s+une\s+duree\s+expirant|reiteration\s+(?:des\s+presentes\s+)?(?:devra|aura|interviendra)|reiteree?s?\s+par\s+acte|acte\s+authentique\s+(?:devra|sera|interviendra)|signature\s+de\s+l['’ ]\s*acte\s+authentique\s+(?:devra|aura|interviendra)/,200);
+    o.datePret=dateAfter(lo,D,/obtention\s+d[^.]{0,70}?(?:offres?|prets?)\b[^.]{0,40}?au\s+plus\s+tard|condition\s+suspensive\s+d['’ ]\s*obtention/,300);
+    o.honoraires=priceAfter(lo,/doit\s+a\s+l['’ ]\s*agence\s+une\s+remuneration|frais\s+de\s+negociation|(?:honoraires|commission|remuneration)\s+(?:de\s+|du\s+)?(?:l['’ ]\s*)?(?:agence|agent|intermediaire|mandataire|negociat|3g)/,200,500)}
   if(kind==='acte'){const a=D.find(x=>/l['’ ]\s*an\s+deux mille/.test(lo.slice(x.i,x.i+20)));o.dateSignature=a?a.iso:signe();
     o.prixAccepte=priceAfter(lo,/moyennant\s+(?:le\s+)?prix|prix\s+de\s+vente|prix\s+principal|pour\s+le\s+prix|au\s+prix\s+de/)}
   if(kind!=='acte'&&kind!=='confVend'){const sans=/sans\s+(?:recours\s+a\s+(?:un|aucun)\s+)?pret|ne\s+pas\s+(?:avoir\s+)?recour\w*\s+a\s+(?:un|aucun)\s+pret|paiement\s+comptant|au\s+moyen\s+de\s+(?:ses|leurs)\s+(?:fonds|deniers)\s+propres/.test(lo);
-    const pm=priceAfter(lo,/(?:pret|emprunt)s?\s+(?:immobilier\s+)?(?:d['’ ]\s*un\s+)?(?:montant\s+)?(?:maximum\s+|principal\s+)?(?:de|d['’ ]\s*un\s+montant)/,120,1000);
-    const ap=priceAfter(lo,/apport\s+personnel|apport\s+de\s+fonds\s+propres|fonds\s+propres|deniers\s+(?:personnels|propres)|epargne\s+personnelle|au\s+moyen\s+de\s+(?:ses|leurs)\s+(?:fonds|deniers)/,100,500);
-    const du=lo.match(/(?:pret|emprunt)[^.]{0,260}?(?:duree|sur)\s+(?:maximale\s+|maximum\s+)?(?:de\s+)?(\d{1,2})\s+ans/),tx=lo.match(/(?:pret|emprunt)[^.]{0,320}?taux[^%]{0,70}?(\d{1,2}(?:[,.]\d{1,3})?)\s*%/);
+    const pm=priceAfter(lo,/fonds\s+empruntes|montant\s+maxim\w*\s+de\s+la\s+somme\s+emprunt\w*/,80,1000)||priceAfter(lo,/(?:pret|emprunt)s?\s+(?:immobilier\s+)?(?:d['’ ]\s*un\s+)?(?:montant\s+)?(?:maximum\s+|principal\s+)?(?:de|d['’ ]\s*un\s+montant)/,120,1000);
+    const ap=priceAfter(lo,/fonds\s+personnels/,60,500)||priceAfter(lo,/apport\s+personnel\s+(?:de|d['’ ]\s*un\s+montant|:)|apport\s+de\s+fonds\s+propres|fonds\s+propres|deniers\s+(?:personnels|propres)|epargne\s+personnelle|au\s+moyen\s+de\s+(?:ses|leurs)\s+(?:fonds|deniers)/,100,500);
+    const du=lo.match(/duree\s+maxim\w*\s+(?:de\s+)?(?:remboursement|du\s+pret)\s*:?\s*(\d{1,2})\s+ans/)||lo.match(/(?:pret|emprunt)[^.]{0,260}?(?:duree|sur)\s+(?:maximale\s+|maximum\s+)?(?:de\s+)?(\d{1,2})\s+ans/),tx=lo.match(/taux\s+(?:nominal\s+)?d['’ ]\s*interet\s+maxim\w*\s*:?\s*(\d{1,2}(?:[,.]\d{1,3})?)\s*%/)||lo.match(/(?:pret|emprunt)[^.]{0,320}?taux[^%]{0,70}?(\d{1,2}(?:[,.]\d{1,3})?)\s*%/);
     if(pm)o.montantPret=pm;else if(sans)o.montantPret=0;if(ap&&ap!==pm)o.apportPerso=ap;if(du&&pm)o.dureePret=+du[1];if(tx&&pm)o.tauxPret=+tx[1].replace(',','.');
     const t=[];if(ap&&ap!==pm)t.push('Apport personnel de '+fmtNum(ap)+' €');if(pm)t.push('Prêt de '+fmtNum(pm)+' €'+(o.dureePret?' sur '+o.dureePret+' ans':'')+(o.tauxPret?' au taux maximum de '+String(o.tauxPret).replace('.',',')+' %':''));else if(sans)t.push('Sans prêt (fonds propres)');if(o.datePret)t.push('obtention au plus tard le '+dfr(o.datePret));if(t.length)o.conditions=t.join(', ')}
   const P=rolesOf(lo,personsIn(flat),kind==='offre'||kind==='confAcq'?'a':kind==='confVend'?'v':'');o.acquereurs=P.filter(x=>x.role==='a').map(x=>x.p);o.vendeurs=P.filter(x=>x.role==='v').map(x=>x.p);
   for(const L of [o.acquereurs,o.vendeurs]){const w=L.find(p=>p.adresse);if(w)L.forEach(p=>{if(!p.adresse){p.adresse=w.adresse;p.cp=w.cp;p.ville=w.ville}});
     const s2=L.find(p=>/Mari|Pacs/.test(p.situationFamiliale||''));if(s2&&L.length===2)L.forEach(p=>{if(!p.situationFamiliale)p.situationFamiliale=s2.situationFamiliale;if(!p.regimeMatrimonial&&s2.regimeMatrimonial)p.regimeMatrimonial=s2.regimeMatrimonial})}
+  const SG=signersOf(raw);if(SG.list.length){const dfl=kind==='confVend'?'v':kind==='offre'||kind==='confAcq'?'a':'';
+    const all=[...o.acquereurs,...o.vendeurs];
+    SG.list.forEach(({p})=>{const k=norm(p.nom),pre=norm(p.prenom).split(' ')[0];const hit=all.find(x=>norm(x.nom)===k&&(!pre||norm(x.prenom).split(' ')[0]===pre));
+      if(hit){if(!hit.tel)hit.tel=p.tel;if(!hit.email)hit.email=p.email}else if(dfl)(dfl==='v'?o.vendeurs:o.acquereurs).push(p)});
+    if(SG.date&&(kind==='offre'||kind==='confAcq')&&!/\d/.test(String(o.dateOffre||'').slice(0,0))&&(!o.dateOffre||flat.length<8000))o.dateOffre=SG.date}
   const N=notairesIn(flat,lo);const nv=N.find(x=>x.role==='v'),na=N.find(x=>x.role==='a');if(nv)o.notaireVendeur=nv.nom;if(na&&(!nv||na.nom!==nv.nom))o.notaireAcquereur=na.nom;
   for(const k of Object.keys(o))if(o[k]===''||o[k]==null||(Array.isArray(o[k])&&!o[k].length))delete o[k];return o}
 const fmtNum=v=>String(Math.round(+v)).replace(/\B(?=(\d{3})+(?!\d))/g,'\u202f');
@@ -3575,14 +3587,15 @@ function persDetail(p){const nee=p.civilite==='Madame'?'Née':'Né';return[p.dat
   [p.situationFamiliale,p.regimeMatrimonial].filter(Boolean).join(', '),p.profession,[p.adresse,[p.cp,p.ville].filter(Boolean).join(' ')].filter(Boolean).join(', '),p.tel,p.email].filter(Boolean)}
 const NUMK=/^(prix|honoraires|apportPerso|montantPret|dureePret|tauxPret)/;
 function pieceRows(tr,o,kind){const rows=[],fv=(k,v)=>k.startsWith('date')?dfr(v):k==='dureePret'?v+' ans':k==='tauxPret'?String(v).replace('.',',')+' %':NUMK.test(k)?fmtNum(v)+' €':String(v);
-  const lab={dateOffre:'Date de l\'offre',prixOffre:'Prix de l\'offre',datePromesse:'Date de la promesse',dateCompromis:'Date du compromis',prixAccepte:'Prix de vente accepté',honoraires:'Honoraires de la vente',dateSignature:kind==='acte'?'Date de l\'acte authentique':'Date de l\'acte authentique (prévue)',
+  const lab={dateOffre:'Date de l\'offre',prixOffre:'Prix de l\'offre',datePromesse:'Date de la promesse',dateCompromis:'Date du compromis',prixAccepte:'Prix de vente accepté',honoraires:'Honoraires de la vente',dateSignature:kind==='acte'?'Date de l\'acte authentique':'Acte authentique au plus tard le',
     apportPerso:'Apport personnel',montantPret:'Emprunt',dureePret:'Durée du prêt',tauxPret:'Taux maximum',datePret:'Date limite d\'obtention du prêt',conditions:'Conditions',notaireVendeur:'Notaire du vendeur',notaireAcquereur:'Notaire de l\'acquéreur'};
   for(const k of Object.keys(lab)){if(o[k]==null)continue;const old=tr[k];if(old!=null&&old!==''&&String(old)===String(o[k]))continue;
     if(k==='notaireVendeur'||k==='notaireAcquereur'){if(old&&norm(old).includes(norm(o[k]).replace(/^maitre /,'')))continue}
     rows.push({t:'f',k,label:lab[k],val:o[k],disp:fv(k,o[k]),old:old!=null&&old!==''?fv(k,old):'',on:old==null||old===''})}
   if(kind==='acte'&&o.dateSignature&&!tr.dateActe)rows.push({t:'f',k:'dateActe',label:'Vente signée le',val:o.dateSignature,disp:dfr(o.dateSignature),old:'',on:true,hide:1});
   const b=byId('biens',tr.bienId)||{};
-  const roleRow=(list,role)=>{list.slice(0,4).forEach((p,i)=>{const ex=findContact(p);
+  const f1=x=>norm(x||'').split(' ')[0];
+  const roleRow=(list,role)=>{list.slice(0,4).forEach((p,i)=>{const ex=findContact(p)||S.contacts.find(c=>!estNotaire(c)&&norm(c.nom)===norm(p.nom)&&f1(p.prenom)&&f1(c.prenom)===f1(p.prenom));
     const linked=ex&&(role==='a'?(tr.acquereurId===ex.id||(tr.coAcquereurs||[]).includes(ex.id)):(tr.vendeurId===ex.id||(b.vendeurs||[]).includes(ex.id)));
     const fill=ex?PERS_K.filter(k=>p[k]&&!ex[k]):[];if(linked&&!fill.length)return;
     const mainK=role==='a'?'acquereurId':'vendeurId',cur=tr[mainK],conflict=i===0&&cur&&(!ex||cur!==ex.id)&&!linked;
@@ -3592,12 +3605,17 @@ function pieceRows(tr,o,kind){const rows=[],fv=(k,v)=>k.startsWith('date')?dfr(v
   const target=ETAPES.indexOf({offre:'Offre reçue',confVend:'Offre acceptée',confAcq:'Offre acceptée',promesse:'Compromis signé',acte:'Vente réalisée'}[kind]);if(target>ETAPES.indexOf(tr.etape))rows.push({t:'f',k:'etape',label:'Étape',val:ETAPES[target],disp:ETAPES[target],old:tr.etape||'',on:true});
   return rows}
 function pimShow(){const{rows,kind,file}=PIM;const P=PIECES.find(x=>x[0]===kind);
-  $('#mbox').innerHTML=`<h2>${esc(P[1])} : ce que j'ai lu</h2><p class="sub">Document « ${esc(file)} » ajouté à la vente. Cochez ce que vous voulez reporter dans la fiche. Ce qui est déjà renseigné et diffère du document n'est pas coché : rien n'est remplacé sans votre accord.</p>
+  $('#mbox').innerHTML=`<h2>${esc(P[1])} : ce que j'ai lu</h2><p class="sub">Document « ${esc(file)} »${PIM.again?'':' ajouté à la vente'}. Cochez ce que vous voulez reporter dans la fiche. Ce qui est déjà renseigné et diffère du document n'est pas coché : rien n'est remplacé sans votre accord.</p>
    <div class="pim">${rows.map((r,i)=>r.hide?'':`<label class="pimr${r.old&&!r.on?' diff':''}"><input type="checkbox" data-pim="${i}" ${r.on?'checked':''}><span class="pl">${esc(r.label)}</span><span class="pv">${esc(r.disp)}${r.t==='c'?` <span class="tag ${r.ex?'ok':''}">${esc(r.note)}</span>${r.det.length?`<span class="pd">${r.det.map(esc).join('<br>')}</span>`:''}`:''}${r.old?`<span class="po">${r.t==='c'?'':'Dans la fiche : '}${esc(r.old)}</span>`:''}</span></label>`).join('')}</div>
    <p class="sub" style="margin-top:8px">Les informations des vendeurs et acquéreurs vont dans leur fiche contact (partie « État civil »). Une information déjà saisie dans une fiche contact n'est jamais remplacée.</p>
    <div class="acts" style="justify-content:flex-end;margin-top:14px"><button class="ghost" data-pimok="0">Ne rien reporter</button><button class="pri" data-pimok="1">Reporter dans la fiche</button></div>`;
   $('#modal').classList.add('on');$('#modal').onclick=null}
+async function rereadPiece(docId){const d=byId('documents',docId);if(!d||!D||D.c!=='transactions')return;const tr=byId('transactions',D.id);let u=photoUrl(d.assetId);for(let i=0;!u&&i<25;i++){await new Promise(r=>setTimeout(r,200));u=photoUrl(d.assetId)}if(!tr||!u)return toast('Fichier indisponible');
+  toast('Lecture du document…');let o={},txt='';try{const bl=await (await fetch(u)).blob();txt=await pdfText(new File([bl],d.fichier||'document.pdf',{type:'application/pdf'}));o=parsePiece(d.piece,txt)}catch(_){return toast('Lecture impossible')}
+  if(txt.replace(/\s/g,'').length<80)return toast('Ce document semble scanné : le texte ne peut pas être lu.');
+  const rows=pieceRows(tr,o,d.piece);if(!rows.length)return toast('Tout ce que contient ce document est déjà dans la fiche.');PIM={tr,rows,kind:d.piece,file:d.fichier||d.nom,again:1};pimShow()}
 document.addEventListener('click',async e=>{const t=e.target.closest('[data-tpiece]');if(t){e.preventDefault();e.stopPropagation();importPiece(t.dataset.tpiece);return}
+  const rr=e.target.closest('[data-tread]');if(rr){e.preventDefault();e.stopPropagation();rereadPiece(rr.dataset.tread);return}
   const b=e.target.closest('[data-pimok]');if(!b||!PIM)return;e.stopPropagation();
   if(b.dataset.pimok==='0'){$('#modal').classList.remove('on');const id=PIM.tr.id;PIM=null;openWhenReady('transactions',id);return}
   b.disabled=true;$('#mbox').querySelectorAll('[data-pim]').forEach(c=>{PIM.rows[+c.dataset.pim].on=c.checked});
