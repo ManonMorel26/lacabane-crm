@@ -3443,7 +3443,7 @@ function datesAgendaVente(b){const V=[...(b.vendeurs||[])].map(id=>byId('contact
   for(const[k,re]of [['acte',/acte|authentique/],['promesse',/compromis|promesse/]]){
     const L=R.filter(r=>{const t=norm((r.type||'')+' '+(r.titre||''));return re.test(t)&&!/revisite|visite/.test(norm(r.titre||''))&&(k==='acte'||!/acte|authentique/.test(t))}).sort((x,y)=>String(y.maj||'').localeCompare(String(x.maj||'')));
     if(L.length){const toutes=[...new Set(L.map(r=>r.date))].sort();out[k]={date:L[0].date,heure:L[0].heure||'',toutes}}
-    const m=R.map(r=>(r.titre||'')+' '+(r.lieu||'')).join(' ').match(/(?:ma[iî]tre|\bme)\s+([A-ZÉÈ][\wÀ-ÿ'-]+)/);if(m&&!out.notaire)out.notaire='Maître '+m[1]}
+    const m=R.map(r=>(r.titre||'')+' '+(r.lieu||'')).join(' ').match(/(?:ma[iî]tre|\bme)\s+([A-ZÉÈ][\wÀ-ÿ'-]+)/i);if(m&&!out.notaire)out.notaire='Maître '+m[1]}
   return out}
 function annuaireNotaires(){const N=S.contacts.filter(estNotaire).sort(byNom);
   return`<div class="card" style="margin-top:22px"><h3>Annuaire des notaires <span class="sub" style="font:500 13px Montserrat">${N.length||''}</span>${canWrite?`<button class="more" data-new="contacts" data-preset='${esc(JSON.stringify({categorie:'Notaires'}))}'>+ Ajouter un notaire</button>`:''}</h3>
