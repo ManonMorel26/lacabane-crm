@@ -1935,29 +1935,30 @@ function ventesEnCours(){const T=S.transactions.filter(mine).filter(t=>!VENTE_FI
   const seen=new Set(T.map(t=>t.bienId));
   const B=S.biens.filter(mine).filter(b=>['Sous offre','Compromis signé','Acte authentique prévu'].includes(b.statut)&&!seen.has(b.id));
   return[...T.map(t=>({t,b:byId('biens',t.bienId)})),...B.map(b=>({t:null,b}))].filter(x=>x.b)}
-function notCard(txt,ids){const nm=String(txt||'').trim();const c=(ids||[]).map(id=>byId('contacts',id)).find(Boolean)||(nm?S.contacts.find(c=>c.categorie==='Notaires'&&norm(c.nom).length>2&&norm(nm).includes(norm(c.nom))):null);
+function notCard(txt,ids){const nm=String(txt||'').trim();const c=(ids||[]).map(id=>byId('contacts',id)).find(Boolean)||(nm?notaireDe(nm):null);
   if(!nm&&!c)return'<div class="sub late">Notaire à renseigner</div>';
   return`<div><b>${esc(nm||cName(c))}</b>${c&&nm&&!norm(nm).includes(norm(c.nom))?' <span class="sub">('+esc(cName(c))+')</span>':''}${c?coordLines(c):''}</div>`}
 function coordLines(c){const tel=c.tel?`<a href="tel:${esc(telHref(c.tel))}">${esc(c.tel)}</a>`:'<span class="sub late">tél. manquant</span>';const mail=c.email?`<a href="mailto:${esc(c.email)}">${esc(c.email)}</a>`:'<span class="sub late">e-mail manquant</span>';
-  return`<div class="sub" style="display:flex;flex-direction:column;gap:2px;margin-top:2px"><span>📞 ${tel}</span><span>✉️ ${mail}</span></div>`}
+  const adr=[c.adresse,[c.cp,c.ville].filter(Boolean).join(' ')].filter(Boolean).join(', ').replace(/\s+/g,' ');
+  return`<div class="sub" style="display:flex;flex-direction:column;gap:2px;margin-top:2px"><span>📞 ${tel}</span><span>✉️ ${mail}</span><span>📍 ${adr?`<a href="https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(adr)}" target="_blank" rel="noopener">${esc(adr)}</a>`:'<span class="late">adresse manquante</span>'}</span></div>`}
 function partyBlock(titre,ids){const C=[...new Set(ids.filter(Boolean))].map(id=>byId('contacts',id)).filter(Boolean);
   return`<div class="nb"><div class="nt">${titre}</div>${C.length?C.map(c=>`<div style="margin-bottom:6px"><span data-open="contacts" data-id="${esc(c.id)}" class="b" style="cursor:pointer;text-decoration:underline">${esc((c.civilite?c.civilite+' ':'')+cName(c))}</span>${coordLines(c)}</div>`).join(''):'<div class="sub late">À renseigner</div>'}</div>`}
 function vNotaires(){const L=ventesEnCours().sort((x,y)=>String((x.t&&(x.t.dateSignature||x.t.datePret||x.t.dateCompromis))||'9').localeCompare(String((y.t&&(y.t.dateSignature||y.t.datePret||y.t.dateCompromis))||'9')));
-  const cards=L.map(({t,b})=>{const pv=b.promesse||{};const tt=t||{};
+  const cards=L.map(({t,b})=>{const pv=b.promesse||{};const tt=t||{};const ag=datesAgendaVente(b);
     const fai=n(tt.prixAccepte)||n(pv.prix)||n(tt.prixOffre)||n(b.prix);const hono=n(tt.honoraires)||n(pv.hono)||honoBien(Object.assign({},b,{prix:fai}));
     const chargeV=pv.honoCharge==='vendeur';const net=chargeV?fai:fai-hono;
     const vend=[tt.vendeurId,...(b.vendeurs||[])],acq=[tt.acquereurId,pv.acq1,pv.acq2];
     const etape=t?tt.etape:b.statut;const dates=[tt.dateOffre?'Offre acceptée le '+dfr(tt.dateOffre):pv.dateOffre?'Offre acceptée le '+dfr(pv.dateOffre):''].filter(Boolean);
     return`<div class="card ncard"><div class="nh">${bTag(b.id,true)}<span style="flex:1"></span>${tag(etape)}</div>
      ${dates.length?`<div class="sub" style="margin:6px 0 0">${esc(dates.join(' · '))}</div>`:''}
-     <div class="ndates">${[['Promesse de vente',tt.dateCompromis||pv.datePromesse],['Obtention du prêt',tt.datePret||pv.datePret||tt.finConditions],['Acte authentique',tt.dateActe||tt.dateSignature||pv.dateActe]].map(([l,d])=>`<div><span class="sub">${l}</span>${d?`<b class="${d<today()&&l!=='Promesse de vente'&&!tt.dateActe?'late':''}">${dfr(d)}</b>`:'<span class="late" style="font-weight:600">à renseigner</span>'}</div>`).join('')}</div>
+     <div class="ndates">${[['Promesse de vente',tt.dateCompromis||pv.datePromesse,ag.promesse],['Obtention du prêt',tt.datePret||pv.datePret||tt.finConditions,null],['Acte authentique',tt.dateActe||tt.dateSignature||pv.dateActe,ag.acte]].map(([l,d0,A])=>{const d=d0||(A&&A.date);const autres=A?A.toutes.filter(x=>x!==d):[];return`<div><span class="sub">${l}</span>${d?`<b class="${d<today()&&l!=='Promesse de vente'&&!tt.dateActe?'late':''}">${dfr(d)}</b>${!d0&&A?`<span class="sub" style="font-size:11px">d'après l'agenda${A.heure?' · '+esc(A.heure):''}</span>`:''}${autres.length?`<span class="sub late" style="font-size:11px">autre date dans l'agenda : ${autres.map(dfr).join(', ')}</span>`:''}`:'<span class="late" style="font-weight:600">à renseigner</span>'}</div>`}).join('')}</div>
      <div class="nprix"><div><span class="sub">Prix FAI</span><b>${fai?eur(fai):'–'}</b></div><div><span class="sub">Honoraires${chargeV?' (vendeur)':''}</span><b>${hono?eur(hono):'–'}</b></div><div><span class="sub">Net vendeur</span><b>${fai?eur(net):'–'}</b></div></div>
-     <div class="ngrid">${partyBlock('Vendeur'+((b.vendeurs||[]).length>1?'s':''),vend)}<div class="nb"><div class="nt">Notaire du vendeur</div>${notCard(tt.notaireVendeur||pv.notVend,[])}</div>
+     <div class="ngrid">${partyBlock('Vendeur'+((b.vendeurs||[]).length>1?'s':''),vend)}<div class="nb"><div class="nt">Notaire du vendeur</div>${notCard(tt.notaireVendeur||pv.notVend||ag.notaire,[])}</div>
       ${partyBlock('Acquéreur'+(acq.filter(Boolean).length>1?'s':''),acq)}<div class="nb"><div class="nt">Notaire de l'acquéreur</div>${notCard(tt.notaireAcquereur||pv.notAcq,[])}</div></div>
      <div class="acts" style="margin-top:10px;gap:8px">${t?`<button class="ghost sm" data-open="transactions" data-id="${esc(t.id)}">Compléter la vente</button>`:canWrite?`<button class="ghost sm" data-new="transactions" data-preset="${esc(JSON.stringify({bienId:b.id,etape:b.statut==='Sous offre'?'Offre acceptée':'Compromis signé',vendeurId:(b.vendeurs||[])[0]||'',prixAffiche:n(b.prix)||'',agent:b.agent||''}))}">Compléter la vente</button>`:''}<button class="ghost sm" data-open="biens" data-id="${esc(b.id)}">Fiche du bien</button><button class="ghost sm" data-notcopy="${esc(b.id)}|${esc(t?t.id:'')}">Copier les coordonnées</button></div></div>`}).join('');
   return pageHead('Notaires','Ventes en cours : coordonnées des vendeurs, des acquéreurs et de leurs notaires, prix FAI et net vendeur.')
    +(L.length?`<div class="nlist">${cards}</div>`:'<div class="empty">Aucune vente en cours. Les biens « Sous offre », « Compromis signé » ou « Acte authentique prévu » apparaissent ici.</div>')
-   +`<p class="sub" style="margin-top:10px">Pour compléter un acquéreur, un notaire ou le prix accepté, cliquez sur « Compléter la vente ». Les coordonnées viennent des fiches contacts.</p>`}
+   +`<p class="sub" style="margin-top:10px">Pour compléter un acquéreur, un notaire ou le prix accepté, cliquez sur « Compléter la vente ». Les coordonnées viennent des fiches contacts. Sans date saisie dans la vente, les dates de promesse et d'acte sont reprises des rendez-vous de l'agenda (« Signature compromis », « Signature acte authentique », ou un titre qui contient « compromis », « promesse » ou « acte » avec le nom du vendeur).</p>`+annuaireNotaires()}
 function notairesTexte(b,t){const tt=t||{},pv=b.promesse||{};const fai=n(tt.prixAccepte)||n(pv.prix)||n(tt.prixOffre)||n(b.prix);const hono=n(tt.honoraires)||n(pv.hono)||honoBien(Object.assign({},b,{prix:fai}));const net=pv.honoCharge==='vendeur'?fai:fai-hono;
   const P=ids=>[...new Set(ids.filter(Boolean))].map(id=>byId('contacts',id)).filter(Boolean).map(c=>'- '+[(c.civilite?c.civilite+' ':'')+cName(c),c.tel,c.email].filter(Boolean).join(' – '));
   const desc=[b.type,b.surface?b.surface+' m²':'',anVille?anVille(b):b.ville].filter(Boolean).join(' · ');
@@ -3430,3 +3431,20 @@ document.addEventListener('click',async e=>{const b=e.target.closest&&e.target.c
     if(ok)avisNotifShow('Notifications des avis activées','Un message apparaîtra ici à chaque nouvel avis Google ou Immodvisor.')}
   catch(_){toast('Impossible d\'activer les notifications sur cet appareil')}
   if(page()==='avis')render()},true);
+
+/* notaires : annuaire et dates reprises de l'agenda */
+const estNotaire=c=>c&&(c.categorie==='Notaires'||/@notaires\.fr$/i.test(c.email||'')||/^notaire\b/i.test(c.nom||''));
+function notaireDe(txt){const t=norm(txt);if(!t)return null;const N=S.contacts.filter(estNotaire);
+  return N.find(c=>{const w=norm(c.nom||'').split(/\s+/).filter(x=>x.length>2&&!['notaire','nantes','pornichet','baule','turballe','sable','madame','monsieur'].includes(x));return w.length&&w.some(x=>new RegExp('\\b'+x+'\\b').test(t))})||null}
+function datesAgendaVente(b){const V=[...(b.vendeurs||[])].map(id=>byId('contacts',id)).filter(Boolean);const noms=V.map(c=>norm(c.nom||'').split(/\s+/)[0]).filter(x=>x&&x.length>=3);
+  const rue=norm(String(b.adresse||'').replace(/^\d+\s*(bis|ter)?\s*/i,'')).split(/\s+/).filter(x=>x.length>3).slice(-2).join(' ');
+  const lie=r=>{if(r.bienId)return r.bienId===b.id;const t=norm([r.titre,r.lieu,r.notes].join(' '));return noms.some(n=>new RegExp('\\b'+n).test(t))||(rue&&t.includes(rue))};
+  const out={promesse:null,acte:null,notaire:''};const R=S.rdv.filter(r=>r.date&&lie(r));
+  for(const[k,re]of [['acte',/acte|authentique/],['promesse',/compromis|promesse/]]){
+    const L=R.filter(r=>{const t=norm((r.type||'')+' '+(r.titre||''));return re.test(t)&&!/revisite|visite/.test(norm(r.titre||''))&&(k==='acte'||!/acte|authentique/.test(t))}).sort((x,y)=>String(y.maj||'').localeCompare(String(x.maj||'')));
+    if(L.length){const toutes=[...new Set(L.map(r=>r.date))].sort();out[k]={date:L[0].date,heure:L[0].heure||'',toutes}}
+    const m=R.map(r=>(r.titre||'')+' '+(r.lieu||'')).join(' ').match(/(?:ma[iî]tre|\bme)\s+([A-ZÉÈ][\wÀ-ÿ'-]+)/);if(m&&!out.notaire)out.notaire='Maître '+m[1]}
+  return out}
+function annuaireNotaires(){const N=S.contacts.filter(estNotaire).sort(byNom);
+  return`<div class="card" style="margin-top:22px"><h3>Annuaire des notaires <span class="sub" style="font:500 13px Montserrat">${N.length||''}</span>${canWrite?`<button class="more" data-new="contacts" data-preset='${esc(JSON.stringify({categorie:'Notaires'}))}'>+ Ajouter un notaire</button>`:''}</h3>
+   ${N.length?`<div class="nannu">${N.map(c=>`<div class="nb"><div class="b" data-open="contacts" data-id="${esc(c.id)}" style="cursor:pointer">${esc((c.civilite?c.civilite+' ':'')+cName(c))}</div>${coordLines(c)}</div>`).join('')}</div>`:'<div class="sub">Aucun notaire dans vos contacts : ajoutez-les avec la catégorie « Notaires ».</div>'}</div>`}

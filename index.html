@@ -392,6 +392,8 @@ table.stack td:nth-child(2) .b,table.stack td:nth-child(2) b{white-space:normal}
 table.stack td:nth-child(2){min-width:210px}
 .hf{font:650 11px Montserrat,sans-serif;text-transform:uppercase;letter-spacing:.06em;max-width:150px}
 .hf.act{text-transform:none;letter-spacing:0}
+.nannu{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:12px}.nannu .nb{border:1px solid var(--line);border-radius:12px;padding:12px}
+.ndates div>span.sub{display:block}
 </style>
 <script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;{const h=c.closest('table').rows[0].cells[i];c.dataset.l=h?(h.dataset.label||h.textContent):''}}}).observe(document,{childList:true,subtree:true})</script>
 <style>
@@ -438,9 +440,9 @@ table.stack td:nth-child(2){min-width:210px}
 <div class="toast" id="toast" role="status"></div>
 <input type="file" id="fileIn" hidden>
 <div id="login" hidden></div>
-<script>window.CRM_VERSION='202612281515'</script>
+<script>window.CRM_VERSION='202612281532'</script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
-<script src="config.js?v=202612281515"></script>
-<script src="shim.js?v=202612281515"></script>
+<script src="config.js?v=202612281532"></script>
+<script src="shim.js?v=202612281532"></script>
 </body>
 </html>
