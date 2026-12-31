@@ -86,6 +86,7 @@ notaires:'<path d="M12 4l8 4H4z"/><path d="M6 10v7M10 10v7M14 10v7M18 10v7M4 19.
 reseaux:'<rect x="3.5" y="3.5" width="17" height="17" rx="5"/><circle cx="12" cy="12" r="4"/><circle cx="17" cy="7" r="0.8"/>',
  prospection:'<path d="M4 15V9l12-5v16L4 15z"/><path d="M7 15.5 8.5 20"/><path d="M19 9.5a3 3 0 0 1 0 5"/>',
  statistiques:'<path d="M4 20V4M4 20h16"/><path d="m7 15 4-4 3 3 5-6"/>',
+ repartition:'<path d="M12 4v16M5 8h14M5 8l-2.5 6a3 3 0 0 0 5 0L5 8zM19 8l-2.5 6a3 3 0 0 0 5 0L19 8z"/>',
  finances:'<circle cx="12" cy="12" r="8.5"/><path d="M15 8.8c-.7-.8-1.7-1.3-3-1.3-2 0-3.3 1-3.3 2.3 0 3.2 6.6 1.6 6.6 4.6 0 1.3-1.4 2.3-3.3 2.3-1.4 0-2.6-.5-3.3-1.4M12 5.5v13"/>',
  parametres:'<circle cx="12" cy="12" r="3"/><path d="M12 2.8v2.4M12 18.8v2.4M2.8 12h2.4M18.8 12h2.4M5.5 5.5l1.7 1.7M16.8 16.8l1.7 1.7M5.5 18.5l1.7-1.7M16.8 7.2l1.7-1.7"/>',
  plus:'<path d="M12 5v14M5 12h14"/>',x:'<path d="M6 6l12 12M18 6 6 18"/>',xls:'<path d="M6 3.5h8l4 4V20.5H6z"/><path d="m9 11 5 6M14 11l-5 6"/>',pdf:'<path d="M6 3.5h8l4 4V20.5H6z"/><path d="M9 14h6M9 17h4"/>',up:'<path d="M12 16V4M7 9l5-5 5 5M5 20h14"/>',mail:'<rect x="3.5" y="5.5" width="17" height="13" rx="2"/><path d="m4 7 8 6 8-6"/>',phone:'<path d="M6.5 3.5h3l1.5 4-2 1.3a10 10 0 0 0 6.2 6.2l1.3-2 4 1.5v3a2 2 0 0 1-2.2 2A16.5 16.5 0 0 1 4.5 5.7a2 2 0 0 1 2-2.2z"/>'
@@ -506,7 +507,7 @@ async function afterSave(c,id,d,old){
 /* =========================================================
    3. Interface : menu, listes, fiches, formulaires
    ========================================================= */
-const PAGES=[['tableau','Tableau de bord'],['agenda','Agenda'],['taches','Tâches et relances'],['#','Clients'],['contacts','Contacts'],['acquereurs','Prospects acquéreurs'],['vendeurs','Prospects vendeurs'],['#','Biens et ventes'],['biens','Biens immobiliers'],['estimations','Estimations'],['visites','Visites'],['notaires','Notaires'],['#','Communication'],['annonces','Annonces'],['reseaux','Réseaux sociaux'],['avis','Avis clients'],['plans','Plans'],['documents','Documents'],['#','Prospection'],['prospection','Prospection'],['pige','Annonces particuliers'],['argumentaires','Argumentaires'],['#','Pilotage'],['statistiques','Statistiques'],['finances','Finances'],['parametres','Paramètres']];
+const PAGES=[['tableau','Tableau de bord'],['agenda','Agenda'],['taches','Tâches et relances'],['#','Clients'],['contacts','Contacts'],['acquereurs','Prospects acquéreurs'],['vendeurs','Prospects vendeurs'],['#','Biens et ventes'],['biens','Biens immobiliers'],['estimations','Estimations'],['visites','Visites'],['notaires','Notaires'],['#','Communication'],['annonces','Annonces'],['reseaux','Réseaux sociaux'],['avis','Avis clients'],['plans','Plans'],['documents','Documents'],['#','Prospection'],['prospection','Prospection'],['pige','Annonces particuliers'],['argumentaires','Argumentaires'],['#','Pilotage'],['statistiques','Statistiques'],['finances','Finances'],['repartition','Répartition des ventes'],['parametres','Paramètres']];
 const PAGE_COL={contacts:'contacts',biens:'biens',acquereurs:'recherches',vendeurs:'pvendeurs',estimations:'estimations',mandats:'mandats',visites:'visites',ventes:'transactions',agenda:'rdv',taches:'taches',documents:'documents',prospection:'actions',pige:'pige',avis:'avis'};
 const page=()=>{const h=(location.hash||'').slice(1);return h!=='#'&&PAGES.some(p=>p&&p[0]===h)?h:'tableau'};
 function urgentCount(){const t=today();return S.taches.filter(mine).filter(x=>x.statut!=='Terminé'&&x.echeance&&x.echeance<=t).length+S.contacts.filter(mine).filter(c=>c.relance&&c.relance<=t).length+S.visites.filter(mine).filter(v=>v.relance&&v.relance<=t).length+S.pvendeurs.filter(mine).filter(v=>v.relance&&v.relance<=t&&!PV_FINIS.includes(v.statut)).length+(S.pige||[]).filter(mine).filter(v=>v.relance&&v.relance<=t&&v.statut==='Message envoyé').length+S.actions.filter(mine).filter(a=>a.relance&&a.relance<=t&&a.resultat==='À relancer').length+S.biens.filter(mine).filter(b=>SUIVI_VENDEUR.includes(b.statut)&&nextPoint(b)&&nextPoint(b)<=t).length}
@@ -1262,7 +1263,7 @@ function render(){
    acquereurs:()=>vList('recherches','Prospects acquéreurs','Recherches en cours et rapprochement automatique avec les biens.',{top:newMatchesCard()}),
    estimations:()=>vList('estimations','Estimations','De la demande à l\'avis de valeur et au mandat.'),mandats:vMandats,
    visites:vVisites,ventes:vVentes,agenda:vAgenda,taches:vTaches,documents:vDocuments,prospection:vProspectionReg,partenaires:vPartenaires,argumentaires:vArgumentaires,
-   statistiques:vStatistiques,finances:vFinances,parametres:vParametres,reseaux:vReseaux,avis:vAvis,plans:vPlans,annonces:vAnnonces,notaires:vNotaires}[p]();
+   statistiques:vStatistiques,finances:vFinances,repartition:vRepartition,parametres:vParametres,reseaux:vReseaux,avis:vAvis,plans:vPlans,annonces:vAnnonces,notaires:vNotaires}[p]();
   v.innerHTML=warn+html;
   if(qa){const e=v.querySelector(`[data-q="${qa}"]`);if(e){e.focus();try{e.setSelectionRange(pos,pos)}catch(_){}}}
   if(p==='reseaux')drawRS();
@@ -3898,3 +3899,66 @@ function pvfPrint(){let v=$('#pvfPrint');if(!v){v=document.createElement('div');
 document.addEventListener('click',e=>{const t=e.target.closest('[data-pvfp]');if(!t)return;e.preventDefault();if(t.dataset.pvfp==='close'){$('#pvfPrint').classList.remove('on');return}
   const pv=PVF&&byId('pvendeurs',PVF.pvId);const old=document.title;document.title=('Fiche – '+((PVF&&PVF.d.titre)||'bien')+' '+((PVF&&PVF.d.ville)||'')+' – La Cabane Immobilière').trim();document.body.classList.add('pvfprinting');
   setTimeout(()=>{try{window.print()}catch(_){toast('Impression impossible ici : ouvrez le CRM dans votre navigateur')}setTimeout(()=>{document.body.classList.remove('pvfprinting');document.title=old},500)},100)});
+
+/* ---------- répartition des ventes entre Manon et Nathalie (qui facture ?) ---------- */
+const REP_DEF={Manon:{pack:96,tmi:11,vl:0,cotReel:0,tvaAss:0},Nathalie:{pack:330,tmi:30,vl:0,cotReel:40,tvaAss:0},tol:2000,choix:{},avantages:[]};
+function RP(){const R=(CFG.reglages||{}).repartition||{};const o={tol:R.tol!=null&&R.tol!==''?n(R.tol):REP_DEF.tol,choix:Object.assign({},R.choix||{}),avantages:[...(R.avantages||[])]};
+  AG.forEach(g=>{o[g]=Object.assign({},REP_DEF[g]||REP_DEF.Manon,(R[g]||{}))});return o}
+async function rpSave(o){CFG.reglages=Object.assign({},CFG.reglages,{repartition:o});await db.doc('config/reglages').set(CFG.reglages)}
+/* net qui reste à g pour des honoraires h encaissés à la date d */
+function repNet(g,h,d){const r=rg(g),P=RP()[g],p3=n(r.part3g)/100,com=h*(1-p3);
+  if(r.regime!=='reel'){const t=tauxAt(g,d||today())/100,cot=com*t,imp=P.vl?com*0.022:com*0.66*n(P.tmi)/100;return{g,com,ht:com,cot,imp,net:com-cot-imp,taux:(cot+imp)/(com||1)}}
+  const ht=P.tvaAss?com/(1+(n(r.tauxTva)||20)/100):com,cot=ht*n(P.cotReel)/100,imp=(ht-cot)*n(P.tmi)/100;return{g,com,ht,cot,imp,net:ht-cot-imp,taux:(cot+imp)/(ht||1)}}
+function repData(y){const P=RP(),A=affaires();const by={};
+  for(const a of A){const k=a.bienId||a.trId;if(!by[k])by[k]={k,bienId:a.bienId,trId:a.trId,etat:a.etat,date:a.date,hon:a.honTot,agent0:(byId('biens',a.bienId)||{}).agent||a.agent,partage:a.partage,pct:a.partage?(a.agent===((byId('biens',a.bienId)||{}).agent)?a.pct:100-a.pct):100}}
+  const L=Object.values(by).filter(x=>x.hon>0&&(x.etat!=='Vendu'||String(x.date||'').startsWith(y)));
+  L.forEach(x=>{x.choix=P.choix[x.k]||(x.partage?'Partagée':x.agent0);const d=x.etat==='Vendu'?x.date:((x.trId&&(byId('transactions',x.trId)||{}).dateSignature)||x.date||today());x.dAct=d;x.dReal=x.etat==='Vendu'?x.date:((x.trId&&(byId('transactions',x.trId)||{}).dateSignature)||'');
+    x.M=repNet('Manon',x.hon,d);x.N=repNet('Nathalie',x.hon,d);const sp=x.partage?x.pct/100:0.5;const g0=x.agent0,o0=autreAg(g0);
+    x.S={net:repNet(g0,x.hon*sp,d).net+repNet(o0,x.hon*(1-sp),d).net,parts:{[g0]:repNet(g0,x.hon*sp,d).net,[o0]:repNet(o0,x.hon*(1-sp),d).net},sp,g0}});
+  const vendus=L.filter(x=>x.etat==='Vendu').sort((a,b)=>String(a.date).localeCompare(b.date)),cours=L.filter(x=>x.etat!=='Vendu').sort((a,b)=>String(a.dAct).localeCompare(b.dAct));
+  const part=(x,g)=>x.choix==='Partagée'?x.S.parts[g]||0:x.choix===g?(g==='Manon'?x.M.net:x.N.net):0;
+  const tot={Manon:0,Nathalie:0},ca={Manon:0,Nathalie:0};vendus.forEach(x=>AG.forEach(g=>{tot[g]+=part(x,g);ca[g]+=x.choix==='Partagée'?(g===x.S.g0?x.S.sp:1-x.S.sp)*x.hon*(1-n(rg(g).part3g)/100):x.choix===g?(g==='Manon'?x.M.com:x.N.com):0}));
+  const av=P.avantages.filter(v=>String(v.date||'').startsWith(y)),avT=av.reduce((s,v)=>s+n(v.montant),0),avCout=avT*(1-repNet('Nathalie',10000,today()).taux);
+  const mois=y===today().slice(0,4)?+today().slice(5,7):12;
+  return{P,vendus,cours,tot,ca,av,avT,avCout,mois,part}}
+function vRepartition(){const y=ui.rpY||today().slice(0,4);const D=repData(y),P=D.P;const tm=P.Manon,tn=P.Nathalie;
+  const bal=g=>D.tot[g]+(g==='Manon'?D.avT:-D.avCout)-n(P[g].pack)*D.mois;
+  let bM=bal('Manon'),bN=bal('Nathalie');const ecart0=bM-bN;
+  const rM=rg('Manon'),rN=rg('Nathalie');
+  const rows=D.cours.map(x=>{const gain=x.N.net-x.M.net,best=gain>0?'Nathalie':'Manon',eqM=Math.abs((bM+x.M.net)-bN),eqN=Math.abs(bM-(bN+x.N.net)),eq=eqM<=eqN?'Manon':'Nathalie';
+    const ecBest=best==='Manon'?eqM:eqN;const conseil=best===eq||ecBest<=P.tol?best:eq;
+    const caM=D.ca.Manon+x.M.com;const warn=[];if(caM>n(rM.tva)&&conseil==='Manon')warn.push(`Manon dépasserait la franchise de TVA (${eur(rM.tva)}) : TVA à facturer`);if(caM>n(rM.seuil)&&conseil==='Manon')warn.push('Plafond micro-entreprise dépassé');
+    // on suppose la vente attribuée selon le choix enregistré (ou le conseil) pour la suivante
+    const ch=P.choix[x.k]||'';const app=ch||conseil;if(app==='Manon'){bM+=x.M.net;D.ca.Manon+=x.M.com}else if(app==='Nathalie')bN+=x.N.net;else{bM+=x.S.parts.Manon||0;bN+=x.S.parts.Nathalie||0}
+    return`<tr><td>${bTag(x.bienId)}<div class="sub">${esc(x.etat)}${x.dReal?' · acte '+dfr(x.dReal):' · date d\'acte non renseignée'} · honoraires ${eur(x.hon)}</div></td>
+     <td class="num ${best==='Manon'?'rpbest':''}"><b>${eur(x.M.net)}</b><div class="sub">cotis. ${eur(x.M.cot)} · impôt ${eur(x.M.imp)}</div></td>
+     <td class="num ${best==='Nathalie'?'rpbest':''}"><b>${eur(x.N.net)}</b><div class="sub">cotis. ${eur(x.N.cot)} · impôt ${eur(x.N.imp)}</div></td>
+     <td><b>${esc(conseil)}</b><div class="sub">${best===eq?'le plus rentable et le plus équitable':conseil===best?`le plus rentable (+${eur(Math.abs(gain))}), l'écart reste sous ${eur(P.tol)}`:`pour rééquilibrer (le plus rentable : ${esc(best)}, +${eur(Math.abs(gain))})`}</div>${warn.map(w=>`<div class="late sub">${esc(w)}</div>`).join('')}</td>
+     <td>${canWrite?`<select data-rpch="${esc(x.k)}" style="width:auto">${['','Manon','Nathalie','Partagée'].map(o=>`<option value="${o}" ${o===ch?'selected':''}>${o||'Pas encore décidé'}</option>`).join('')}</select>`:esc(ch||'—')}</td></tr>`}).join('');
+  const K=(v,l,c='')=>`<div class="kpi ${c}"><b>${v}</b><span>${l}</span></div>`;
+  const bilan=g=>`<div class="card"><h3>${av(g,'sm')} ${g} · ${esc(y)}</h3><div class="kpis">${K(eur(D.tot[g]),'Net des ventes réalisées (après réseau, cotisations, impôt)')}${K('− '+eur(n(P[g].pack)*D.mois),`Pack réseau (${eur(P[g].pack)} × ${D.mois} mois)`)}${g==='Manon'?K('+ '+eur(D.avT),'Dépenses payées par Nathalie pour Manon'):K('− '+eur(D.avCout),'Coût réel des dépenses payées pour Manon')}${K(eur(bal(g)),'Ce qui reste vraiment','alert')}</div></div>`;
+  const exM=repNet('Manon',10000,today()),exN=repNet('Nathalie',10000,today());
+  const hyp=(g,P0)=>{const r=rg(g),reel=r.regime==='reel';const ip=(k,l,v)=>`<label>${l}<input type="number" step="any" data-rpp="${g}|${k}" value="${esc(v)}" ${canWrite?'':'disabled'}></label>`;
+    return`<div class="card"><h3>${g} <span class="tag">${reel?'EI au réel':'micro-entreprise'}</span></h3><div class="form">${ip('pack','Pack réseau (€ / mois)',P0.pack)}<label>Part reversée au réseau<input value="${esc(r.part3g)} %" disabled></label>
+     ${reel?`${ip('cotReel','Cotisations sociales (% du bénéfice)',P0.cotReel)}<label>TVA sur la commission<select data-rpp="${g}|tvaAss" ${canWrite?'':'disabled'}><option value="0" ${P0.tvaAss?'':'selected'}>Facturée en plus de la commission (neutre)</option><option value="1" ${P0.tvaAss?'selected':''}>Comprise dans la commission (prise dessus)</option></select></label>`:`<label>Cotisations Urssaf<input value="${String(tauxAt(g,today())).replace('.',',')} %${acreOn(g,today())?' (ACRE jusqu\'au '+dfr(r.acreFin)+', puis '+String(r.taux).replace('.',',')+' %)':''}" disabled></label><label>Impôt<select data-rpp="${g}|vl" ${canWrite?'':'disabled'}><option value="0" ${P0.vl?'':'selected'}>Barème (abattement de 34 %)</option><option value="1" ${P0.vl?'selected':''}>Versement libératoire (2,2 %)</option></select></label>`}
+     ${reel||!P0.vl?ip('tmi','Tranche marginale d\'imposition (%)',P0.tmi):''}</div>
+     <p class="sub" style="margin:8px 0 0">Sur 10 000 € d'honoraires, il reste <b>${eur(g==='Manon'?exM.net:exN.net)}</b> à ${g}.</p></div>`};
+  const avRows=D.av.map((v,i)=>`<tr><td>${dfr(v.date)}</td><td>${esc(v.libelle)}</td><td class="num">${eur(v.montant)}</td><td>${canWrite?`<button class="ghost sm" data-rpavdel="${esc(v.id)}">Retirer</button>`:''}</td></tr>`).join('');
+  const vdRows=D.vendus.map(x=>`<tr><td>${bTag(x.bienId)}<div class="sub">vendu le ${dfr(x.date)} · honoraires ${eur(x.hon)}</div></td><td class="num">${eur(x.M.net)}</td><td class="num">${eur(x.N.net)}</td><td>${canWrite?`<select data-rpch="${esc(x.k)}" style="width:auto">${['Manon','Nathalie','Partagée'].map(o=>`<option ${o===x.choix?'selected':''}>${o}</option>`).join('')}</select>`:esc(x.choix)}</td></tr>`).join('');
+  const qui=ecart0>0?'Nathalie':'Manon';
+  return pageHead('Répartition des ventes','Pour chaque vente : ce qu\'il reste vraiment à chacune selon qui la facture, et l\'équilibre entre vous deux sur l\'année.',`<select id="rpY" style="width:auto" aria-label="Année">${[...new Set([today().slice(0,4),String(+today().slice(0,4)-1),y])].sort().reverse().map(v=>`<option ${v===y?'selected':''}>${v}</option>`).join('')}</select>`)
+   +`<div class="card" style="margin-bottom:16px"><h3>Équilibre ${esc(y)}</h3><p style="margin:0">${Math.abs(ecart0)<1?'Vous êtes à égalité.':`Écart actuel : <b>${eur(Math.abs(ecart0))}</b> en faveur de ${ecart0>0?'Manon':'Nathalie'}. Les prochaines ventes devraient plutôt revenir à <b>${qui}</b>.`}</p><p class="sub" style="margin:6px 0 0">Compte : net des ventes réalisées − pack réseau depuis janvier ; les dépenses que Nathalie paie pour Manon comptent pour Manon, et pour Nathalie à leur coût réel (après déduction de ses charges).</p></div>
+   <div class="grid g2" style="margin-bottom:16px">${AG.map(bilan).join('')}</div>
+   <div class="card" style="margin-bottom:16px"><h3>Ventes en cours : qui facture ?</h3>${D.cours.length?`<div class="scroll"><table><thead><tr><th>Vente</th><th class="num">Si Manon facture</th><th class="num">Si Nathalie facture</th><th>Conseil</th><th>Décision</th></tr></thead><tbody>${rows}</tbody></table></div>
+    <p class="sub" style="margin:8px 0 0">« Conseil » : le plus rentable pour vous deux, sauf si l'écart entre vous dépasserait ${eur(P.tol)} (réglable ci-dessous) ; dans ce cas, le plus équitable. Les ventes sont prises dans l'ordre des dates d'acte, chaque décision comptant pour la suivante. Le pack réseau est payé quoi qu'il arrive : il ne change pas le conseil, seulement l'équilibre.</p>`:'<p class="sub">Aucune vente sous offre ou sous compromis avec des honoraires renseignés.</p>'}</div>
+   ${D.vendus.length?`<div class="card" style="margin-bottom:16px"><h3>Ventes réalisées en ${esc(y)}</h3><div class="scroll"><table><thead><tr><th>Vente</th><th class="num">Net si Manon</th><th class="num">Net si Nathalie</th><th>Facturée par</th></tr></thead><tbody>${vdRows}</tbody></table></div></div>`:''}
+   <div class="card" style="margin-bottom:16px"><h3>Dépenses payées par Nathalie pour Manon</h3><p class="sub" style="margin:-4px 0 8px">Publicité, restaurants… Nathalie les passe en charges ; elles comptent dans l'équilibre.</p>${avRows?`<div class="scroll"><table><thead><tr><th>Date</th><th>Dépense</th><th class="num">Montant</th><th></th></tr></thead><tbody>${avRows}</tbody></table></div>`:''}
+    ${canWrite?`<div class="form" style="margin-top:10px"><label>Date<input type="date" id="rpAvD" value="${today()}"></label><label>Dépense<input id="rpAvL" placeholder="Publicité Facebook, restaurant…"></label><label>Montant (€)<input type="number" step="any" id="rpAvM"></label><label style="align-self:end"><button class="ghost" data-rpavadd="1">Ajouter</button></label></div>`:''}</div>
+   <div class="card" style="margin-bottom:12px"><h3>Hypothèses de calcul</h3><p class="sub" style="margin:-4px 0 10px">Le statut, la part réseau et les cotisations de micro-entreprise viennent des Paramètres. Les taux d'imposition et de cotisations au réel sont des estimations : à faire valider par votre comptable.</p><div class="grid g2">${AG.map(g=>hyp(g,P[g])).join('')}</div>
+    <div class="form" style="margin-top:12px"><label>Écart toléré entre vous deux (€)<input type="number" data-rpp="tol" value="${esc(P.tol)}" ${canWrite?'':'disabled'}></label></div></div>`}
+document.addEventListener('change',async e=>{const t=e.target;if(t.id==='rpY'){ui.rpY=t.value;render();return}
+  if(t.dataset&&t.dataset.rpch!=null){const o=RP();const v=t.value;if(v)o.choix[t.dataset.rpch]=v;else delete o.choix[t.dataset.rpch];try{await rpSave(o);toast('Décision enregistrée');render()}catch(_){toast('Enregistrement impossible')}return}
+  if(t.dataset&&t.dataset.rpp){const o=RP();const[a,b]=t.dataset.rpp.split('|');if(b){o[a]=Object.assign({},o[a],{[b]:+t.value||0})}else o[a]=+t.value||0;delete o.Manon.__;try{await rpSave(o);render()}catch(_){toast('Enregistrement impossible')}}});
+document.addEventListener('click',async e=>{const t=e.target.closest('[data-rpavadd],[data-rpavdel]');if(!t)return;e.preventDefault();const o=RP();
+  if(t.dataset.rpavadd){const d=$('#rpAvD').value,l=$('#rpAvL').value.trim(),m=+$('#rpAvM').value;if(!l||!m)return toast('Indiquez la dépense et son montant');o.avantages.push({id:uid(),date:d||today(),libelle:l,montant:m})}
+  else o.avantages=o.avantages.filter(v=>v.id!==t.dataset.rpavdel);try{await rpSave(o);render()}catch(_){toast('Enregistrement impossible')}});
