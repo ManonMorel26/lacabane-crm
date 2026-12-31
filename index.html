@@ -466,6 +466,18 @@ td.rpbest b{color:#1f8a4c}
 .rpt{margin-top:10px;border-top:2px solid var(--acc,#002054);padding-top:8px;font-size:13px}.rpt div{display:flex;justify-content:space-between;padding:2px 0}.rpt span{color:var(--mut,#5D6A80)}.rpt .rptr{border-top:1px solid var(--line,#e2e6ee);margin-top:4px;padding-top:5px}.rpt .rptr b{font-size:16px;color:var(--acc,#002054)}.rpt .rptr span{color:var(--acc,#002054);font-weight:700}
 .rppl{margin-top:12px;background:#f6f8fb;border-radius:10px;padding:8px 10px;font-size:13px}.rppl .meter{margin-top:3px}
 .rpd i,.rpt i{font-style:normal;font-size:11px;color:#8a95a8;margin-left:4px;white-space:nowrap}.rpd .rpn i,.rpt .rptr i{color:#5b7fc0;font-weight:500}
+.rsw{display:grid;gap:14px;margin-bottom:16px}
+.rslim .rsl{display:flex;justify-content:space-between;align-items:baseline;gap:10px;flex-wrap:wrap}.rslim .rsl b{font-size:17px;color:var(--acc,#002054)}.rslim .rsl span{font-weight:700;color:var(--acc,#002054)}
+.rsbar{height:16px;background:#e6ebf2;border-radius:10px;overflow:hidden;margin:10px 0 8px}.rsbar i{display:block;height:100%;background:#2e9d5b;border-radius:10px}.rsbar i.hot{background:#d9822b}.rslim p{margin:0;font-size:14px}
+.rsbox h3{margin-top:0}.rseq{display:flex;align-items:center;gap:10px;flex-wrap:wrap}.rseq>div{background:#f2f5fa;border-radius:12px;padding:10px 14px;min-width:130px}.rseq>div span{display:block;font-size:12px;color:var(--mut,#5D6A80)}.rseq>div b{font-size:20px;color:var(--acc,#002054)}.rseq>div small{display:block;font-size:11px;color:var(--mut,#5D6A80)}.rseq>i{font-style:normal;font-size:20px;font-weight:700;color:var(--mut,#5D6A80)}.rseq>div.hl{background:var(--acc,#002054)}.rseq>div.hl span,.rseq>div.hl b{color:#fff}
+.rsvir{margin-top:14px;background:#eaf6ee;border:1px solid #bfe3cb;border-radius:12px;padding:12px 16px;font-size:15px}.rsvir b{display:block;font-size:19px;color:#1f7a45}.rsvir span{font-size:13px;color:#3d5a48}
+.rs{display:grid;grid-template-columns:1.6fr 1.4fr 1fr 1fr;gap:12px;align-items:center;padding:12px 0;border-top:1px solid var(--line,#e2e6ee)}.rs:first-of-type{border-top:0}
+.rsn b{display:block}.rsn span,.rsv small,.rss small,.rsb small{display:block;font-size:12px;color:var(--mut,#5D6A80)}
+.rsp{display:inline-block;font-weight:700;font-size:13px;padding:5px 11px;border-radius:999px}.rsp.m{background:#e4eefc;color:#1d4f9a}.rsp.n{background:#f6e9f1;color:#8a2e64}
+.rsb{display:flex;flex-wrap:wrap;gap:6px;align-items:center}.rsb button{padding:6px 12px;min-height:0;border-radius:999px;border:1.5px solid var(--line,#d6deea);background:#fff;font:600 13px Montserrat,sans-serif;color:var(--mut,#5D6A80);cursor:pointer}.rsb button.on{background:var(--acc,#002054);border-color:var(--acc,#002054);color:#fff}.rsb small{width:100%}
+.rss b{font-size:16px;color:var(--acc,#002054)}
+@media(max-width:800px){.rs{grid-template-columns:1fr 1fr}}
+.rpdet>summary{cursor:pointer;font-weight:700;color:var(--acc,#002054);padding:10px 0;margin-bottom:8px}
 </style>
 <script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;{const h=c.closest('table').rows[0].cells[i];c.dataset.l=h?(h.dataset.label||h.textContent):''}}}).observe(document,{childList:true,subtree:true})</script>
 <style>
@@ -512,9 +524,9 @@ td.rpbest b{color:#1f8a4c}
 <div class="toast" id="toast" role="status"></div>
 <input type="file" id="fileIn" hidden>
 <div id="login" hidden></div>
-<script>window.CRM_VERSION='202612311348'</script>
+<script>window.CRM_VERSION='202612311425'</script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
-<script src="config.js?v=202612311348"></script>
-<script src="shim.js?v=202612311348"></script>
+<script src="config.js?v=202612311425"></script>
+<script src="shim.js?v=202612311425"></script>
 </body>
 </html>
